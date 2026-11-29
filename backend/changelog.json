@@ -57,7 +57,7 @@
   "entries": [
     {
       "slug": "2.0.0-invites",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "kind": "feature",
       "title": "Invite people with a link or a QR code",
       "body": "No more copying codes around. Send a link, or let them scan a QR code right off your phone, and they're in your home with one tap.",
