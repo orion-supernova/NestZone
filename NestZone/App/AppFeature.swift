@@ -53,11 +53,37 @@ public struct AppFeature: Sendable {
         public var auth = AuthFeature.State()
         public var homeGate = HomeManagementFeature.State()
         public var main: MainFeature.State?
+        /// The tour of a person's first launch with no home, shown instead of
+        /// the bare create-or-join screen. Nil for everybody else, and for a
+        /// replay (that one is `MainFeature`'s, over Settings).
+        public var onboarding: OnboardingFeature.State?
+        /// The person made or joined a home from the tour and the tabs have
+        /// not been told yet: the rest of the first run (Plus, the first
+        /// shopping item) starts when they exist.
+        var firstRunHandoff = false
+        /// "Join <House>?", for a link the person opened. Nil otherwise.
+        @Presents public var invite: InviteJoinFeature.State?
+        /// A link opened while signed out, kept for the sign-in round trip.
+        @Shared(.pendingInviteRaw) var pendingInviteRaw: String
+        /// The house an invite just let the person into, not yet on the live
+        /// list: the root goes there when it arrives (a selection made before
+        /// would be dropped as stale).
+        var joiningHome: HomeID?
+        /// The tabs were told to close what is open for the invite card.
+        var inviteClosing = false
+        var inviteCleared = false
         public var nameAsk = NameAskFeature.State()
         /// "Later" on the name question, for this launch only: it asks again
         /// next launch until there is a name.
         var nameAskDeferred = false
+        /// Shown when a newer version is available on the store or when the
+        /// server requires a minimum version (force update).
+        public var updatePrompt: UpdatePrompt?
 
+        /// The tour has been through once on this device (set when a home is
+        /// made or joined from it, or silently for somebody who already has
+        /// one), so it never shows twice.
+        @Shared(.hasCompletedOnboarding) public var hasCompletedOnboarding: Bool
         @Shared(.theme) public var theme: AppTheme
         @Shared(.language) public var language: AppLanguage
         /// Reset when a session ends: it is one house's standing.
@@ -87,11 +113,16 @@ public struct AppFeature: Sendable {
             // and never on the provisional launch above, so a person who has a
             // name never sees it flash.
             if asksForName { return .askingName }
+            // Then the tour, for a first launch with no home.
+            if onboarding != nil { return .onboarding }
             // Stay on the launch screen until the home list has actually
             // arrived. Otherwise every launch flashes the "Let's get started"
             // picker for as long as the round trip takes, because an empty list
             // and "no home yet" are indistinguishable.
             if homeGate.isLoading { return .launching }
+            // A home was just made from the tour and has not reached the list
+            // yet: not the picker for a beat.
+            if firstRunHandoff || joiningHome != nil, selectedHome == nil { return .launching }
             guard selectedHome != nil else { return .choosingHome }
             // The tab container is built by `syncMain`, in response to a
             // `homeGate` action. Seeded from the cache the selection is already
@@ -110,7 +141,7 @@ public struct AppFeature: Sendable {
         }
 
         public enum Screen: Equatable {
-            case launching, signedOut, offline, askingName, choosingHome, main
+            case launching, signedOut, offline, askingName, onboarding, choosingHome, main
         }
     }
 
@@ -137,17 +168,31 @@ public struct AppFeature: Sendable {
         case auth(AuthFeature.Action)
         case homeGate(HomeManagementFeature.Action)
         case main(MainFeature.Action)
+        case onboarding(OnboardingFeature.Action)
         case nameAsk(NameAskFeature.Action)
+        /// The app was opened by a link (a universal link or `nestzone://`).
+        /// Only invites are acted on; any other URL just opens the app.
+        case inviteLinkOpened(URL)
+        case invite(PresentationAction<InviteJoinFeature.Action>)
+        /// The house an invite joined never turned up on the list.
+        case joinDeadline
+        /// The card is on screen: only now is the link spent.
+        case inviteShown
         /// The write failed: the name comes off again and the question says why.
         case nameSaveFailed(String, AppError)
+        /// Automatic launch update check finished.
+        case releaseCheckFinished(ReleaseCheck)
+        case updatePromptOpenTapped(URL)
+        case updatePromptDismissed
     }
 
     private enum CancelID {
-        case authState, currentUser, deviceToken, deviceRegistration, foreground, restore, signOutWait, purchasesIdentity, pushTaps
+        case authState, currentUser, deviceToken, deviceRegistration, foreground, restore, signOutWait, purchasesIdentity, pushTaps, joinDeadline
     }
 
     @Dependency(\.auth) var authClient
     @Dependency(\.continuousClock) var clock
+    @Dependency(\.date.now) var now
     @Dependency(\.push) var push
     @Dependency(\.devices) var devices
     @Dependency(\.purchases) var purchases
@@ -155,6 +200,8 @@ public struct AppFeature: Sendable {
     @Dependency(\.calendarMirror) var calendarMirror
     @Dependency(\.sharedCopy) var sharedCopy
     @Dependency(\.deviceCalendar) var deviceCalendar
+    @Dependency(\.inbox) var inbox
+    @Dependency(\.openURL) var openURL
 
     public init() {}
 
@@ -249,7 +296,14 @@ public struct AppFeature: Sendable {
                             await send(.appEnteredForeground)
                         }
                     }
-                    .cancellable(id: CancelID.foreground)
+                    .cancellable(id: CancelID.foreground),
+
+                    // Automatic update check on launch (skipped in screenshot demo runs).
+                    firstRun && !StoreDemo.isOn ? .run { send in
+                        if let check = try? await inbox.latestRelease() {
+                            await send(.releaseCheckFinished(check))
+                        }
+                    } : .none
                 )
 
             case let .authStatusChanged(status):
@@ -333,6 +387,11 @@ public struct AppFeature: Sendable {
                 state.currentUser = user
                 state.main?.user = user
                 state.main?.propagateSession()
+                // The home list may have answered before the person was known
+                // (which the tour waits for).
+                if user != nil, !state.homeGate.isLoading {
+                    updateOnboarding(&state, live: Array(state.homeGate.homes))
+                }
                 // Purchases belong to the person, and the server is asked to
                 // look at their subscription once per launch and sign-in.
                 guard let user, state.proCheckedFor != user.id else { return .none }
@@ -499,6 +558,12 @@ public struct AppFeature: Sendable {
             // here rather than in the view means tab state survives a redraw
             // and dies with the home it belonged to.
             case let .homeGate(.homesUpdated(live)):
+                // The house an invite joined has arrived: this is the switch.
+                if let joining = state.joiningHome, live.contains(where: { $0.id == joining }) {
+                    state.joiningHome = nil
+                    state.homeGate.$selectedHomeIDRaw.homeID = joining
+                }
+                updateOnboarding(&state, live: live)
                 // A house that is no longer in the list was left, or the person
                 // was removed from it: what this phone holds for it (copies in
                 // the calendars, pins, what was shared) goes with it.
@@ -617,11 +682,161 @@ public struct AppFeature: Sendable {
                 state.nameAskDeferred = true
                 return .none
 
-            case .auth, .main, .nameAsk:
+            // A home was made or joined from the tour. Nothing is navigated
+            // from here: the tabs are built from the live home list as ever,
+            // and told once they exist (`syncMain`).
+            case .onboarding(.delegate(.homeReady)):
+                state.$hasCompletedOnboarding.withLock { $0 = true }
+                state.onboarding = nil
+                state.firstRunHandoff = true
+                return syncMain(&state)
+
+            // Left from the tour's menu: signed out, or the account deleted.
+            case .onboarding(.delegate(.signedOut)):
+                state.isProvisional = false
+                state.isRestoringSession = false
+                state.status = .unauthenticated
+                return .merge(
+                    .cancel(id: CancelID.restore),
+                    endSession(&state, clearCache: true)
+                )
+
+            case let .inviteLinkOpened(url):
+                guard let token = InviteLink.token(from: url) else { return .none }
+                let pending = PendingInvite(token: token, opened: now)
+                state.$pendingInviteRaw.withLock { $0 = pending.raw }
+                return .none
+
+            // Joined, or a link to a house the person is in already: go there.
+            case let .invite(.presented(.delegate(.joined(homeID, already)))):
+                state.invite = nil
+                let wasHomeless = state.homeGate.homes.isEmpty
+                // A first run that joined by invite skips the tour (it ends in
+                // the question this just answered) and gets the rest of it:
+                // Plus for a house without it, then the first shopping item.
+                if wasHomeless, !already, state.onboarding != nil || !state.hasCompletedOnboarding {
+                    state.$hasCompletedOnboarding.withLock { $0 = true }
+                    state.onboarding = nil
+                    state.firstRunHandoff = true
+                }
+                if state.homeGate.homes[id: homeID] != nil {
+                    state.homeGate.$selectedHomeIDRaw.homeID = homeID
+                    return syncMain(&state)
+                }
+                state.joiningHome = homeID
+                return .run { send in
+                    try await clock.sleep(for: .seconds(10))
+                    await send(.joinDeadline)
+                }
+                .cancellable(id: CancelID.joinDeadline, cancelInFlight: true)
+
+            case .inviteShown:
+                state.$pendingInviteRaw.withLock { $0 = "" }
+                return .none
+
+            case .main(.invitePresentationsClosed):
+                state.inviteClosing = false
+                state.inviteCleared = true
+                return .none
+
+            case .joinDeadline:
+                state.joiningHome = nil
+                return .none
+
+            case .invite(.presented(.delegate(.proRequired))):
+                state.invite = nil
+                return .send(.main(.paywallRequested(.multipleHomes)))
+
+            case .invite(.presented(.delegate(.dismissed))):
+                state.invite = nil
+                return .none
+
+            case .onboarding(.delegate(.finished)):
+                state.onboarding = nil
+                return .none
+
+            case let .releaseCheckFinished(check):
+                let isForced = check.minimumVersion.map { AppVersion($0) > AppVersion.current } ?? false
+                let hasStoreUpdate = check.storeVersion.map { AppVersion($0) > AppVersion.current } ?? false
+                guard isForced || hasStoreUpdate else { return .none }
+                let version = check.storeVersion ?? check.minimumVersion ?? AppVersion.current.raw
+                state.updatePrompt = UpdatePrompt(
+                    version: version,
+                    destinationURL: check.updateDestinationURL,
+                    isForced: isForced
+                )
+                return .none
+
+            case let .main(.settings(.delegate(.testUpdateRequested(forced)))):
+                state.main?.isSettingsPresented = false
+                let mockVersion = "99.0.0"
+                let url = ReleaseCheck(storeVersion: mockVersion).updateDestinationURL
+                state.updatePrompt = UpdatePrompt(
+                    version: mockVersion,
+                    destinationURL: url,
+                    isForced: forced,
+                    isDevTest: true
+                )
+                return .none
+
+            case let .updatePromptOpenTapped(url):
+                return .run { _ in await openURL(url) }
+
+            case .updatePromptDismissed:
+                if state.updatePrompt?.isForced != true || state.updatePrompt?.isDevTest == true {
+                    state.updatePrompt = nil
+                }
+                return .none
+
+            case .auth, .main, .nameAsk, .onboarding, .invite:
                 return .none
             }
         }
         .ifLet(\.main, action: \.main) { MainFeature() }
+        .ifLet(\.onboarding, action: \.onboarding) { OnboardingFeature() }
+        .ifLet(\.$invite, action: \.invite) { InviteJoinFeature() }
+
+        // After everything above has had its say: a link that is waiting goes
+        // up as soon as there is a screen for it.
+        Reduce { state, _ in presentPendingInvite(&state) }
+    }
+
+    /// Puts a waiting invite link up as the "Join <House>?" card, once the
+    /// person is signed in, named and on a screen that can hold a sheet (not
+    /// the launch, the offline screen or the name question: those would cover
+    /// it, or it them). A link older than a day is dropped.
+    ///
+    /// A first run is better served by the card first, then the house: the
+    /// person came to join these people, and the tour ends in a question the
+    /// link has already answered.
+    /// The tabs a close was asked of are gone: the next attempt starts over.
+    private func resetInviteClosing(_ state: inout State) {
+        state.inviteClosing = false
+        state.inviteCleared = false
+    }
+
+    private func presentPendingInvite(_ state: inout State) -> Effect<Action> {
+        guard state.invite == nil, !state.pendingInviteRaw.isEmpty else { return .none }
+        guard let pending = PendingInvite(raw: state.pendingInviteRaw), pending.isFresh(at: now) else {
+            state.$pendingInviteRaw.withLock { $0 = "" }
+            state.inviteCleared = false
+            return .none
+        }
+        guard state.status == .authenticated, !state.isProvisional, state.currentUser != nil else { return .none }
+        switch state.screen {
+        case .onboarding, .choosingHome, .main: break
+        case .launching, .signedOut, .offline, .askingName: return .none
+        }
+        // Whatever is open comes down first (as for a notification tap). The
+        // link stays stored until the card is on screen (`inviteShown`).
+        if state.main != nil, !state.inviteCleared {
+            guard !state.inviteClosing else { return .none }
+            state.inviteClosing = true
+            return .send(.main(.closeForInvite))
+        }
+        state.inviteCleared = false
+        state.invite = InviteJoinFeature.State(token: pending.token)
+        return .none
     }
 
     /// Everything a session leaving takes with it: the tabs, the signed-in user,
@@ -631,7 +846,17 @@ public struct AppFeature: Sendable {
         state.nameAsk = NameAskFeature.State()
         state.nameAskDeferred = false
         state.main = nil
+        resetInviteClosing(&state)
+        state.onboarding = nil
+        state.firstRunHandoff = false
+        state.invite = nil
+        state.joiningHome = nil
         state.proCheckedFor = nil
+        state.inviteClosing = false
+        state.inviteCleared = false
+        // The next account on this phone gets the tour. A person who already
+        // has a home has it silently marked seen again (`updateOnboarding`).
+        if clearCache { state.$hasCompletedOnboarding.withLock { $0 = false } }
         state.pendingTap = nil
         state.missingHomes = []
         state.$pro.withLock { $0 = .unknown }
@@ -767,7 +992,38 @@ public struct AppFeature: Sendable {
     /// the tabs this just built.
     private func syncMain(_ state: inout State) -> Effect<Action> {
         syncMainState(&state)
-        return deliverPendingTap(&state, settle: true)
+        return .merge(deliverFirstRun(&state), deliverPendingTap(&state, settle: true))
+    }
+
+    /// Decides, from the live home list, whether this is a first run: no home
+    /// and the tour never seen starts it; a home (an existing person, a new
+    /// phone) marks it seen without ever showing it, and ends one that was
+    /// waiting if the home came from somewhere else. A tour with a sheet open
+    /// is left to finish; the sheet's own `finished` is what moves it on.
+    private func updateOnboarding(_ state: inout State, live: [Home]) {
+        // Screenshot runs never see it, as they never see the name question.
+        guard !StoreDemo.isOn, StoreDemo.persona == nil else { return }
+        if !live.isEmpty {
+            guard state.onboarding?.destination == nil, !state.firstRunHandoff else { return }
+            if !state.hasCompletedOnboarding { state.$hasCompletedOnboarding.withLock { $0 = true } }
+            state.onboarding = nil
+            return
+        }
+        // Only on a real answer about this person: signed in, known, and not
+        // the launch's cached guess.
+        guard !state.hasCompletedOnboarding, state.onboarding == nil, !state.firstRunHandoff,
+              !state.isProvisional, state.status == .authenticated, state.currentUser != nil
+        else { return }
+        state.onboarding = OnboardingFeature.State(mode: .firstRun)
+    }
+
+    /// Tells the tabs that a first run just got its home, once they exist.
+    private func deliverFirstRun(_ state: inout State) -> Effect<Action> {
+        guard state.firstRunHandoff, state.onboarding == nil,
+              let main = state.main, main.homeID == state.selectedHome?.id
+        else { return .none }
+        state.firstRunHandoff = false
+        return .send(.main(.firstRunBegan))
     }
 
     /// Hands a waiting tap to the tabs, switching to the house it names first
@@ -815,10 +1071,11 @@ public struct AppFeature: Sendable {
         let homes = state.homeGate.homes
         let pushRegistration = state.pushRegistration
         guard let home = selected else {
-            if state.main != nil { state.main = nil }
+            if state.main != nil { state.main = nil; resetInviteClosing(&state) }
             return .none
         }
         if state.main?.homeID != home.id {
+            resetInviteClosing(&state)
             state.main = MainFeature.State(homeID: home.id, home: home, user: user)
         } else if state.main?.home != home || state.main?.user != user {
             // Only when something actually moved. `homes:listMine` re-publishes

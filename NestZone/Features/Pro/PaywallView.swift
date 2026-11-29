@@ -13,38 +13,68 @@ struct PaywallView: View {
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
+    /// Where the sheen on the button has got to: it crosses once, when the
+    /// plans first appear, and never again.
+    @State private var sheen: CGFloat = -1
 
     private static let privacyURL = URL(string: "https://walhallaa.com/nestzone-privacy-terms")!
     private static let termsURL = URL(string: "https://walhallaa.com/nestzone-privacy-terms#terms")!
+    /// One bright diagonal band, built once.
+    private static let sheenBand = LinearGradient(
+        colors: [.white.opacity(0), .white.opacity(0.38), .white.opacity(0)],
+        startPoint: .leading,
+        endPoint: .trailing
+    )
+
+    private var isOnboarding: Bool { store.context == .onboarding }
+
+    /// Whether there is a button to buy with: plans loaded and the house not
+    /// already covered.
+    private var showsPurchaseBar: Bool {
+        !store.isCovered && !store.isLoading && !store.isUnavailable && store.selected != nil
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Metrics.sectionSpacing) {
-                    hero
-                    ProPreview(feature: store.feature)
-                    benefits
-                    seeEverything
-                    coverage
+                    hero.appear(0)
+                    if !isOnboarding { ProPreview(feature: store.feature) }
+                    benefits.appear(1)
+                    coverage.appear(2)
                     if store.isCovered {
                         covered
                     } else {
-                        plans
+                        plans.appear(3)
+                        if let trial = store.selected?.trialDays, let package = store.selected {
+                            TrialTimeline(days: trial, billed: billed(package))
+                                .transition(.opacity)
+                        }
                     }
+                    seeEverything
                     legal
                 }
                 .padding(.horizontal, Metrics.screenPadding)
                 .padding(.vertical, Metrics.stackSpacing)
+                .animation(reduceMotion ? Motion.fade : Motion.spring, value: store.selected?.id)
             }
-            .background(Backdrop(tint: theme.accent))
+            .background { OnboardingWash(page: .start) }
             .scrollEdgeEffectStyle(.soft, for: .top)
             .navigationBarTitleDisplayMode(.inline)
+            .safeAreaBar(edge: .bottom) {
+                if showsPurchaseBar { purchaseBar }
+            }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { store.send(.closeTapped) } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel(Text(L10n.paywallClose))
-                        // Closing would cancel the settling of a payment.
-                        .disabled(store.isPurchasing || store.isRestoring)
+                // Always there, quiet, and in the corner a person looks for it.
+                ToolbarItem(placement: isOnboarding ? .topBarTrailing : .cancellationAction) {
+                    Button { store.send(.closeTapped) } label: {
+                        Image(systemName: "xmark")
+                            .foregroundStyle(isOnboarding ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary))
+                    }
+                    .accessibilityLabel(Text(L10n.paywallClose))
+                    .accessibilityIdentifier("PaywallClose")
+                    // Closing would cancel the settling of a payment.
+                    .disabled(store.isPurchasing || store.isRestoring)
                 }
             }
             .overlay { if store.didSucceed { successStamp } }
@@ -60,21 +90,27 @@ struct PaywallView: View {
 
     private var hero: some View {
         VStack(spacing: 10) {
-            if let feature = store.feature {
-                Image(systemName: feature.symbol)
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(.accentText)
-                    .frame(width: 72, height: 72)
-                    .glassEffect(.regular.tint(theme.accent.opacity(0.18)), in: .circle)
-                    .accessibilityHidden(true)
-            } else {
-                PlusBrandTile(size: 72)
+            if isOnboarding || store.feature == nil {
+                heroArt
+            } else if let feature = store.feature {
+                ZStack {
+                    Circle().fill(OnboardingStyle.violet.glow).frame(width: 220, height: 220)
+                    Image(systemName: feature.symbol)
+                        .font(.system(size: 36, weight: .semibold))
+                        .foregroundStyle(.accentText)
+                        .frame(width: 88, height: 88)
+                        .glassEffect(.regular.tint(theme.accent.opacity(0.22)), in: .circle)
+                        .shadow(color: Palette.heroShadow, radius: 16, y: 8)
+                }
+                .frame(height: 150)
+                .accessibilityHidden(true)
             }
             PlusLockup(tileSize: nil, font: .system(.title3, design: .rounded, weight: .bold))
-            Text(store.feature?.paywallTitle ?? L10n.paywallTitleGeneral)
-                .font(.system(.title2, design: .rounded, weight: .bold))
+            Text(heroTitle)
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .multilineTextAlignment(.center)
-            Text(L10n.paywallSubtitle)
+                .accessibilityAddTraits(.isHeader)
+            Text(isOnboarding ? L10n.paywallOnboardingSubtitle : L10n.paywallSubtitle)
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)
                 .multilineTextAlignment(.center)
@@ -83,14 +119,53 @@ struct PaywallView: View {
         .padding(.top, 4)
     }
 
+    private var heroTitle: LocalizedStringResource {
+        if isOnboarding, !store.houseName.isEmpty { return L10n.paywallOnboardingTitle(store.houseName) }
+        return store.feature?.paywallTitle ?? L10n.paywallTitleGeneral
+    }
+
+    /// The Plus tile with the four things it opens, as separate cards at
+    /// different angles around it: never glass in a group, so none of them
+    /// melts into another.
+    private var heroArt: some View {
+        ZStack {
+            Circle().fill(OnboardingStyle.violet.glow).frame(width: 300, height: 300)
+            PlusBrandTile(size: 96)
+                .shadow(color: Palette.heroShadow, radius: 18, y: 10)
+            heroCard("calendar.badge.clock", Palette.hotPink, L10n.tabBarCalendar, x: -100, y: -52)
+            heroCard("dollarsign.circle.fill", Palette.indigo, L10n.tabBarFinance, x: 104, y: -40)
+            heroCard("wrench.adjustable.fill", Palette.eventOutdoor, L10n.tabBarProblems, x: -96, y: 56)
+            heroCard("bubble.left.and.bubble.right.fill", Palette.cyan, L10n.tabBarMessages, x: 98, y: 62)
+        }
+        .frame(height: 190)
+        .appear(0, distance: 14)
+        .accessibilityHidden(true)
+    }
+
+    private func heroCard(
+        _ symbol: String, _ tint: Color, _ title: LocalizedStringResource,
+        x: CGFloat, y: CGFloat
+    ) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).foregroundStyle(tint)
+            Text(title).foregroundStyle(.primary)
+        }
+        .font(.system(.caption, design: .rounded, weight: .bold))
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
+        .glassEffect(.regular, in: .capsule)
+        .shadow(color: Palette.heroShadow, radius: 10, y: 6)
+        .offset(x: x, y: y)
+    }
+
     private var benefits: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: 14) {
-                benefit("calendar.badge.clock", Palette.hotPink, L10n.paywallBenefitCalendar)
-                benefit("dollarsign.circle.fill", Palette.indigo, L10n.paywallBenefitMoney)
-                benefit("cart.fill", Palette.success, L10n.paywallBenefitShopping)
-                benefit("bubble.left.and.bubble.right.fill", Palette.amber, L10n.paywallBenefitMessages)
-                benefit("film.stack.fill", Palette.violet, L10n.paywallBenefitMore)
+                benefit("calendar.badge.clock", Palette.hotPink, L10n.paywallWinCalendar)
+                benefit("dollarsign.circle.fill", Palette.indigo, L10n.paywallWinMoney)
+                benefit("wrench.adjustable.fill", Palette.eventOutdoor, L10n.paywallWinProblems)
+                benefit("bubble.left.and.bubble.right.fill", Palette.cyan, L10n.paywallWinMessages)
+                benefit("cart.fill", Palette.amber, L10n.paywallWinShopping)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -119,10 +194,12 @@ struct PaywallView: View {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(tint)
-                .frame(width: 28)
+                .frame(width: 34, height: 34)
+                .background(tint.opacity(0.14), in: .rect(cornerRadius: 10, style: .continuous))
                 .accessibilityHidden(true)
             Text(text).font(.subheadline)
         }
+        .accessibilityElement(children: .combine)
     }
 
     /// Who the subscription is for, and who is already paying.
@@ -132,6 +209,9 @@ struct PaywallView: View {
                 Text(L10n.paywallCoversHouse(store.houseName))
                     .font(.subheadline.weight(.semibold))
             }
+            Text(L10n.paywallCoversTwoHomes)
+                .font(.footnote)
+                .foregroundStyle(.secondaryText)
             if let carrier = store.status.carrier, store.status.isPro {
                 Text(store.status.mine
                     ? L10n.paywallCarriedByYou
@@ -163,45 +243,96 @@ struct PaywallView: View {
             .padding(Metrics.cardPadding)
             .glassCard()
         } else {
-            VStack(spacing: Metrics.stackSpacing) {
-                GlassGroup(spacing: Metrics.stackSpacing) {
-                    ForEach(store.packages) { package in
-                        PlanCard(
-                            package: package,
-                            isSelected: package.id == store.selected?.id
-                        ) {
-                            // No spring and no symbol replace under Reduce
-                            // Motion: the tick and the haptic still say it.
-                            store.send(.packageTapped(package.id), animation: reduceMotion ? nil : Motion.spring)
-                        }
+            // Separate cards, not a glass group: two plans stand a dozen
+            // points apart and a group would melt them into one shape.
+            VStack(spacing: 14) {
+                ForEach(store.packages) { package in
+                    PlanCard(
+                        package: package,
+                        isSelected: package.id == store.selected?.id,
+                        isBestValue: package.id == store.bestValueID,
+                        savingsPercent: package.kind == .yearly ? store.savingsPercent : nil
+                    ) {
+                        // No spring and no symbol replace under Reduce
+                        // Motion: the tick and the haptic still say it.
+                        store.send(.packageTapped(package.id), animation: reduceMotion ? nil : Motion.spring)
                     }
                 }
-
-                if let message = store.message { messageLine(message) }
-
-                Button { store.send(.purchaseTapped) } label: {
-                    HStack(spacing: 8) {
-                        if store.isPurchasing { ProgressView().tint(theme.onAccent) }
-                        Text(ctaTitle)
-                    }
-                }
-                .buttonStyle(.depth)
-                .disabled(store.isPurchasing || store.isRestoring || store.selected == nil)
-                .accessibilityIdentifier("PaywallSubscribe")
-
-                // Renewal terms stand next to the button, before the tap.
-                Text(L10n.paywallRenewsNote)
-                    .font(.footnote)
-                    .foregroundStyle(.secondaryText)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
             }
         }
     }
 
+    /// The button, with the price and the renewal right under it, before the
+    /// tap (Guideline 3.1.2). Pinned to the bottom so it is on screen however
+    /// far the page has been read.
+    private var purchaseBar: some View {
+        VStack(spacing: 8) {
+            if let message = store.message { messageLine(message) }
+
+            Button { store.send(.purchaseTapped) } label: {
+                HStack(spacing: 8) {
+                    if store.isPurchasing { ProgressView().tint(theme.onAccent) }
+                    Text(ctaTitle)
+                }
+            }
+            .buttonStyle(.depth)
+            .overlay { sheenOverlay }
+            .disabled(store.isPurchasing || store.isRestoring || store.selected == nil)
+            .accessibilityIdentifier("PaywallSubscribe")
+            .task(id: store.packages.isEmpty) { await runSheen() }
+
+            if let package = store.selected {
+                if let days = package.trialDays {
+                    Text(L10n.paywallTrialThen(String(localized: L10n.paywallDaysFree(days)), billed(package)))
+                        .font(.footnote.weight(.medium))
+                    Text(L10n.paywallNothingDueToday)
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                }
+                Text(L10n.paywallRenewsNote)
+                    .font(.caption)
+                    .foregroundStyle(.secondaryText)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Metrics.screenPadding)
+        .padding(.vertical, Metrics.stackSpacing)
+    }
+
+    /// A band of light across the button, once. Not at all under Reduce Motion.
+    private var sheenOverlay: some View {
+        GeometryReader { geometry in
+            Rectangle()
+                .fill(Self.sheenBand)
+                .frame(width: geometry.size.width * 0.35)
+                .offset(x: sheen * geometry.size.width)
+        }
+        .clipShape(.capsule)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func runSheen() async {
+        guard !reduceMotion, !store.packages.isEmpty, sheen < 0 else { return }
+        try? await Task.sleep(for: .milliseconds(1100))
+        guard !Task.isCancelled else { return }
+        withAnimation(.easeInOut(duration: 1.0)) { sheen = 1.2 }
+    }
+
+    /// "$19.99/year" or "$2.99/month": the amount that is billed, and how often.
+    private func billed(_ package: PlusPackage) -> String {
+        String(localized: package.kind == .yearly
+            ? L10n.paywallPricePerYear(package.price)
+            : L10n.paywallPricePerMonth(package.price))
+    }
+
     private var ctaTitle: LocalizedStringResource {
-        guard let days = store.selected?.trialDays else { return L10n.paywallSubscribe }
-        return L10n.paywallStartTrialDays(days)
+        guard let package = store.selected else { return L10n.paywallSubscribe }
+        if let days = package.trialDays {
+            return days == 7 ? L10n.paywallStartFreeWeek : L10n.paywallStartTrialDays(days)
+        }
+        return L10n.paywallContinuePrice(billed(package))
     }
 
     private func messageLine(_ message: PaywallFeature.State.Message) -> some View {
@@ -286,6 +417,10 @@ struct PaywallView: View {
 private struct PlanCard: View {
     let package: PlusPackage
     let isSelected: Bool
+    /// Computed once for the whole list, so exactly one card says it.
+    let isBestValue: Bool
+    /// Only on the yearly card, only when real prices say so.
+    let savingsPercent: Int?
     let pick: () -> Void
 
     @Environment(\.theme) private var theme
@@ -302,7 +437,7 @@ private struct PlanCard: View {
                     HStack(spacing: 8) {
                         Text(package.kind == .yearly ? L10n.paywallYearly : L10n.paywallMonthly)
                             .font(.headline)
-                        if package.kind == .yearly {
+                        if isBestValue {
                             Text(L10n.paywallBestValue)
                                 .font(.caption.weight(.bold))
                                 .padding(.horizontal, 8)
@@ -314,6 +449,11 @@ private struct PlanCard: View {
                     // The billed price and its period lead; anything per month
                     // is a side note, smaller and quieter (Guideline 3.1.2).
                     Text(billedLine).font(.system(.title3, design: .rounded, weight: .bold))
+                    if let savingsPercent {
+                        Text(L10n.paywallSaveVsMonthly("\(savingsPercent)%"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Palette.success)
+                    }
                     if let trial = trialLine {
                         Text(trial).font(.subheadline.weight(.medium)).foregroundStyle(.accentText)
                     }
@@ -327,6 +467,11 @@ private struct PlanCard: View {
         }
         .buttonStyle(.pressableQuiet)
         .glassCard(tinted: isSelected ? theme.accent.opacity(0.14) : nil, interactive: true)
+        .overlay {
+            RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                .strokeBorder(theme.accent, lineWidth: isSelected ? 2 : 0)
+        }
+        .shadow(color: Palette.heroShadow, radius: isSelected ? 14 : 8, y: 6)
         .sensoryFeedback(.selection, trigger: isSelected) { _, now in now }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

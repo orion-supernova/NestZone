@@ -11,6 +11,8 @@ import SwiftUI
 /// gets right — and it lost the system's own Liquid Glass treatment.
 public struct SettingsView: View {
     @Bindable var store: StoreOf<SettingsFeature>
+    /// Handed down by the tab bar from the server's admin flag.
+    private let canPreviewFirstRun: Bool
 
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -45,7 +47,8 @@ public struct SettingsView: View {
     private static let privacyURL = URL(string: "https://walhallaa.com/nestzone-privacy-terms")!
     private static let termsURL = URL(string: "https://walhallaa.com/nestzone-privacy-terms#terms")!
 
-    public init(store: StoreOf<SettingsFeature>) {
+    public init(store: StoreOf<SettingsFeature>, canPreviewFirstRun: Bool = false) {
+        self.canPreviewFirstRun = canPreviewFirstRun
         self.store = store
     }
 
@@ -61,6 +64,9 @@ public struct SettingsView: View {
             privacySection
             aboutSection
             accountSection.id("accountSection")
+            if canPreviewFirstRun {
+                devSection
+            }
             #if DEBUG
             developerSection
             #endif
@@ -83,6 +89,9 @@ public struct SettingsView: View {
         }
         .hostedSheet(item: $store.scope(state: \.destination?.manageHomes, action: \.destination.manageHomes)) {
             ManageHomesSheet(store: $0)
+        }
+        .hostedSheet(item: $store.scope(state: \.destination?.invite, action: \.destination.invite)) {
+            InviteSheet(store: $0)
         }
         .hostedSheet(item: $store.scope(state: \.destination?.blockedPeople, action: \.destination.blockedPeople)) {
             BlockedPeopleView(store: $0)
@@ -266,6 +275,22 @@ public struct SettingsView: View {
                 }
             }
 
+            if store.home != nil {
+                Button { store.send(.inviteTapped) } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L10n.inviteTitle)
+                            Text(L10n.inviteSettingsHelp)
+                                .font(.footnote)
+                                .foregroundStyle(.secondaryText)
+                        }
+                    } icon: {
+                        Image(systemName: "person.crop.circle.badge.plus")
+                    }
+                }
+                .accessibilityIdentifier("InviteSomeone")
+            }
+
             if let code = store.home?.inviteCode {
                 Button { store.send(.copyInviteCodeTapped) } label: {
                     LabeledContent {
@@ -280,7 +305,7 @@ public struct SettingsView: View {
                     } label: {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(L10n.settingsInviteCodeTitle)
+                                Text(L10n.inviteOrShareCode)
                                 Text(L10n.settingsInviteCodeHelpText)
                                     .font(.footnote)
                                     .foregroundStyle(.secondaryText)
@@ -615,6 +640,13 @@ public struct SettingsView: View {
 
             updateOutcome
 
+            Button { store.send(.tourTapped) } label: {
+                Label { Text(L10n.settingsTakeTour) } icon: {
+                    Image(systemName: "sparkles.rectangle.stack")
+                }
+            }
+            .accessibilityIdentifier("SettingsTakeTour")
+
             // Required in the app for a subscription (3.1.2), and for
             // anybody who wants to read them.
             Link(destination: Self.privacyURL) {
@@ -660,21 +692,13 @@ public struct SettingsView: View {
             // The store's answer first: it is the only one somebody can act on.
             if let version = check.storeVersion,
                AppVersion(version) > AppVersion.current {
-                if let url = check.storeURL {
-                    Button { store.send(.openAppStoreTapped(url)) } label: {
-                        Label {
-                            Text(L10n.settingsUpdateAvailable(version))
-                                .font(.footnote.weight(.semibold))
-                        } icon: {
-                            Image(systemName: "arrow.down.circle.fill")
-                                .foregroundStyle(.accentText)
-                        }
-                    }
-                } else {
+                Button { store.send(.openAppStoreTapped(check.updateDestinationURL)) } label: {
                     Label {
-                        Text(L10n.settingsUpdateAvailable(version)).font(.footnote)
+                        Text(L10n.settingsUpdateAvailable(version))
+                            .font(.footnote.weight(.semibold))
                     } icon: {
-                        Image(systemName: "arrow.down.circle").foregroundStyle(.accentText)
+                        Image(systemName: "arrow.down.circle.fill")
+                            .foregroundStyle(.accentText)
                     }
                 }
             } else if let coming = check.changelogVersion,
@@ -923,6 +947,42 @@ public struct SettingsView: View {
             .disabled(store.isSigningOut || store.isDeletingAccount || store.isAuthorizingDelete)
         } header: {
             Text(L10n.settingsAccountTitle)
+        }
+    }
+
+    // MARK: - Dev (Admin only)
+
+    private var devSection: some View {
+        Section {
+            Button { store.send(.previewFirstRunTapped) } label: {
+                Label { Text(L10n.settingsPreviewFirstRun) } icon: {
+                    Image(systemName: "play.rectangle.on.rectangle")
+                }
+            }
+            .accessibilityIdentifier("SettingsPreviewFirstRun")
+
+            Button { store.send(.previewPaywallTapped) } label: {
+                Label { Text(L10n.settingsDevPreviewPaywall) } icon: {
+                    Image(systemName: "sparkles")
+                }
+            }
+            .accessibilityIdentifier("SettingsDevPreviewPaywall")
+
+            Button { store.send(.testUpdateSheetTapped) } label: {
+                Label { Text(L10n.settingsDevTestUpdate) } icon: {
+                    Image(systemName: "arrow.down.app")
+                }
+            }
+            .accessibilityIdentifier("SettingsDevTestUpdate")
+
+            Button { store.send(.testForceUpdateTapped) } label: {
+                Label { Text(L10n.settingsDevTestForceUpdate) } icon: {
+                    Image(systemName: "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90")
+                }
+            }
+            .accessibilityIdentifier("SettingsDevTestForceUpdate")
+        } header: {
+            Text(L10n.settingsDevTitle)
         }
     }
 

@@ -192,6 +192,36 @@ each tab on the segment you name, to measure a first build of any of them.
   (`LaunchWarmup`).
   `-optimisticLaunch 0` (Debug, MEASURE) launches the old way. See
   `Docs/Companion/HANDOFF.md`, step 0b.
+- **The connection heals itself** (`ConnectionSupervisor`, `Deadline`; log
+  category `Reconnect`). The SDK's Rust client reconnects its own socket, which
+  is not enough: after a long background the socket is half-open, the JWT has
+  expired, and the refresh exchange goes over a second socket (the auth
+  provider's `actionClient`) that went stale in the same nap, so reads sat for
+  ever (the bell's skeleton). So `ConvexConnection.client` is *not stored*: the
+  supervisor owns it and replaces it with a fresh `ConvexClientWithAuth` that
+  has already done `loginFromCache`; only a client that authenticated is
+  swapped in, a failed attempt changes nothing and is retried with backoff
+  (2 s doubling to 60 s, jittered, never twice in 2 s, one at a time). Every
+  live `subscribe` is told (`observe`) and re-opens the same query on the new
+  client (carrying the cached JWT when it has more than 60 s left, so a
+  replacement exchanges nothing and rotates nothing; a replacement that a
+  sign-out overtook is discarded) with no attempt spent and its `last` kept, so features' effects are
+  untouched and the dedupe holds. Triggers: back from more than 20 s in the
+  background, the network path returning or changing interface (1 s later), the
+  socket "connecting" for 15 s while the path is up, a read with no first answer
+  in 12 s (`noteStall`). Never while inactive, signed out, restoring, or
+  without a stored session; never signs anybody out. Auth state is the
+  supervisor's forwarded `authState`, not a client's. Deadlines, all through
+  `Deadline.run` (an unstructured race, because the Rust futures ignore
+  cancellation and a task group would wait for them): `first` 15 s (throws, so
+  the screen can offer a retry), mutation 30 s and action 60 s (`.offline`, so
+  the rollback runs), the refresh exchange 8 s (under the library's 10 s
+  refresh-token reuse window; it is never cancelled, a late answer still stores
+  its rotated token, and a timeout is retried at once on a new action socket). A write waits for a replacement in progress
+  (up to 8 s) so it is not sent down a client about to be dropped. A new
+  subscription path goes through `subscribe`; a screen that shows a skeleton
+  while it waits shows an offer to try again after a while (Inbox's
+  `feedStalled`).
 - **A tap switches tab or opens a screen in place — never both.** A whole
   module goes to its tab, switched to its segment and popped to root. A
   specific thing (an event, a problem, the chore split) is opened on the stack
@@ -206,6 +236,27 @@ each tab on the segment you name, to measure a first build of any of them.
   for Add anything. It lives for the whole tab bar, so its subscriptions do
   too. `tabViewBottomAccessory(isEnabled:)` is 26.1, behind `#available`: the
   app's floor stays 26.0.
+- **Invites are links and QR codes; the typed code still works**
+  (`Features/Invite/`, `InviteClient`, backend `invites.ts`). Settings →
+  "Invite someone" opens `InviteSheet`: a QR code (`qr`, ten minutes, created
+  on open, replaced 8 s before it runs out, when its `invites:status` says it
+  is used up, and on a tap when it was revoked, never automatically, or two
+  phones would revoke each other for ever; nothing runs while the app is not
+  active, and closing the sheet revokes the code) with a system-drawn
+  countdown, "how many people" (1, 3, 5, anyone) and a share-sheet link
+  (`link`, a week, five uses). A link is `https://nestzone-convex-api.walhallaa.com/.well-known/join/<token>`
+  (Associated Domains entitlement) or `nestzone://join/<token>`; the root's
+  `onOpenURL` and web-browsing activity send `inviteLinkOpened`, and any other
+  URL (the calendar copies' `nestzone://event/...`) only opens the app. The
+  link is held in `@Shared(.pendingInviteRaw)` (token and open time, a day) and
+  presented by `AppFeature` as `InviteJoinSheet` once the person is signed in,
+  named and on a screen that can hold a sheet. Join redeems, then the root
+  switches to the house when it reaches the live list (`joiningHome`: a
+  selection made earlier would be dropped as stale). A first run that joins by
+  invite skips the rest of the tour and still gets Plus and the first win. A
+  second house without Plus hands the refusal to the root for the paywall
+  (`redeem` never opens it itself). The join sheet accepts a link, a token or
+  the old code, and scans QR codes with VisionKit (`QRScannerScreen`).
 - **Tonight's dinner has one owner.** `NowFeature` holds the meal plan and
   presents the dinner sheet; Today, Meals and the dock all ask it, and
   `MainFeature.propagateNow` hands tonight down to the screens that draw it.
@@ -400,6 +451,14 @@ builds of one version: each release is `./deploy.sh --bump patch` (or minor)
 with its own changelog entry, and the script refuses a version `stage`
 already carries. The build number still increments, but nobody reasons in
 build numbers any more.
+
+**What each part means (from 2.0.0, owner's decision 2026-11-28).** Major
+(`--bump major`) only when the app changes what it is or how people start
+with it, about once a year (2.0: the first-run tour, invites by link and QR,
+the new paywall). Minor for a release people would notice, a feature or a
+screen. Patch for fixes, including every extra TestFlight build of the same
+work. Versions compare part by part as numbers: 1.5 is *below* 1.14, and the
+App Store refuses a lower one.
 
 **Two branches, and `stage` is not a copy of the code.** `dev` is where work
 happens; `stage` is a pointer at the commit being released, moved only by this
@@ -1033,6 +1092,26 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   mirrors at once; its rows then drain in bounded batches
   (`homes:purgeHomeData`, logged per batch, an error past 200 batches).
   Removing a member rotates the invite code.
+- **Invites by link or QR code sit beside the invite code, never instead of
+  it** (`invites.ts`, lib/invites.ts; `homes:join` and `invite_code` stay for
+  old builds). `invites:create` returns a 128-bit base64url token once; only
+  its SHA-256 is stored (`home_invites.token`). A `link` lasts 7 days, a `qr`
+  10 minutes, and a new `qr` revokes the same person's earlier ones for that
+  home, which is how the code changes while the sheet is open; `maxUses` is
+  1–20 or unlimited, and a home keeps at most 20 live invites (the oldest are
+  revoked). `invites:redeem` joins through `joinHome` (lib/membership.ts),
+  the same path, Plus rule and arrival notice as `homes:join`, and counts the
+  use in the same transaction; an existing member spends no use. `preview`
+  names the house only for `ok` or `alreadyMember`. Removing a member (by a
+  housemate or a moderator) revokes every live invite with the code; the
+  house purge deletes them; a daily sweep (04:15) drops those ended a day
+  ago. A revoke also pulls `expires_at` down to now, so a home's live range
+  on `by_home` is only invites still counted. The link is
+  `https://nestzone-convex-api.walhallaa.com/.well-known/join/<token>`
+  (`INVITE_LINK_BASE`), and `http.ts` serves it a static page (no house name:
+  nobody is signed in there) plus `/.well-known/apple-app-site-association`
+  (team id from `APNS_TEAM_ID`), both under `/.well-known/` because that is
+  the only path the tunnel forwards to the HTTP-actions origin.
 - **Reports, blocking and moderation** (`moderation.ts`, `lib/moderation.ts`,
   App Store guideline 1.2). Anybody who can see a message, a problem photo or
   a face can report it (`moderation:report`, twenty a day, `REPORT_LIMIT`); it

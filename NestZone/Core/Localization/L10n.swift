@@ -8016,6 +8016,98 @@ public enum L10n {
         r("capture_added_expense", "Expense added")
     }
 
+    /// Milk, eggs, bread...
+    public static var capturePlaceholderShopping: LocalizedStringResource {
+        r("capture_placeholder_shopping", "Milk, eggs, bread...")
+    }
+
+    /// Take out the trash tomorrow...
+    public static var capturePlaceholderChore: LocalizedStringResource {
+        r("capture_placeholder_chore", "Take out the trash tomorrow...")
+    }
+
+    /// Wi-Fi password, gate code...
+    public static var capturePlaceholderNote: LocalizedStringResource {
+        r("capture_placeholder_note", "Wi-Fi password, gate code...")
+    }
+
+    /// Kitchen sink is leaking...
+    public static var capturePlaceholderProblem: LocalizedStringResource {
+        r("capture_placeholder_problem", "Kitchen sink is leaking...")
+    }
+
+    /// Dinner on Friday at 8pm...
+    public static var capturePlaceholderEvent: LocalizedStringResource {
+        r("capture_placeholder_event", "Dinner on Friday at 8pm...")
+    }
+
+    /// Groceries 450₺ paid by me...
+    public static var capturePlaceholderExpense: LocalizedStringResource {
+        r("capture_placeholder_expense", "Groceries 450₺ paid by me...")
+    }
+
+    // MARK: - Dev & Updates
+
+    /// Dev
+    public static var settingsDevTitle: LocalizedStringResource {
+        r("settings_dev_title", "Dev")
+    }
+
+    /// Preview paywall
+    public static var settingsDevPreviewPaywall: LocalizedStringResource {
+        r("settings_dev_preview_paywall", "Preview paywall")
+    }
+
+    /// Test update sheet
+    public static var settingsDevTestUpdate: LocalizedStringResource {
+        r("settings_dev_test_update", "Test update sheet")
+    }
+
+    /// Test force update
+    public static var settingsDevTestForceUpdate: LocalizedStringResource {
+        r("settings_dev_test_force_update", "Test force update")
+    }
+
+    /// Dismiss preview (Dev)
+    public static var settingsDevDismissPreview: LocalizedStringResource {
+        r("settings_dev_dismiss_preview", "Dismiss preview (Dev)")
+    }
+
+    /// Update available
+    public static var updateAvailableTitle: LocalizedStringResource {
+        r("update_available_title", "Update available")
+    }
+
+    /// NestZone %@ is ready with new improvements and fixes.
+    public static func updateAvailableMessage(_ a0: String) -> LocalizedStringResource {
+        r("update_available_message", "NestZone \(a0) is ready with new improvements and fixes.")
+    }
+
+    /// Update required
+    public static var updateForceTitle: LocalizedStringResource {
+        r("update_force_title", "Update required")
+    }
+
+    /// Please update to NestZone %@ to continue using the app.
+    public static func updateForceMessage(_ a0: String) -> LocalizedStringResource {
+        r("update_force_message", "Please update to NestZone \(a0) to continue using the app.")
+    }
+
+    /// Update in TestFlight
+    public static var updateOpenTestFlight: LocalizedStringResource {
+        r("update_open_testflight", "Update in TestFlight")
+    }
+
+    /// Update in App Store
+    public static var updateOpenAppStore: LocalizedStringResource {
+        r("update_open_appstore", "Update in App Store")
+    }
+
+    /// Later
+    public static var updateLater: LocalizedStringResource {
+        r("update_later", "Later")
+    }
+
     // MARK: - Companion (Nestie)
 
     /// Nestie
@@ -11997,5 +12089,699 @@ extension L10n {
     /// Remove calendar
     public static var calendarSharedCopyRemove: LocalizedStringResource {
         r("calendar_shared_copy_remove", "Remove calendar")
+    }
+
+    // MARK: - Onboarding, first win, and the Plus offer after them
+
+    /// Continue
+    public static var onboardingContinue: LocalizedStringResource {
+        r("onboarding_continue", "Continue")
+    }
+
+    /// Skip
+    public static var onboardingSkip: LocalizedStringResource {
+        r("onboarding_skip", "Skip")
+    }
+
+    /// Step %@ of %@
+    public static func onboardingProgress(_ a0: String, _ a1: String) -> LocalizedStringResource {
+        r("onboarding_progress", "Step \(a0) of \(a1)")
+    }
+
+    /// One home, everyone on the same page
+    public static var onboardingWelcomeTitle: LocalizedStringResource {
+        r("onboarding_welcome_title", "One home, everyone on the same page")
+    }
+
+    /// Chores, shopping, plans and money for the people you live with, all in one place.
+    public static var onboardingWelcomeText: LocalizedStringResource {
+        r("onboarding_welcome_text", "Chores, shopping, plans and money for the people you live with, all in one place.")
+    }
+
+    /// Who do you live with?
+    public static var onboardingHouseholdTitle: LocalizedStringResource {
+        r("onboarding_household_title", "Who do you live with?")
+    }
+
+    /// It stays on this phone and only helps us get the tone right.
+    public static var onboardingHouseholdText: LocalizedStringResource {
+        r("onboarding_household_text", "It stays on this phone and only helps us get the tone right.")
+    }
+
+    /// My partner
+    public static var onboardingHouseholdPartner: LocalizedStringResource {
+        r("onboarding_household_partner", "My partner")
+    }
+
+    /// Flatmates
+    public static var onboardingHouseholdFlatmates: LocalizedStringResource {
+        r("onboarding_household_flatmates", "Flatmates")
+    }
+
+    /// My family
+    public static var onboardingHouseholdFamily: LocalizedStringResource {
+        r("onboarding_household_family", "My family")
+    }
+
+    /// Just me for now
+    public static var onboardingHouseholdSolo: LocalizedStringResource {
+        r("onboarding_household_solo", "Just me for now")
+    }
+
+    /// Everyone knows who's doing what
+    public static var onboardingListsTitle: LocalizedStringResource {
+        r("onboarding_lists_title", "Everyone knows who's doing what")
+    }
+
+    /// Tick off chores, keep one shopping list and see how the work is split.
+    public static var onboardingListsText: LocalizedStringResource {
+        r("onboarding_lists_text", "Tick off chores, keep one shopping list and see how the work is split.")
+    }
+
+    /// Plan the fun stuff too
+    public static var onboardingPlansTitle: LocalizedStringResource {
+        r("onboarding_plans_title", "Plan the fun stuff too")
+    }
+
+    /// A calendar for the house, tonight's dinner and a movie night everyone can vote on.
+    public static var onboardingPlansText: LocalizedStringResource {
+        r("onboarding_plans_text", "A calendar for the house, tonight's dinner and a movie night everyone can vote on.")
+    }
+
+    /// The boring bits, handled
+    public static var onboardingHouseTitle: LocalizedStringResource {
+        r("onboarding_house_title", "The boring bits, handled")
+    }
+
+    /// Notes for the Wi-Fi and bin day, bills split and settled up, and a place to report what's broken.
+    public static var onboardingHouseText: LocalizedStringResource {
+        r("onboarding_house_text", "Notes for the Wi-Fi and bin day, bills split and settled up, and a place to report what's broken.")
+    }
+
+    /// Meet Nestie
+    public static var onboardingNestieTitle: LocalizedStringResource {
+        r("onboarding_nestie_title", "Meet Nestie")
+    }
+
+    /// A plant or pet your house grows together, just by getting things done.
+    public static var onboardingNestieText: LocalizedStringResource {
+        r("onboarding_nestie_text", "A plant or pet your house grows together, just by getting things done.")
+    }
+
+    /// Ready to start?
+    public static var onboardingStartTitle: LocalizedStringResource {
+        r("onboarding_start_title", "Ready to start?")
+    }
+
+    /// Make a home for your people, or join the one they already have.
+    public static var onboardingStartText: LocalizedStringResource {
+        r("onboarding_start_text", "Make a home for your people, or join the one they already have.")
+    }
+
+    /// Start a new home
+    public static var onboardingStartCreate: LocalizedStringResource {
+        r("onboarding_start_create", "Start a new home")
+    }
+
+    /// I have an invite code
+    public static var onboardingStartJoin: LocalizedStringResource {
+        r("onboarding_start_join", "I have an invite code")
+    }
+
+    /// You're all set
+    public static var onboardingDoneTitle: LocalizedStringResource {
+        r("onboarding_done_title", "You're all set")
+    }
+
+    /// You can take the tour again any time from Settings.
+    public static var onboardingDoneText: LocalizedStringResource {
+        r("onboarding_done_text", "You can take the tour again any time from Settings.")
+    }
+
+    /// Welcome
+    public static var onboardingEyebrowWelcome: LocalizedStringResource {
+        r("onboarding_eyebrow_welcome", "Welcome")
+    }
+
+    /// Quick question
+    public static var onboardingEyebrowHousehold: LocalizedStringResource {
+        r("onboarding_eyebrow_household", "Quick question")
+    }
+
+    /// Lists
+    public static var onboardingEyebrowLists: LocalizedStringResource {
+        r("onboarding_eyebrow_lists", "Lists")
+    }
+
+    /// Plans
+    public static var onboardingEyebrowPlans: LocalizedStringResource {
+        r("onboarding_eyebrow_plans", "Plans")
+    }
+
+    /// House
+    public static var onboardingEyebrowHouse: LocalizedStringResource {
+        r("onboarding_eyebrow_house", "House")
+    }
+
+    /// Nestie
+    public static var onboardingEyebrowNestie: LocalizedStringResource {
+        r("onboarding_eyebrow_nestie", "Nestie")
+    }
+
+    /// Let's go
+    public static var onboardingEyebrowStart: LocalizedStringResource {
+        r("onboarding_eyebrow_start", "Let's go")
+    }
+
+    /// All set
+    public static var onboardingEyebrowDone: LocalizedStringResource {
+        r("onboarding_eyebrow_done", "All set")
+    }
+
+    /// Unlocked
+    public static var onboardingEyebrowPlus: LocalizedStringResource {
+        r("onboarding_eyebrow_plus", "Unlocked")
+    }
+
+    /// One place for the whole house
+    public static var onboardingBenefitWelcomeOne: LocalizedStringResource {
+        r("onboarding_benefit_welcome_one", "One place for the whole house")
+    }
+
+    /// Everyone sees the same thing, live
+    public static var onboardingBenefitWelcomeTwo: LocalizedStringResource {
+        r("onboarding_benefit_welcome_two", "Everyone sees the same thing, live")
+    }
+
+    /// Only the people you invite
+    public static var onboardingBenefitWelcomeThree: LocalizedStringResource {
+        r("onboarding_benefit_welcome_three", "Only the people you invite")
+    }
+
+    /// Chores, split fairly
+    public static var onboardingBenefitListsOne: LocalizedStringResource {
+        r("onboarding_benefit_lists_one", "Chores, split fairly")
+    }
+
+    /// One shopping list, always in sync
+    public static var onboardingBenefitListsTwo: LocalizedStringResource {
+        r("onboarding_benefit_lists_two", "One shopping list, always in sync")
+    }
+
+    /// A nudge when something's due
+    public static var onboardingBenefitListsThree: LocalizedStringResource {
+        r("onboarding_benefit_lists_three", "A nudge when something's due")
+    }
+
+    /// A shared calendar for the house
+    public static var onboardingBenefitPlansOne: LocalizedStringResource {
+        r("onboarding_benefit_plans_one", "A shared calendar for the house")
+    }
+
+    /// Tonight's dinner, planned together
+    public static var onboardingBenefitPlansTwo: LocalizedStringResource {
+        r("onboarding_benefit_plans_two", "Tonight's dinner, planned together")
+    }
+
+    /// Movie night everyone votes on
+    public static var onboardingBenefitPlansThree: LocalizedStringResource {
+        r("onboarding_benefit_plans_three", "Movie night everyone votes on")
+    }
+
+    /// Notes for the Wi-Fi and bin day
+    public static var onboardingBenefitHouseOne: LocalizedStringResource {
+        r("onboarding_benefit_house_one", "Notes for the Wi-Fi and bin day")
+    }
+
+    /// Split bills and settle up
+    public static var onboardingBenefitHouseTwo: LocalizedStringResource {
+        r("onboarding_benefit_house_two", "Split bills and settle up")
+    }
+
+    /// Report what's broken
+    public static var onboardingBenefitHouseThree: LocalizedStringResource {
+        r("onboarding_benefit_house_three", "Report what's broken")
+    }
+
+    /// Grows when the house gets things done
+    public static var onboardingBenefitNestieOne: LocalizedStringResource {
+        r("onboarding_benefit_nestie_one", "Grows when the house gets things done")
+    }
+
+    /// A plant or a pet, your pick
+    public static var onboardingBenefitNestieTwo: LocalizedStringResource {
+        r("onboarding_benefit_nestie_two", "A plant or a pet, your pick")
+    }
+
+    /// Leaves to decorate with
+    public static var onboardingBenefitNestieThree: LocalizedStringResource {
+        r("onboarding_benefit_nestie_three", "Leaves to decorate with")
+    }
+
+    /// Invite your people from Settings
+    public static var onboardingBenefitDoneOne: LocalizedStringResource {
+        r("onboarding_benefit_done_one", "Invite your people from Settings")
+    }
+
+    /// Grow Nestie together
+    public static var onboardingBenefitDoneTwo: LocalizedStringResource {
+        r("onboarding_benefit_done_two", "Grow Nestie together")
+    }
+
+    /// Take out the bins
+    public static var onboardingSampleChoreBins: LocalizedStringResource {
+        r("onboarding_sample_chore_bins", "Take out the bins")
+    }
+
+    /// Vacuum the lounge
+    public static var onboardingSampleChoreVacuum: LocalizedStringResource {
+        r("onboarding_sample_chore_vacuum", "Vacuum the lounge")
+    }
+
+    /// Do the dishes
+    public static var onboardingSampleChoreDishes: LocalizedStringResource {
+        r("onboarding_sample_chore_dishes", "Do the dishes")
+    }
+
+    /// Game night
+    public static var onboardingSampleEvent: LocalizedStringResource {
+        r("onboarding_sample_event", "Game night")
+    }
+
+    /// Tonight
+    public static var onboardingSampleTonight: LocalizedStringResource {
+        r("onboarding_sample_tonight", "Tonight")
+    }
+
+    /// Lasagne
+    public static var onboardingSampleDinner: LocalizedStringResource {
+        r("onboarding_sample_dinner", "Lasagne")
+    }
+
+    /// You owe Ada %@
+    public static func onboardingSampleOwe(_ a0: String) -> LocalizedStringResource {
+        r("onboarding_sample_owe", "You owe Ada \(a0)")
+    }
+
+    /// Bins out Sunday night
+    public static var onboardingSampleNote: LocalizedStringResource {
+        r("onboarding_sample_note", "Bins out Sunday night")
+    }
+
+    /// Leaky kitchen tap
+    public static var onboardingSampleProblem: LocalizedStringResource {
+        r("onboarding_sample_problem", "Leaky kitchen tap")
+    }
+
+    /// Plumber on Thursday
+    public static var onboardingSampleProblemStatus: LocalizedStringResource {
+        r("onboarding_sample_problem_status", "Plumber on Thursday")
+    }
+
+    /// +5 Leaves
+    public static var onboardingSampleNestieLeaves: LocalizedStringResource {
+        r("onboarding_sample_nestie_leaves", "+5 Leaves")
+    }
+
+    /// Nestie grew!
+    public static var onboardingSampleNestieGrew: LocalizedStringResource {
+        r("onboarding_sample_nestie_grew", "Nestie grew!")
+    }
+
+    /// You're on Plus
+    public static var plusWelcomeTitle: LocalizedStringResource {
+        r("plus_welcome_title", "You're on Plus")
+    }
+
+    /// Everything in NestZone is open for your house.
+    public static var plusWelcomeText: LocalizedStringResource {
+        r("plus_welcome_text", "Everything in NestZone is open for your house.")
+    }
+
+    /// Everything in NestZone is open for %@.
+    public static func plusWelcomeTextHouse(_ a0: String) -> LocalizedStringResource {
+        r("plus_welcome_text_house", "Everything in NestZone is open for \(a0).")
+    }
+
+    /// Preview the first run
+    public static var settingsPreviewFirstRun: LocalizedStringResource {
+        r("settings_preview_first_run", "Preview the first run")
+    }
+
+    /// Eggs
+    public static var firstWinEggs: LocalizedStringResource {
+        r("first_win_eggs", "Eggs")
+    }
+
+    /// Coffee
+    public static var firstWinCoffee: LocalizedStringResource {
+        r("first_win_coffee", "Coffee")
+    }
+
+    /// Bananas
+    public static var firstWinBananas: LocalizedStringResource {
+        r("first_win_bananas", "Bananas")
+    }
+
+    /// Take the tour
+    public static var settingsTakeTour: LocalizedStringResource {
+        r("settings_take_tour", "Take the tour")
+    }
+
+    /// Let's add your first shopping item
+    public static var firstWinTitle: LocalizedStringResource {
+        r("first_win_title", "Let's add your first shopping item")
+    }
+
+    /// It goes on your shared list, and everyone in the house sees it.
+    public static var firstWinText: LocalizedStringResource {
+        r("first_win_text", "It goes on your shared list, and everyone in the house sees it.")
+    }
+
+    /// Something you need
+    public static var firstWinField: LocalizedStringResource {
+        r("first_win_field", "Something you need")
+    }
+
+    /// Milk
+    public static var firstWinMilk: LocalizedStringResource {
+        r("first_win_milk", "Milk")
+    }
+
+    /// Bread
+    public static var firstWinBread: LocalizedStringResource {
+        r("first_win_bread", "Bread")
+    }
+
+    /// Toilet paper
+    public static var firstWinToiletPaper: LocalizedStringResource {
+        r("first_win_toilet_paper", "Toilet paper")
+    }
+
+    /// Add to the list
+    public static var firstWinAdd: LocalizedStringResource {
+        r("first_win_add", "Add to the list")
+    }
+
+    /// Later
+    public static var firstWinLater: LocalizedStringResource {
+        r("first_win_later", "Later")
+    }
+
+    /// Your house is ready
+    public static var firstWinReadyTitle: LocalizedStringResource {
+        r("first_win_ready_title", "Your house is ready")
+    }
+
+    /// “%@” is on your shared list.
+    public static func firstWinReadyText(_ a0: String) -> LocalizedStringResource {
+        r("first_win_ready_text", "“\(a0)” is on your shared list.")
+    }
+
+    /// See the list
+    public static var firstWinOpenList: LocalizedStringResource {
+        r("first_win_open_list", "See the list")
+    }
+
+    /// Make %@ a Plus home
+    public static func paywallOnboardingTitle(_ a0: String) -> LocalizedStringResource {
+        r("paywall_onboarding_title", "Make \(a0) a Plus home")
+    }
+
+    /// Everything your house needs to run smoothly, for everyone who lives there.
+    public static var paywallOnboardingSubtitle: LocalizedStringResource {
+        r("paywall_onboarding_subtitle", "Everything your house needs to run smoothly, for everyone who lives there.")
+    }
+
+    /// Never double-book the house
+    public static var paywallWinCalendar: LocalizedStringResource {
+        r("paywall_win_calendar", "Never double-book the house")
+    }
+
+    /// Split costs fairly and settle up in a tap
+    public static var paywallWinMoney: LocalizedStringResource {
+        r("paywall_win_money", "Split costs fairly and settle up in a tap")
+    }
+
+    /// Report what's broken and see who's on it
+    public static var paywallWinProblems: LocalizedStringResource {
+        r("paywall_win_problems", "Report what's broken and see who's on it")
+    }
+
+    /// Chat and polls just for your house
+    public static var paywallWinMessages: LocalizedStringResource {
+        r("paywall_win_messages", "Chat and polls just for your house")
+    }
+
+    /// Shopping by aisle, so nobody wanders
+    public static var paywallWinShopping: LocalizedStringResource {
+        r("paywall_win_shopping", "Shopping by aisle, so nobody wanders")
+    }
+
+    /// One subscription covers up to two of your homes.
+    public static var paywallCoversTwoHomes: LocalizedStringResource {
+        r("paywall_covers_two_homes", "One subscription covers up to two of your homes.")
+    }
+
+    /// Save %@ vs monthly
+    public static func paywallSaveVsMonthly(_ a0: String) -> LocalizedStringResource {
+        r("paywall_save_vs_monthly", "Save \(a0) vs monthly")
+    }
+
+    /// Today
+    public static var paywallTimelineTodayTitle: LocalizedStringResource {
+        r("paywall_timeline_today_title", "Today")
+    }
+
+    /// Everything in Plus unlocks. You pay nothing now.
+    public static var paywallTimelineTodayText: LocalizedStringResource {
+        r("paywall_timeline_today_text", "Everything in Plus unlocks. You pay nothing now.")
+    }
+
+    /// Any time before day %@
+    public static func paywallTimelineCancelTitle(_ a0: String) -> LocalizedStringResource {
+        r("paywall_timeline_cancel_title", "Any time before day \(a0)")
+    }
+
+    /// Cancel in Settings and you won't be charged.
+    public static var paywallTimelineCancelText: LocalizedStringResource {
+        r("paywall_timeline_cancel_text", "Cancel in Settings and you won't be charged.")
+    }
+
+    /// Day %@
+    public static func paywallTimelineEndTitle(_ a0: String) -> LocalizedStringResource {
+        r("paywall_timeline_end_title", "Day \(a0)")
+    }
+
+    /// Your free trial ends, then %@.
+    public static func paywallTimelineEndText(_ a0: String) -> LocalizedStringResource {
+        r("paywall_timeline_end_text", "Your free trial ends, then \(a0).")
+    }
+
+    /// Start my free week
+    public static var paywallStartFreeWeek: LocalizedStringResource {
+        r("paywall_start_free_week", "Start my free week")
+    }
+
+    /// Continue · %@
+    public static func paywallContinuePrice(_ a0: String) -> LocalizedStringResource {
+        r("paywall_continue_price", "Continue · \(a0)")
+    }
+
+    /// Nothing to pay today
+    public static var paywallNothingDueToday: LocalizedStringResource {
+        r("paywall_nothing_due_today", "Nothing to pay today")
+    }
+
+    // MARK: - Invites by link and QR code
+
+    /// Invite someone
+    public static var inviteTitle: LocalizedStringResource {
+        r("invite_title", "Invite someone")
+    }
+
+    /// Show a QR code or send a link
+    public static var inviteSettingsHelp: LocalizedStringResource {
+        r("invite_settings_help", "Show a QR code or send a link")
+    }
+
+    /// Or share the code
+    public static var inviteOrShareCode: LocalizedStringResource {
+        r("invite_or_share_code", "Or share the code")
+    }
+
+    /// Ask them to scan this with their camera
+    public static var inviteScanHint: LocalizedStringResource {
+        r("invite_scan_hint", "Ask them to scan this with their camera")
+    }
+
+    /// QR code to join %@
+    public static func inviteQRLabel(_ a0: String) -> LocalizedStringResource {
+        r("invite_qr_label", "QR code to join \(a0)")
+    }
+
+    /// Getting it ready
+    public static var invitePreparing: LocalizedStringResource {
+        r("invite_preparing", "Getting it ready")
+    }
+
+    /// Tap for a new code
+    public static var inviteTapForNew: LocalizedStringResource {
+        r("invite_tap_for_new", "Tap for a new code")
+    }
+
+    /// Joined!
+    public static var inviteJoinedPop: LocalizedStringResource {
+        r("invite_joined_pop", "Joined!")
+    }
+
+    /// Changes in
+    public static var inviteChangesIn: LocalizedStringResource {
+        r("invite_changes_in", "Changes in")
+    }
+
+    /// How many people can join
+    public static var inviteUsesTitle: LocalizedStringResource {
+        r("invite_uses_title", "How many people can join")
+    }
+
+    /// 1
+    public static var inviteLimitOne: LocalizedStringResource {
+        r("invite_limit_one", "1")
+    }
+
+    /// 3
+    public static var inviteLimitThree: LocalizedStringResource {
+        r("invite_limit_three", "3")
+    }
+
+    /// 5
+    public static var inviteLimitFive: LocalizedStringResource {
+        r("invite_limit_five", "5")
+    }
+
+    /// Anyone
+    public static var inviteLimitAnyone: LocalizedStringResource {
+        r("invite_limit_anyone", "Anyone")
+    }
+
+    /// %1$@ of %2$@ joined
+    public static func inviteJoinedOf(_ a0: String, _ a1: String) -> LocalizedStringResource {
+        r("invite_joined_of", "\(a0) of \(a1) joined")
+    }
+
+    /// %@ joined
+    public static func inviteJoinedCount(_ a0: String) -> LocalizedStringResource {
+        r("invite_joined_count", "\(a0) joined")
+    }
+
+    /// Share link
+    public static var inviteShareLink: LocalizedStringResource {
+        r("invite_share_link", "Share link")
+    }
+
+    /// Join our home “%1$@” on NestZone: %2$@
+    public static func inviteShareMessage(_ a0: String, _ a1: String) -> LocalizedStringResource {
+        r("invite_share_message", "Join our home “\(a0)” on NestZone: \(a1)")
+    }
+
+    /// Join %@?
+    public static func inviteJoinTitle(_ a0: String) -> LocalizedStringResource {
+        r("invite_join_title", "Join \(a0)?")
+    }
+
+    /// %@ invited you
+    public static func inviteJoinInvitedBy(_ a0: String) -> LocalizedStringResource {
+        r("invite_join_invited_by", "\(a0) invited you")
+    }
+
+    /// %@ people live here
+    public static func inviteJoinMembers(_ a0: String) -> LocalizedStringResource {
+        r("invite_join_members", "\(a0) people live here")
+    }
+
+    /// Join
+    public static var inviteJoinButton: LocalizedStringResource {
+        r("invite_join_button", "Join")
+    }
+
+    /// Not now
+    public static var inviteNotNow: LocalizedStringResource {
+        r("invite_not_now", "Not now")
+    }
+
+    /// You're in!
+    public static var inviteJoinedSuccess: LocalizedStringResource {
+        r("invite_joined_success", "You're in!")
+    }
+
+    /// This invite has expired
+    public static var inviteStateExpired: LocalizedStringResource {
+        r("invite_state_expired", "This invite has expired")
+    }
+
+    /// This invite has been used up
+    public static var inviteStateFull: LocalizedStringResource {
+        r("invite_state_full", "This invite has been used up")
+    }
+
+    /// This invite was cancelled
+    public static var inviteStateRevoked: LocalizedStringResource {
+        r("invite_state_revoked", "This invite was cancelled")
+    }
+
+    /// We can't find this invite
+    public static var inviteStateInvalid: LocalizedStringResource {
+        r("invite_state_invalid", "We can't find this invite")
+    }
+
+    /// Ask for a new invite
+    public static var inviteAskForNew: LocalizedStringResource {
+        r("invite_ask_for_new", "Ask for a new invite")
+    }
+
+    /// Got it
+    public static var inviteGotIt: LocalizedStringResource {
+        r("invite_got_it", "Got it")
+    }
+
+    /// Try again
+    public static var inviteTryAgain: LocalizedStringResource {
+        r("invite_try_again", "Try again")
+    }
+
+    /// Invite link or code
+    public static var joinHomeLinkOrCodeLabel: LocalizedStringResource {
+        r("join_home_link_or_code_label", "Invite link or code")
+    }
+
+    /// Scan QR code
+    public static var joinScanButton: LocalizedStringResource {
+        r("join_scan_button", "Scan QR code")
+    }
+
+    /// Point the camera at the invite's QR code
+    public static var joinScanHint: LocalizedStringResource {
+        r("join_scan_hint", "Point the camera at the invite's QR code")
+    }
+
+    /// Scanning isn't available on this device. Paste the link or type the code instead.
+    public static var joinScanUnavailable: LocalizedStringResource {
+        r("join_scan_unavailable", "Scanning isn't available on this device. Paste the link or type the code instead.")
+    }
+
+    /// Camera access is off. You can turn it on in Settings, or paste the link instead.
+    public static var joinScanDenied: LocalizedStringResource {
+        r("join_scan_denied", "Camera access is off. You can turn it on in Settings, or paste the link instead.")
+    }
+
+    /// That's not a NestZone invite
+    public static var joinScanWrong: LocalizedStringResource {
+        r("join_scan_wrong", "That's not a NestZone invite")
+    }
+
+    /// Sign in to join your invite
+    public static var authPendingInvite: LocalizedStringResource {
+        r("auth_pending_invite", "Sign in to join your invite")
     }
 }

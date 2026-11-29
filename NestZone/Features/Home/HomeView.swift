@@ -360,7 +360,6 @@ public struct HomeView<Companion: View>: View {
         case .invite: L10n.homeSetupInvite
         case .firstChore: L10n.homeSetupFirstChore
         case .dinner: L10n.homeSetupDinner
-        case .customize: L10n.homeSetupCustomize
         }
     }
 

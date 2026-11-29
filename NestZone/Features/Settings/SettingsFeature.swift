@@ -182,6 +182,7 @@ public struct SettingsFeature: Sendable {
         /// Pushed, not presented: it is a page of Settings.
         case calendar(CalendarSettingsFeature)
         case notifications(NotificationSettingsFeature)
+        case invite(InviteFeature)
     }
 
     public enum Action: BindableAction {
@@ -206,9 +207,16 @@ public struct SettingsFeature: Sendable {
         case themeSelected(AppTheme)
         case languageSelected(AppLanguage)
         case copyInviteCodeTapped
+        /// "Invite someone": the QR code and the link.
+        case inviteTapped
         case inviteCodeCopyExpired
         case manageHomesTapped
         case customizeTapped
+        case tourTapped
+        case previewFirstRunTapped
+        case previewPaywallTapped
+        case testUpdateSheetTapped
+        case testForceUpdateTapped
         case calendarRowTapped
         case checkForUpdatesTapped
         case updateCheckFinished(Result<ReleaseCheck, AppError>)
@@ -258,6 +266,15 @@ public struct SettingsFeature: Sendable {
             /// Customize belongs to the tab bar, not to Settings, so the tab
             /// container opens it — over this sheet.
             case customizeTapped
+            /// "Take the tour": the tab bar plays the intro again over this sheet.
+            case tourRequested
+            /// The owner's "Preview the first run": the tab bar plays the whole
+            /// first run over this sheet, without making or joining a home.
+            case previewFirstRunRequested
+            /// Dev-only: open the real onboarding paywall directly even if Plus is active.
+            case previewPaywallRequested
+            /// Dev-only: preview the optional or forced update sheet.
+            case testUpdateRequested(forced: Bool)
             /// The sign-out finished. Raised so the root ends the session
             /// itself, rather than relying on the SDK announcing it: the SDK
             /// says nothing the root will act on while the launch is still
@@ -509,6 +526,11 @@ public struct SettingsFeature: Sendable {
                 state.$language.withLock { $0 = language }
                 return .send(.delegate(.languageChanged(language)))
 
+            case .inviteTapped:
+                guard let home = state.home else { return .none }
+                state.destination = .invite(InviteFeature.State(homeID: home.id, homeName: home.name))
+                return .none
+
             case .copyInviteCodeTapped:
                 guard let code = state.home?.inviteCode else { return .none }
                 pasteboard.copy(code)
@@ -525,6 +547,21 @@ public struct SettingsFeature: Sendable {
 
             case .customizeTapped:
                 return .send(.delegate(.customizeTapped))
+
+            case .tourTapped:
+                return .send(.delegate(.tourRequested))
+
+            case .previewFirstRunTapped:
+                return .send(.delegate(.previewFirstRunRequested))
+
+            case .previewPaywallTapped:
+                return .send(.delegate(.previewPaywallRequested))
+
+            case .testUpdateSheetTapped:
+                return .send(.delegate(.testUpdateRequested(forced: false)))
+
+            case .testForceUpdateTapped:
+                return .send(.delegate(.testUpdateRequested(forced: true)))
 
             case .calendarRowTapped:
                 state.destination = .calendar(CalendarSettingsFeature.State(homeID: state.homeID, members: Array(state.members)))

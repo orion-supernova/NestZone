@@ -107,6 +107,25 @@ public struct MainFeature: Sendable {
         /// (`PaywallHost`).
         @Presents public var paywall: PaywallFeature.State?
 
+        /// Where a first run is, once the person has a home: waiting for
+        /// `pro:status` to say whether to offer Plus, then the paywall, then
+        /// the first shopping item. Nil for everybody else.
+        var firstRun: FirstRunStep?
+        /// "Let's add your first shopping item", the last step of a first run.
+        @Presents public var firstWin: FirstWinFeature.State?
+        /// Settings' "Take the tour", over the Settings sheet.
+        @Presents public var tour: OnboardingFeature.State?
+
+        /// The owner's "Preview the first run" is playing: the tour, the Plus
+        /// offer (even with Plus) and the first win, never touching a home,
+        /// the seen flag or the shopping list.
+        var isPreviewRun = false
+
+        enum FirstRunStep: Equatable { case awaitingPlus, paywall, plusWelcome }
+
+        /// Where a preview can start, for the launch hooks.
+        public enum PreviewStart: Equatable, Sendable { case tour, paywall, plus, firstWin }
+
         public init(
             homeID: HomeID,
             home: Home? = nil,
@@ -217,6 +236,29 @@ public struct MainFeature: Sendable {
         case paywall(PresentationAction<PaywallFeature.Action>)
         /// A gated control, or the server, asked for the paywall.
         case paywallRequested(ProFeature?)
+        /// The person has a home they just made or joined from the tour: the
+        /// rest of the first run (Plus, then the first win) starts here.
+        case firstRunBegan
+        case firstRunPreviewRequested(State.PreviewStart)
+        /// Settings has closed, so the tour can cover the tab bar.
+        case previewTourReady
+        /// The tour has closed, so the paywall can follow.
+        case previewPaywallReady
+        /// The preview tour's cover has finished sliding away.
+        case previewTourDismissed
+        /// "You're on Plus" has been read.
+        case plusWelcomeContinued
+        /// An invite link wants the screen: close everything, then answer
+        /// `invitePresentationsClosed`.
+        case closeForInvite
+        case invitePresentationsClosed
+        /// `pro:status` did not answer in time: the offer is skipped, never
+        /// guessed.
+        case firstRunPlusTimedOut
+        /// The paywall is closed and has left: the first win may open.
+        case firstWinReady
+        case firstWin(PresentationAction<FirstWinFeature.Action>)
+        case tour(PresentationAction<OnboardingFeature.Action>)
         /// The paywall was asked for and nothing drew it. State that cannot be
         /// seen is dropped rather than left to swallow the next request.
         case paywallNeverShown
@@ -229,7 +271,7 @@ public struct MainFeature: Sendable {
         case pushRecipeFound(Recipe?)
     }
 
-    private enum CancelID { case presentSettings, captured, dockNotice, paywallShown }
+    private enum CancelID { case presentSettings, captured, dockNotice, paywallShown, firstRunPlus, firstWin, closeForInvite, previewStep }
 
     /// How long "Added 3 to Shopping" stays up.
     static let capturedLinger: Duration = .seconds(4)
@@ -237,6 +279,11 @@ public struct MainFeature: Sendable {
     static let dockNoticeLinger: Duration = .seconds(5)
     /// How long the paywall has to appear before the request is dropped.
     static let paywallShowDeadline: Duration = .seconds(2)
+    /// How long a first run waits for `pro:status` before it skips the offer.
+    static let firstRunPlusDeadline: Duration = .seconds(6)
+    /// A sheet presented in the action that dismisses another is dropped, so
+    /// the first win waits for the paywall to have gone.
+    static let firstWinDelay: Duration = .milliseconds(650)
 
     @Dependency(\.continuousClock) var clock
     @Dependency(\.recipes) var recipesClient
@@ -307,7 +354,13 @@ public struct MainFeature: Sendable {
                 // The invite code lives in Settings.
                 case .openInvite:
                     state.isSettingsPresented = true
-                    return .none
+                    // The invite sheet goes over Settings once it is up: a
+                    // sheet asked for in the frame that presents its host is
+                    // dropped.
+                    return .run { send in
+                        try await clock.sleep(for: .milliseconds(450))
+                        await send(.settings(.inviteTapped))
+                    }
                 // `AppFeature`'s to answer.
                 case .notificationsEnabled:
                     return .none
@@ -489,25 +542,7 @@ public struct MainFeature: Sendable {
             case let .pushTapped(tap):
                 // Anything presented anywhere, however deep (read before the
                 // state below is cleared, while the sheets are still up).
-                var covered = MainActor.assumeIsolated { presentationCloser.isPresenting() }
-                var closing: [Effect<Action>] = []
-                if state.companion.isCovering { covered = true }
-                // Nestie's card, store and ceremony: the ceremony's moment is
-                // kept, not ended.
-                state.companion.closeForNavigation()
-                if state.inbox.isOpen { covered = true; closing.append(.send(.inbox(.closeTapped))) }
-                if state.isSettingsPresented { covered = true; state.isSettingsPresented = false }
-                if state.customize != nil { covered = true; state.customize = nil }
-                if state.editName != nil { covered = true; state.editName = nil }
-                // Add anything closes the way Cancel does, by clearing.
-                if state.capture != nil { covered = true; state.capture = nil }
-                if state.paywall != nil {
-                    covered = true
-                    state.paywall = nil
-                    closing.append(.cancel(id: CancelID.paywallShown))
-                }
-                if state.now.dinner != nil { covered = true; state.now.dinner = nil }
-                if state.now.occasion != nil { covered = true; state.now.occasion = nil }
+                var (covered, closing) = closeEverything(&state)
                 guard covered else { return .send(.pushRouted(tap)) }
                 // State first (so each feature's own presentation is already
                 // cleared), then whatever is still up goes from the root, in
@@ -522,6 +557,23 @@ public struct MainFeature: Sendable {
                     }
                     .cancellable(id: PushTapCancel.routing, cancelInFlight: true)
                 ])
+
+            // An invite link arrived with something open: the same closing,
+            // then the root shows its card.
+            case .closeForInvite:
+                let (covered, closing) = closeEverything(&state)
+                guard covered else { return .send(.invitePresentationsClosed) }
+                return .merge(closing + [
+                    .run { send in
+                        await presentationCloser.dismissAll()
+                        try await clock.sleep(for: .milliseconds(450))
+                        await send(.invitePresentationsClosed)
+                    }
+                    .cancellable(id: CancelID.closeForInvite, cancelInFlight: true)
+                ])
+
+            case .invitePresentationsClosed:
+                return .none
 
             case let .pushRouted(tap):
                 // A ceremony held for the tap may play once the destination
@@ -546,7 +598,9 @@ public struct MainFeature: Sendable {
             // (`TabSegments`) is not touched, so it is where the tab opens
             // again once there is Plus.
             case .proStatus(.statusUpdated):
-                guard !state.heardPro else { return .none }
+                // A first run was waiting on this answer.
+                let firstRun = advanceFirstRun(&state)
+                guard !state.heardPro else { return firstRun }
                 state.heardPro = true
                 if !state.pro.status.isPro {
                     if state.plans.selected == .calendar { state.plans.selected = .recipes }
@@ -556,36 +610,173 @@ public struct MainFeature: Sendable {
                         state.house.selected = .notes
                     }
                 }
-                return .none
+                return firstRun
 
             case let .paywallRequested(feature):
-                guard state.paywall == nil else { return .none }
-                state.paywall = PaywallFeature.State(
-                    feature: feature,
-                    houseName: state.home?.name ?? "",
-                    homeNames: Dictionary(
-                        state.settings.homes.map { ($0.id, $0.name) },
-                        uniquingKeysWith: { first, _ in first }
-                    )
-                )
-                // Whichever host is on top presents it, which takes a frame
-                // or two; its first `.task` is the proof it was drawn.
-                return .run { send in
-                    try await clock.sleep(for: Self.paywallShowDeadline)
-                    await send(.paywallNeverShown)
-                }
-                .cancellable(id: CancelID.paywallShown, cancelInFlight: true)
+                return presentPaywall(&state, feature: feature, context: .sheet)
 
             case .paywall(.presented(.task)):
                 return .cancel(id: CancelID.paywallShown)
 
             case .paywallNeverShown:
                 state.paywall = nil
-                return .none
+                return afterPaywall(&state)
 
             case .paywall(.presented(.delegate(.dismiss))):
                 state.paywall = nil
-                return .cancel(id: CancelID.paywallShown)
+                return .merge(.cancel(id: CancelID.paywallShown), afterPaywall(&state))
+
+            // Swiped away or closed by the system: the same end.
+            case .paywall(.dismiss):
+                return .merge(.cancel(id: CancelID.paywallShown), afterPaywall(&state))
+
+            // The first run, step by step. Plus is offered only to a house
+            // that is known not to have it.
+            case .firstRunBegan:
+                state.isPreviewRun = false
+                state.firstRun = .awaitingPlus
+                state.homeTab.holdsNotificationAsk = true
+                let next = advanceFirstRun(&state)
+                guard state.firstRun == .awaitingPlus else { return next }
+                return .merge(next, .run { send in
+                    try await clock.sleep(for: Self.firstRunPlusDeadline)
+                    await send(.firstRunPlusTimedOut)
+                }
+                .cancellable(id: CancelID.firstRunPlus, cancelInFlight: true))
+
+            case let .firstRunPreviewRequested(start):
+                state.isPreviewRun = true
+                switch start {
+                case .tour:
+                    // Settings is a sheet; the tour covers the tab bar once it
+                    // has gone.
+                    guard state.isSettingsPresented else {
+                        state.tour = OnboardingFeature.State(mode: .preview)
+                        return .none
+                    }
+                    state.isSettingsPresented = false
+                    return .run { send in
+                        try await clock.sleep(for: .milliseconds(500))
+                        await send(.previewTourReady)
+                    }
+                    .cancellable(id: CancelID.previewStep, cancelInFlight: true)
+                case .paywall:
+                    guard state.paywall == nil else { state.isPreviewRun = false; return .none }
+                    state.firstRun = .paywall
+                    return presentPaywall(&state, feature: nil, context: .onboarding)
+                case .plus:
+                    state.firstRun = .plusWelcome
+                    return .none
+                case .firstWin:
+                    return startFirstWin()
+                }
+
+            case .previewTourReady:
+                guard state.isPreviewRun, state.tour == nil else { return .none }
+                state.tour = OnboardingFeature.State(mode: .preview)
+                return .none
+
+            case .previewPaywallReady:
+                guard state.isPreviewRun else { return .none }
+                // A paywall already up means there is nothing to preview.
+                guard state.paywall == nil else { state.isPreviewRun = false; return .none }
+                state.firstRun = .paywall
+                return presentPaywall(&state, feature: nil, context: .onboarding)
+
+            case .plusWelcomeContinued:
+                guard state.firstRun == .plusWelcome else { return .none }
+                state.firstRun = nil
+                return startFirstWin()
+
+            case .firstRunPlusTimedOut:
+                guard state.firstRun == .awaitingPlus else { return .none }
+                state.firstRun = nil
+                return startFirstWin()
+
+            case .firstWinReady:
+                guard state.firstWin == nil, state.paywall == nil else {
+                    // Nothing opens: a preview ends here without spending the
+                    // account's one system prompt.
+                    let wasPreview = state.isPreviewRun
+                    state.isPreviewRun = false
+                    return wasPreview ? .none : .send(.home(.releaseNotificationAsk))
+                }
+                state.firstWin = FirstWinFeature.State(homeID: state.homeID, isPreview: state.isPreviewRun)
+                return .none
+
+            case .firstWin(.presented(.delegate(.finished))), .firstWin(.dismiss):
+                // Already closed by the delegate: the dismissal that follows
+                // it must not ask again.
+                guard state.firstWin != nil else { return .none }
+                state.firstWin = nil
+                // A preview never uses up the system prompt.
+                let wasPreview = state.isPreviewRun
+                state.isPreviewRun = false
+                return wasPreview ? .none : .send(.home(.releaseNotificationAsk))
+
+            case .firstWin(.presented(.delegate(.openShopping))):
+                state.firstWin = nil
+                let wasPreview = state.isPreviewRun
+                state.isPreviewRun = false
+                if wasPreview { return .none }
+                return .merge(
+                    .send(.home(.releaseNotificationAsk)),
+                    open(.module(.shopping), from: state.selectedTab, &state)
+                )
+
+            case .settings(.delegate(.tourRequested)):
+                state.isPreviewRun = false
+                state.tour = OnboardingFeature.State(mode: .replay)
+                return .none
+
+            case .settings(.delegate(.previewFirstRunRequested)):
+                return .send(.firstRunPreviewRequested(.tour))
+
+            case .settings(.delegate(.previewPaywallRequested)):
+                state.isPreviewRun = true
+                if state.isSettingsPresented {
+                    state.isSettingsPresented = false
+                    return .run { send in
+                        try await clock.sleep(for: .milliseconds(450))
+                        await send(.previewPaywallReady)
+                    }
+                    .cancellable(id: CancelID.previewStep, cancelInFlight: true)
+                }
+                return .send(.previewPaywallReady)
+
+            // A preview's tour goes on to the paywall, once its cover is down.
+            // Its cover has to be fully down first: a second full-screen
+            // cover asked for while the first is still sliding away is
+            // dropped, and the paywall never showed (`previewTourDismissed`).
+            case .tour(.presented(.delegate(.finished))) where state.isPreviewRun:
+                state.tour = nil
+                return .none
+
+            case .previewTourDismissed:
+                guard state.isPreviewRun else { return .none }
+                return .run { send in
+                    try await clock.sleep(for: .milliseconds(300))
+                    await send(.previewPaywallReady)
+                }
+                .cancellable(id: CancelID.previewStep, cancelInFlight: true)
+
+            case .tour(.presented(.delegate(.closed))):
+                state.tour = nil
+                state.isPreviewRun = false
+                return .cancel(id: CancelID.previewStep)
+
+            case .tour(.dismiss):
+                // Only treat as a cancel if the tour wasn't already cleared by `.finished`.
+                if state.tour != nil {
+                    state.tour = nil
+                    state.isPreviewRun = false
+                    return .cancel(id: CancelID.previewStep)
+                }
+                return .none
+
+            case .tour(.presented(.delegate(.finished))):
+                state.tour = nil
+                return .none
 
             // Plus turned on or off. Today and the dock start or stop their
             // calendar and bills reads.
@@ -603,7 +794,8 @@ public struct MainFeature: Sendable {
 
             case .home, .today, .lists, .plans, .house, .messages,
                  .settings, .inbox, .customize, .editName, .capture, .companion,
-                 .proStatus, .moderation, .mirror, .share, .sharedCopy, .paywall:
+                 .proStatus, .moderation, .mirror, .share, .sharedCopy, .paywall,
+                 .firstWin, .tour:
                 return .none
             }
         }
@@ -617,6 +809,95 @@ public struct MainFeature: Sendable {
         .onChange(of: { $0.mirror.userID }) { _, _ in
             Reduce { _, _ in .send(.mirror(.settingsChanged)) }
         }
+
+        // Kept out of the chain above, which the compiler cannot type-check
+        // a modifier longer.
+        EmptyReducer()
+            .ifLet(\.$firstWin, action: \.firstWin) { FirstWinFeature() }
+            .ifLet(\.$tour, action: \.tour) { OnboardingFeature() }
+    }
+
+    /// Closes every presentation over the tabs, as a notification tap does.
+    /// `covered` says whether anything was up.
+    private func closeEverything(_ state: inout State) -> (covered: Bool, closing: [Effect<Action>]) {
+        var covered = MainActor.assumeIsolated { presentationCloser.isPresenting() }
+        var closing: [Effect<Action>] = []
+        if state.companion.isCovering { covered = true }
+        // Nestie's card, store and ceremony: the ceremony's moment is
+        // kept, not ended.
+        state.companion.closeForNavigation()
+        if state.inbox.isOpen { covered = true; closing.append(.send(.inbox(.closeTapped))) }
+        if state.isSettingsPresented { covered = true; state.isSettingsPresented = false }
+        if state.customize != nil { covered = true; state.customize = nil }
+        if state.editName != nil { covered = true; state.editName = nil }
+        // Add anything closes the way Cancel does, by clearing.
+        if state.capture != nil { covered = true; state.capture = nil }
+        if state.paywall != nil {
+            covered = true
+            state.paywall = nil
+            closing.append(.cancel(id: CancelID.paywallShown))
+        }
+        if state.now.dinner != nil { covered = true; state.now.dinner = nil }
+        if state.now.occasion != nil { covered = true; state.now.occasion = nil }
+        return (covered, closing)
+    }
+
+    /// Opens the paywall over whatever is on top (`PaywallHost`).
+    private func presentPaywall(
+        _ state: inout State,
+        feature: ProFeature?,
+        context: PaywallFeature.State.Context
+    ) -> Effect<Action> {
+        guard state.paywall == nil else { return .none }
+        state.paywall = PaywallFeature.State(
+            feature: feature,
+            context: context,
+            isPreview: state.isPreviewRun,
+            houseName: state.home?.name ?? "",
+            homeNames: Dictionary(
+                state.settings.homes.map { ($0.id, $0.name) },
+                uniquingKeysWith: { first, _ in first }
+            )
+        )
+        // Whichever host is on top presents it, which takes a frame
+        // or two; its first `.task` is the proof it was drawn.
+        return .run { send in
+            try await clock.sleep(for: Self.paywallShowDeadline)
+            await send(.paywallNeverShown)
+        }
+        .cancellable(id: CancelID.paywallShown, cancelInFlight: true)
+    }
+
+    /// The first run's next step once `pro:status` has answered: the paywall
+    /// for a house without Plus, straight to the first win for one that has
+    /// it. Never offers Plus on a guess, and never twice.
+    private func advanceFirstRun(_ state: inout State) -> Effect<Action> {
+        guard state.firstRun == .awaitingPlus, state.pro.status.isLoaded else { return .none }
+        if state.pro.status.isPro {
+            // Already on Plus: a short "you're on Plus" instead of an offer.
+            state.firstRun = .plusWelcome
+            return .cancel(id: CancelID.firstRunPlus)
+        }
+        state.firstRun = .paywall
+        return .merge(
+            .cancel(id: CancelID.firstRunPlus),
+            presentPaywall(&state, feature: nil, context: .onboarding)
+        )
+    }
+
+    /// The paywall of a first run has closed, bought or not: on to the first win.
+    private func afterPaywall(_ state: inout State) -> Effect<Action> {
+        guard state.firstRun == .paywall else { return .none }
+        state.firstRun = nil
+        return startFirstWin()
+    }
+
+    private func startFirstWin() -> Effect<Action> {
+        .run { send in
+            try await clock.sleep(for: Self.firstWinDelay)
+            await send(.firstWinReady)
+        }
+        .cancellable(id: CancelID.firstWin, cancelInFlight: true)
     }
 
     /// Takes the person somewhere a screen asked to go.

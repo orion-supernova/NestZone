@@ -31,17 +31,39 @@ public struct AppView: View {
                 NameAskView(store: store.scope(state: \.nameAsk, action: \.nameAsk))
                     .transition(.opacity)
 
+            case .onboarding:
+                if let onboarding = store.scope(state: \.onboarding, action: \.onboarding) {
+                    OnboardingView(store: onboarding).transition(.opacity)
+                }
+
             case .choosingHome:
                 HomeManagementView(store: store.scope(state: \.homeGate, action: \.homeGate))
                     .transition(.opacity)
 
             case .main:
                 if let main = store.scope(state: \.main, action: \.main) {
-                    MainView(store: main).transition(.opacity)
+                    MainView(store: main)
+                        .id(main.homeID)
+                        .transition(.opacity)
                 }
             }
         }
         .animation(Motion.fade, value: store.screen)
+        // Over whatever screen the link found the person on.
+        .sheet(item: $store.scope(state: \.invite, action: \.invite)) {
+            InviteJoinSheet(store: $0)
+                .onAppear { store.send(.inviteShown) }
+        }
+        .sheet(item: Binding(
+            get: { store.updatePrompt },
+            set: { if $0 == nil { store.send(.updatePromptDismissed) } }
+        )) { prompt in
+            UpdateAvailableSheet(
+                prompt: prompt,
+                onUpdate: { store.send(.updatePromptOpenTapped(prompt.destinationURL)) },
+                onDismiss: { store.send(.updatePromptDismissed) }
+            )
+        }
         .appTheme(store.theme)
         // Drives dates, numbers and system controls. `L10n` is pointed at the
         // same locale in the reducer.
@@ -172,7 +194,10 @@ struct MainView: View {
             set: { if !$0 { store.send(.settingsDismissed) } }
         )) {
             NavigationStack {
-                SettingsView(store: store.scope(state: \.settings, action: \.settings))
+                SettingsView(
+                    store: store.scope(state: \.settings, action: \.settings),
+                    canPreviewFirstRun: store.inbox.badge.isAdmin
+                )
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button { store.send(.settingsDismissed) } label: {
@@ -184,6 +209,10 @@ struct MainView: View {
             // Over Settings when it was opened from there, so closing it
             // lands back where the person was.
             .customizeSheet(store, when: true)
+            // "Take the tour": the whole screen, over this sheet.
+            .fullScreenCover(item: tourBinding(preview: false)) {
+                OnboardingView(store: $0)
+            }
         }
         // Over the tabs otherwise: Today's own link.
         .customizeSheet(store, when: false)
@@ -193,6 +222,26 @@ struct MainView: View {
         }
         .hostedSheet(item: $store.scope(state: \.capture, action: \.capture)) {
             CaptureView(store: $0)
+        }
+        // The owner's preview of the first run covers the tab bar itself,
+        // Settings having closed.
+        .fullScreenCover(item: tourBinding(preview: true), onDismiss: {
+            store.send(.previewTourDismissed)
+        }) {
+            OnboardingView(store: $0)
+        }
+        // A first run in a house that already has Plus: a short thank you.
+        .fullScreenCover(isPresented: Binding(
+            get: { store.firstRun == .plusWelcome },
+            set: { if !$0 { store.send(.plusWelcomeContinued) } }
+        )) {
+            PlusWelcomeView(houseName: store.home?.name ?? "") {
+                store.send(.plusWelcomeContinued)
+            }
+        }
+        // The last step of a first run.
+        .hostedSheet(item: $store.scope(state: \.firstWin, action: \.firstWin)) {
+            FirstWinView(store: $0)
         }
         // Over the tabs when no sheet is up; over the top sheet when one is
         // (every `hostedSheet` hosts it too).
@@ -294,6 +343,18 @@ struct MainView: View {
         case .today, .plans, .house:
             return true
         }
+    }
+
+    /// The tour's store for the presenter that is meant to show it: Settings'
+    /// "Take the tour" over the Settings sheet, a preview over the tab bar.
+    private func tourBinding(preview: Bool) -> Binding<StoreOf<OnboardingFeature>?> {
+        Binding(
+            get: {
+                guard (store.tour?.mode == .preview) == preview else { return nil }
+                return store.scope(state: \.tour, action: \.tour.presented)
+            },
+            set: { if $0 == nil { store.send(.tour(.dismiss)) } }
+        )
     }
 
     /// Lists, Plans or House: a segment switch over whichever of the group's
