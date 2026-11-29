@@ -182,7 +182,10 @@ struct MainView: View {
             set: { if !$0 { store.send(.settingsDismissed) } }
         )) {
             NavigationStack {
-                SettingsView(store: store.scope(state: \.settings, action: \.settings))
+                SettingsView(
+                    store: store.scope(state: \.settings, action: \.settings),
+                    canPreviewFirstRun: store.inbox.badge.isAdmin
+                )
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button { store.send(.settingsDismissed) } label: {
@@ -195,7 +198,7 @@ struct MainView: View {
             // lands back where the person was.
             .customizeSheet(store, when: true)
             // "Take the tour": the whole screen, over this sheet.
-            .fullScreenCover(item: $store.scope(state: \.tour, action: \.tour)) {
+            .fullScreenCover(item: tourBinding(preview: false)) {
                 OnboardingView(store: $0)
             }
         }
@@ -207,6 +210,20 @@ struct MainView: View {
         }
         .hostedSheet(item: $store.scope(state: \.capture, action: \.capture)) {
             CaptureView(store: $0)
+        }
+        // The owner's preview of the first run covers the tab bar itself,
+        // Settings having closed.
+        .fullScreenCover(item: tourBinding(preview: true)) {
+            OnboardingView(store: $0)
+        }
+        // A first run in a house that already has Plus: a short thank you.
+        .fullScreenCover(isPresented: Binding(
+            get: { store.firstRun == .plusWelcome },
+            set: { if !$0 { store.send(.plusWelcomeContinued) } }
+        )) {
+            PlusWelcomeView(houseName: store.home?.name ?? "") {
+                store.send(.plusWelcomeContinued)
+            }
         }
         // The last step of a first run.
         .hostedSheet(item: $store.scope(state: \.firstWin, action: \.firstWin)) {
@@ -312,6 +329,18 @@ struct MainView: View {
         case .today, .plans, .house:
             return true
         }
+    }
+
+    /// The tour's store for the presenter that is meant to show it: Settings'
+    /// "Take the tour" over the Settings sheet, a preview over the tab bar.
+    private func tourBinding(preview: Bool) -> Binding<StoreOf<OnboardingFeature>?> {
+        Binding(
+            get: {
+                guard (store.tour?.mode == .preview) == preview else { return nil }
+                return store.scope(state: \.tour, action: \.tour.presented)
+            },
+            set: { if $0 == nil { store.send(.tour(.dismiss)) } }
+        )
     }
 
     /// Lists, Plans or House: a segment switch over whichever of the group's

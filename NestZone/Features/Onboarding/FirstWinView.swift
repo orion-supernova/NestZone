@@ -12,6 +12,7 @@ struct FirstWinView: View {
 
     private static let suggestions: [LocalizedStringResource] = [
         L10n.firstWinMilk, L10n.firstWinBread, L10n.firstWinToiletPaper,
+        L10n.firstWinEggs, L10n.firstWinCoffee, L10n.firstWinBananas,
     ]
 
     var body: some View {
@@ -32,13 +33,13 @@ struct FirstWinView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if store.added == nil {
-                        Button { store.send(.laterTapped) } label: { Text(L10n.firstWinLater) }
+                        Button { store.send(.laterTapped) } label: { Text(L10n.firstWinLater).foregroundStyle(.primary) }
                     }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.height(430), .large])
+        .presentationDetents([.height(610), .large])
         .presentationBackground(.regularMaterial)
     }
 
@@ -47,13 +48,9 @@ struct FirstWinView: View {
     private var asking: some View {
         ScrollView {
             VStack(spacing: Metrics.sectionSpacing) {
-                VStack(spacing: 10) {
-                    Image(systemName: "cart.fill")
-                        .font(.title)
-                        .foregroundStyle(.accentText)
-                        .frame(width: 64, height: 64)
-                        .glassEffect(.regular.tint(theme.accent.opacity(0.18)), in: .circle)
-                        .accessibilityHidden(true)
+                listPreview
+                    .appear(0, distance: 14)
+                VStack(spacing: 8) {
                     Text(L10n.firstWinTitle)
                         .font(.system(.title2, design: .rounded, weight: .bold))
                         .multilineTextAlignment(.center)
@@ -63,7 +60,7 @@ struct FirstWinView: View {
                         .foregroundStyle(.secondaryText)
                         .multilineTextAlignment(.center)
                 }
-                .appear(0)
+                .appear(1)
 
                 GlassTextField(
                     L10n.firstWinField,
@@ -74,25 +71,70 @@ struct FirstWinView: View {
                 .textInputAutocapitalization(.sentences)
                 .submitLabel(.done)
                 .onSubmit { store.send(.addTapped) }
-                .appear(1)
+                .appear(2)
 
                 FlowLayout(spacing: 8) {
                     ForEach(Self.suggestions.indices, id: \.self) { index in
                         let name = String(localized: Self.suggestions[index])
-                        Chip(name) { store.send(.suggestionTapped(name)) }
+                        Chip(name, symbol: "plus") { store.send(.suggestionTapped(name)) }
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .appear(2)
+                .appear(3)
 
                 PrimaryButton(L10n.firstWinAdd) { store.send(.addTapped) }
                     .disabled(!store.canAdd)
                     .accessibilityIdentifier("FirstWinAdd")
-                    .appear(3)
+                    .appear(4)
             }
             .padding(Metrics.screenPadding)
         }
         .scrollBounceBehavior(.basedOnSize)
+    }
+
+    /// The shopping list as it will look, with a line at the top that follows
+    /// what is being typed: the card is the answer to "what does this do".
+    private var listPreview: some View {
+        ZStack {
+            Circle().fill(OnboardingStyle.blue.glow).frame(width: 230, height: 230)
+            VStack(alignment: .leading, spacing: 10) {
+                Label {
+                    Text(L10n.tabBarShopping).font(.system(.footnote, design: .rounded, weight: .bold))
+                } icon: {
+                    Image(systemName: "cart.fill").foregroundStyle(Palette.cyan)
+                }
+                .foregroundStyle(.secondaryText)
+                liveRow
+                sampleRow(L10n.firstWinBread)
+            }
+            .padding(14)
+            .frame(width: 236)
+            .heroCard()
+        }
+        .frame(height: 138)
+        .accessibilityHidden(true)
+    }
+
+    private var liveRow: some View {
+        let typed = store.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return HStack(spacing: 9) {
+            Image(systemName: "circle").foregroundStyle(typed.isEmpty ? Palette.textTertiary : theme.ink)
+            if typed.isEmpty {
+                Capsule().fill(Palette.inset).frame(width: 90, height: 9)
+            } else {
+                Text(verbatim: typed).font(.subheadline.weight(.semibold)).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .animation(reduceMotion ? nil : Motion.fade, value: typed.isEmpty)
+    }
+
+    private func sampleRow(_ title: LocalizedStringResource) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: "circle").foregroundStyle(Palette.textTertiary)
+            Text(title).font(.subheadline.weight(.medium)).foregroundStyle(.secondaryText)
+            Spacer(minLength: 0)
+        }
     }
 
     // MARK: Ready
@@ -100,12 +142,31 @@ struct FirstWinView: View {
     private func ready(_ item: String) -> some View {
         VStack(spacing: Metrics.sectionSpacing) {
             Spacer(minLength: 0)
-            VStack(spacing: 12) {
+            ZStack {
+                Circle().fill(OnboardingStyle.green.glow).frame(width: 260, height: 260)
                 Image(systemName: "checkmark.seal.fill")
-                    .font(.system(size: 64))
-                    .foregroundStyle(Palette.success)
+                    .font(.system(size: 56, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 104, height: 104)
+                    .background(Palette.fillEmerald, in: .rect(cornerRadius: 32, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Palette.sheenTop) }
+                    .shadow(color: Palette.heroShadow, radius: 18, y: 10)
                     .bounces()
-                    .accessibilityHidden(true)
+                HStack(spacing: 8) {
+                    Image(systemName: "cart.fill").foregroundStyle(Palette.cyan)
+                    Text(verbatim: item).font(.system(.subheadline, design: .rounded, weight: .bold)).lineLimit(1)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.success)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .frame(maxWidth: 220)
+                .glassEffect(.regular, in: .capsule)
+                .shadow(color: Palette.heroShadow, radius: 12, y: 7)
+                .offset(x: 18, y: 88)
+            }
+            .frame(height: 220)
+            .accessibilityHidden(true)
+            VStack(spacing: 8) {
                 Text(L10n.firstWinReadyTitle)
                     .font(.system(.title2, design: .rounded, weight: .bold))
                     .accessibilityAddTraits(.isHeader)

@@ -58,7 +58,7 @@ struct PaywallView: View {
                 .padding(.vertical, Metrics.stackSpacing)
                 .animation(reduceMotion ? Motion.fade : Motion.spring, value: store.selected?.id)
             }
-            .background(Backdrop(tint: theme.accent))
+            .background { if isOnboarding { OnboardingWash(page: .start) } else { Backdrop(tint: theme.accent) } }
             .scrollEdgeEffectStyle(.soft, for: .top)
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaBar(edge: .bottom) {
@@ -121,38 +121,48 @@ struct PaywallView: View {
         return store.feature?.paywallTitle ?? L10n.paywallTitleGeneral
     }
 
-    /// The house, and what lives in it.
+    /// The Plus tile with the four things it opens, as separate cards at
+    /// different angles around it: never glass in a group, so none of them
+    /// melts into another.
     private var heroArt: some View {
-        GlassGroup(spacing: 40) {
-            ZStack {
-                PlusBrandTile(size: 96)
-                heroDisc("calendar.badge.clock", x: -92, y: -30)
-                heroDisc("dollarsign.circle.fill", x: 92, y: -34)
-                heroDisc("wrench.adjustable.fill", x: -78, y: 44)
-                heroDisc("bubble.left.and.bubble.right.fill", x: 80, y: 46)
-            }
+        ZStack {
+            Circle().fill(OnboardingStyle.violet.glow).frame(width: 300, height: 300)
+            PlusBrandTile(size: 96)
+                .shadow(color: Palette.heroShadow, radius: 18, y: 10)
+            heroCard("calendar.badge.clock", Palette.hotPink, L10n.tabBarCalendar, x: -100, y: -52)
+            heroCard("dollarsign.circle.fill", Palette.indigo, L10n.tabBarFinance, x: 104, y: -40)
+            heroCard("wrench.adjustable.fill", Palette.eventOutdoor, L10n.tabBarProblems, x: -96, y: 56)
+            heroCard("bubble.left.and.bubble.right.fill", Palette.cyan, L10n.tabBarMessages, x: 98, y: 62)
         }
-        .frame(height: 150)
+        .frame(height: 190)
+        .appear(0, distance: 14)
         .accessibilityHidden(true)
     }
 
-    private func heroDisc(_ symbol: String, x: CGFloat, y: CGFloat) -> some View {
-        Image(systemName: symbol)
-            .font(.system(size: 18, weight: .semibold))
-            .foregroundStyle(.accentText)
-            .frame(width: 44, height: 44)
-            .glassEffect(.regular.tint(theme.accent.opacity(0.16)), in: .circle)
-            .offset(x: x, y: y)
+    private func heroCard(
+        _ symbol: String, _ tint: Color, _ title: LocalizedStringResource,
+        x: CGFloat, y: CGFloat
+    ) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).foregroundStyle(tint)
+            Text(title).foregroundStyle(.primary)
+        }
+        .font(.system(.caption, design: .rounded, weight: .bold))
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
+        .glassEffect(.regular, in: .capsule)
+        .shadow(color: Palette.heroShadow, radius: 10, y: 6)
+        .offset(x: x, y: y)
     }
 
     private var benefits: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: 14) {
-                benefit("calendar.badge.clock", L10n.paywallWinCalendar)
-                benefit("dollarsign.circle.fill", L10n.paywallWinMoney)
-                benefit("wrench.adjustable.fill", L10n.paywallWinProblems)
-                benefit("bubble.left.and.bubble.right.fill", L10n.paywallWinMessages)
-                benefit("cart.fill", L10n.paywallWinShopping)
+                benefit("calendar.badge.clock", Palette.hotPink, L10n.paywallWinCalendar)
+                benefit("dollarsign.circle.fill", Palette.indigo, L10n.paywallWinMoney)
+                benefit("wrench.adjustable.fill", Palette.eventOutdoor, L10n.paywallWinProblems)
+                benefit("bubble.left.and.bubble.right.fill", Palette.cyan, L10n.paywallWinMessages)
+                benefit("cart.fill", Palette.amber, L10n.paywallWinShopping)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -176,12 +186,13 @@ struct PaywallView: View {
         .buttonStyle(.pressable)
     }
 
-    private func benefit(_ symbol: String, _ text: LocalizedStringResource) -> some View {
+    private func benefit(_ symbol: String, _ tint: Color, _ text: LocalizedStringResource) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.accentText)
-                .frame(width: 28)
+                .foregroundStyle(tint)
+                .frame(width: 34, height: 34)
+                .background(tint.opacity(0.14), in: .rect(cornerRadius: 10, style: .continuous))
                 .accessibilityHidden(true)
             Text(text).font(.subheadline)
         }
@@ -229,7 +240,9 @@ struct PaywallView: View {
             .padding(Metrics.cardPadding)
             .glassCard()
         } else {
-            GlassGroup(spacing: Metrics.stackSpacing) {
+            // Separate cards, not a glass group: two plans stand a dozen
+            // points apart and a group would melt them into one shape.
+            VStack(spacing: 14) {
                 ForEach(store.packages) { package in
                     PlanCard(
                         package: package,
@@ -451,6 +464,11 @@ private struct PlanCard: View {
         }
         .buttonStyle(.pressableQuiet)
         .glassCard(tinted: isSelected ? theme.accent.opacity(0.14) : nil, interactive: true)
+        .overlay {
+            RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                .strokeBorder(theme.accent, lineWidth: isSelected ? 2 : 0)
+        }
+        .shadow(color: Palette.heroShadow, radius: isSelected ? 14 : 8, y: 6)
         .sensoryFeedback(.selection, trigger: isSelected) { _, now in now }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

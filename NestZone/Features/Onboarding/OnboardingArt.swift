@@ -1,214 +1,114 @@
 import SwiftUI
 
-/// What the tour's pages draw: small compositions of symbols and glass, built
-/// from the app's own parts so they follow the theme and need no image assets.
-/// Each piece pops in once its page is the one on show (`PopIn`), staggered.
-
-/// Pops a view in when its page becomes the current one, and puts it back a
-/// moment after the page has been left, so swiping back plays it again.
-/// Reduce Motion: a fade, no scale.
-private struct PopIn: ViewModifier {
-    let index: Int
-    let isCurrent: Bool
-
-    @State private var shown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(shown || reduceMotion ? 1 : 0.55)
-            .opacity(shown ? 1 : 0)
-            .task(id: isCurrent) {
-                if isCurrent {
-                    withAnimation(reduceMotion ? Motion.fade : Motion.pop.delay(0.08 * Double(index) + 0.1)) {
-                        shown = true
-                    }
-                } else {
-                    // Not at once: the page is still sliding away.
-                    try? await Task.sleep(for: .milliseconds(450))
-                    guard !Task.isCancelled else { return }
-                    var transaction = Transaction()
-                    transaction.disablesAnimations = true
-                    withTransaction(transaction) { shown = false }
-                }
-            }
-    }
-}
-
-extension View {
-    func popIn(_ index: Int, isCurrent: Bool) -> some View {
-        modifier(PopIn(index: index, isCurrent: isCurrent))
-    }
-}
-
-/// A round glass tile with one symbol in it.
-private struct ArtDisc: View {
+/// A small glass pill with a glyph and a few words: a thing that just
+/// happened in the house. Floats on its own, never in a glass group.
+struct OnboardingChip: View {
     let symbol: String
     let tint: Color
-    var size: CGFloat = 56
+    let text: LocalizedStringResource
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: size * 0.42, weight: .semibold))
-            .foregroundStyle(tint)
-            .frame(width: size, height: size)
-            .glassEffect(.regular.tint(tint.opacity(0.16)), in: .circle)
+        HStack(spacing: 7) {
+            Image(systemName: symbol)
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(tint)
+            Text(text)
+                .font(.system(.footnote, design: .rounded, weight: .semibold))
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 9)
+        .glassEffect(.regular, in: .capsule)
+        .shadow(color: Palette.heroShadow, radius: 12, y: 7)
     }
 }
 
-/// One home, and the people in it.
+/// One home, and the people in it: the house as a tile at the centre, its
+/// people on rings at different depths, and two things that just got done.
 struct WelcomeArt: View {
     let isCurrent: Bool
+    /// The start page's smaller one.
+    var compact = false
 
     @Environment(\.theme) private var theme
 
-    private static let people: [(x: CGFloat, y: CGFloat, tint: Color)] = [
-        (-96, -34, Palette.hotPink), (92, -52, Palette.amber),
-        (-70, 62, Palette.cyan), (84, 56, Palette.violet),
-    ]
+    private var scale: CGFloat { compact ? 0.74 : 1 }
 
     var body: some View {
-        GlassGroup(spacing: 40) {
-            ZStack {
-                ArtDisc(symbol: "house.fill", tint: theme.ink, size: 112)
-                    .popIn(0, isCurrent: isCurrent)
-                ForEach(Self.people.indices, id: \.self) { index in
-                    let person = Self.people[index]
-                    ArtDisc(symbol: "person.fill", tint: person.tint, size: 52)
-                        .offset(x: person.x, y: person.y)
-                        .popIn(index + 1, isCurrent: isCurrent)
-                }
+        ZStack {
+            Circle().fill(OnboardingStyle.violet.glow).frame(width: 320 * scale, height: 320 * scale)
+            Circle()
+                .strokeBorder(OnboardingStyle.violet.soft, lineWidth: 1.5)
+                .frame(width: 230 * scale, height: 230 * scale)
+
+            Image(systemName: "house.fill")
+                .font(.system(size: 52 * scale, weight: .semibold))
+                .foregroundStyle(.onAccent)
+                .frame(width: 118 * scale, height: 118 * scale)
+                .background(theme.accentFill, in: .rect(cornerRadius: 34 * scale, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 34 * scale, style: .continuous).fill(Palette.sheenTop) }
+                .shadow(color: Palette.heroShadow, radius: 20, y: 12)
+                .popIn(0, isCurrent: isCurrent)
+
+            face(.ada, 54, x: -112, y: -40, order: 1)
+            face(.sam, 46, x: 108, y: -66, order: 2)
+            face(.mia, 50, x: -84, y: 70, order: 3)
+            face(.jo, 42, x: 104, y: 62, order: 4)
+
+            if !compact {
+                OnboardingChip(symbol: "checkmark.circle.fill", tint: Palette.success, text: L10n.authPreviewChore)
+                    .offset(x: -70, y: -108)
+                    .popIn(5, isCurrent: isCurrent)
+                OnboardingChip(symbol: "cart.fill", tint: Palette.cyan, text: L10n.authPreviewShopping)
+                    .offset(x: 66, y: 112)
+                    .popIn(6, isCurrent: isCurrent)
             }
         }
-        .frame(height: 200)
+        .floats(isCurrent)
+        .frame(maxWidth: .infinity)
         .accessibilityHidden(true)
+    }
+
+    private func face(_ face: OnboardingFace, _ size: CGFloat, x: CGFloat, y: CGFloat, order: Int) -> some View {
+        face.sized(size * scale)
+            .shadow(color: Palette.heroShadow, radius: 8, y: 5)
+            .offset(x: x * scale, y: y * scale)
+            .popIn(order, isCurrent: isCurrent)
     }
 }
 
-/// A chore list and a shopping cart: rows drawn as bars, so there is no
-/// sample text to translate.
-struct ListsArt: View {
-    let isCurrent: Bool
-
-    @Environment(\.theme) private var theme
-
-    private static let rows: [(done: Bool, width: CGFloat)] = [(true, 120), (false, 150), (false, 96)]
-
-    var body: some View {
-        ZStack(alignment: .topTrailing) {
-            GlassCard {
-                VStack(alignment: .leading, spacing: 16) {
-                    ForEach(Self.rows.indices, id: \.self) { index in
-                        let row = Self.rows[index]
-                        HStack(spacing: 12) {
-                            Image(systemName: row.done ? "checkmark.circle.fill" : "circle")
-                                .font(.title3)
-                                .foregroundStyle(row.done ? theme.ink : Palette.textTertiary)
-                            Capsule().fill(Palette.inset).frame(width: row.width, height: 10)
-                            Spacer(minLength: 0)
-                        }
-                        .popIn(index + 1, isCurrent: isCurrent)
-                    }
-                }
-            }
-            .frame(width: 252)
-            .popIn(0, isCurrent: isCurrent)
-
-            ArtDisc(symbol: "cart.fill", tint: Palette.success, size: 56)
-                .offset(x: 18, y: -24)
-                .popIn(4, isCurrent: isCurrent)
-        }
-        .frame(height: 200)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Calendar, meals and movies, as three tiles with their names.
-struct PlansArt: View {
-    let isCurrent: Bool
-
-    private static let tiles: [(symbol: String, tint: Color, title: LocalizedStringResource)] = [
-        ("calendar", Palette.hotPink, L10n.tabBarCalendar),
-        ("fork.knife", Palette.amber, L10n.tabBarRecipes),
-        ("popcorn.fill", Palette.violet, L10n.tabBarMovies),
-    ]
-
-    var body: some View {
-        HStack(spacing: 14) {
-            ForEach(Self.tiles.indices, id: \.self) { index in
-                let tile = Self.tiles[index]
-                VStack(spacing: 10) {
-                    Image(systemName: tile.symbol)
-                        .font(.system(size: 30, weight: .semibold))
-                        .foregroundStyle(tile.tint)
-                        .frame(width: 84, height: 84)
-                        .glassEffect(.regular.tint(tile.tint.opacity(0.14)), in: .rect(cornerRadius: 24, style: .continuous))
-                    Text(tile.title).font(.footnote.weight(.semibold))
-                }
-                .popIn(index, isCurrent: isCurrent)
-            }
-        }
-        .frame(height: 200)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Notes, money and problems; the two that are Plus wear its tag.
-struct HouseArt: View {
-    let isCurrent: Bool
-
-    private static let rows: [(symbol: String, tint: Color, title: LocalizedStringResource, isPlus: Bool)] = [
-        ("note.text", Palette.amber, L10n.tabBarNotes, false),
-        ("dollarsign.circle.fill", Palette.indigo, L10n.tabBarFinance, true),
-        ("wrench.adjustable.fill", Palette.eventOutdoor, L10n.tabBarProblems, true),
-    ]
-
-    var body: some View {
-        GlassGroup(spacing: 24) {
-            VStack(spacing: 10) {
-                ForEach(Self.rows.indices, id: \.self) { index in
-                    let row = Self.rows[index]
-                    HStack(spacing: 14) {
-                        Image(systemName: row.symbol)
-                            .font(.title3)
-                            .foregroundStyle(row.tint)
-                            .frame(width: 40)
-                        Text(row.title).font(.headline)
-                        if row.isPlus { PlusTag() }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, Metrics.cardPadding)
-                    .frame(height: 56)
-                    .glassCard()
-                    .popIn(index, isCurrent: isCurrent)
-                }
-            }
-            .frame(maxWidth: 300)
-        }
-        .frame(minHeight: 200)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Nestie: a plant that grows, with a pet at its side.
+/// Nestie in its window, as the house would see it, with what it grew from
+/// floating over the edge. The scene is a still from Today's renderer, drawn
+/// once, so the page costs nothing at rest.
 struct NestieArt: View {
     let isCurrent: Bool
 
+    @Environment(\.theme) private var theme
+
+    /// Late afternoon, so the sky is warm at any hour it is opened.
+    private static let evening = Calendar.current.date(bySettingHour: 17, minute: 0, second: 0, of: Date()) ?? Date()
+    private static let companion = Companion(species: .cherry, seed: "welcome-home", startedAt: .distantPast)
+
     var body: some View {
-        GlassGroup(spacing: 40) {
-            ZStack {
-                ArtDisc(symbol: "leaf.fill", tint: Palette.success, size: 120)
-                    .bounces(when: isCurrent)
-                    .popIn(0, isCurrent: isCurrent)
-                ArtDisc(symbol: "pawprint.fill", tint: Palette.amber, size: 52)
-                    .offset(x: 88, y: 50)
-                    .popIn(1, isCurrent: isCurrent)
-                ArtDisc(symbol: "sparkles", tint: Palette.sparkle, size: 44)
-                    .offset(x: -84, y: -48)
-                    .popIn(2, isCurrent: isCurrent)
-            }
+        ZStack {
+            ScenePortrait(companion: Self.companion, progress: 0.97, mood: .bright, stage: 5, now: Self.evening)
+                .frame(width: 270, height: 214)
+                .clipShape(.rect(cornerRadius: 34, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 34, style: .continuous)
+                        .strokeBorder(OnboardingStyle.mint.soft, lineWidth: 3)
+                }
+                .shadow(color: Palette.heroShadow, radius: 22, y: 14)
+                .popIn(0, isCurrent: isCurrent, scale: 0.92)
+
+            OnboardingChip(symbol: "leaf.fill", tint: Palette.leaf, text: L10n.onboardingSampleNestieLeaves)
+                .offset(x: -78, y: -104)
+                .popIn(1, isCurrent: isCurrent)
+            OnboardingChip(symbol: "sparkles", tint: Palette.sparkle, text: L10n.onboardingSampleNestieGrew)
+                .offset(x: 70, y: 100)
+                .popIn(2, isCurrent: isCurrent)
         }
-        .frame(height: 200)
+        .floats(isCurrent)
+        .frame(maxWidth: .infinity)
         .accessibilityHidden(true)
     }
 }
@@ -218,10 +118,24 @@ struct DoneArt: View {
     let isCurrent: Bool
 
     var body: some View {
-        ArtDisc(symbol: "checkmark.seal.fill", tint: Palette.success, size: 120)
-            .bounces(when: isCurrent)
-            .popIn(0, isCurrent: isCurrent)
-            .frame(height: 200)
-            .accessibilityHidden(true)
+        ZStack {
+            Circle().fill(OnboardingStyle.green.glow).frame(width: 300, height: 300)
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 64, weight: .semibold))
+                .foregroundStyle(.white)
+                .bounces(when: isCurrent)
+                .frame(width: 124, height: 124)
+                .background(Palette.fillEmerald, in: .rect(cornerRadius: 36, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 36, style: .continuous).fill(Palette.sheenTop) }
+                .shadow(color: Palette.heroShadow, radius: 20, y: 12)
+                .popIn(0, isCurrent: isCurrent)
+            OnboardingFace.ada.sized(46).offset(x: -108, y: -52).popIn(1, isCurrent: isCurrent)
+            OnboardingFace.sam.sized(42).offset(x: 110, y: -62).popIn(2, isCurrent: isCurrent)
+            OnboardingFace.mia.sized(40).offset(x: -90, y: 68).popIn(3, isCurrent: isCurrent)
+            OnboardingFace.jo.sized(44).offset(x: 96, y: 64).popIn(4, isCurrent: isCurrent)
+        }
+        .floats(isCurrent)
+        .frame(maxWidth: .infinity)
+        .accessibilityHidden(true)
     }
 }

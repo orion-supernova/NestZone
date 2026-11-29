@@ -12126,6 +12126,231 @@ extension L10n {
         r("onboarding_done_text", "You can take the tour again any time from Settings.")
     }
 
+    /// Welcome
+    public static var onboardingEyebrowWelcome: LocalizedStringResource {
+        r("onboarding_eyebrow_welcome", "Welcome")
+    }
+
+    /// Quick question
+    public static var onboardingEyebrowHousehold: LocalizedStringResource {
+        r("onboarding_eyebrow_household", "Quick question")
+    }
+
+    /// Lists
+    public static var onboardingEyebrowLists: LocalizedStringResource {
+        r("onboarding_eyebrow_lists", "Lists")
+    }
+
+    /// Plans
+    public static var onboardingEyebrowPlans: LocalizedStringResource {
+        r("onboarding_eyebrow_plans", "Plans")
+    }
+
+    /// House
+    public static var onboardingEyebrowHouse: LocalizedStringResource {
+        r("onboarding_eyebrow_house", "House")
+    }
+
+    /// Nestie
+    public static var onboardingEyebrowNestie: LocalizedStringResource {
+        r("onboarding_eyebrow_nestie", "Nestie")
+    }
+
+    /// Let's go
+    public static var onboardingEyebrowStart: LocalizedStringResource {
+        r("onboarding_eyebrow_start", "Let's go")
+    }
+
+    /// All set
+    public static var onboardingEyebrowDone: LocalizedStringResource {
+        r("onboarding_eyebrow_done", "All set")
+    }
+
+    /// Unlocked
+    public static var onboardingEyebrowPlus: LocalizedStringResource {
+        r("onboarding_eyebrow_plus", "Unlocked")
+    }
+
+    /// One place for the whole house
+    public static var onboardingBenefitWelcomeOne: LocalizedStringResource {
+        r("onboarding_benefit_welcome_one", "One place for the whole house")
+    }
+
+    /// Everyone sees the same thing, live
+    public static var onboardingBenefitWelcomeTwo: LocalizedStringResource {
+        r("onboarding_benefit_welcome_two", "Everyone sees the same thing, live")
+    }
+
+    /// Only the people you invite
+    public static var onboardingBenefitWelcomeThree: LocalizedStringResource {
+        r("onboarding_benefit_welcome_three", "Only the people you invite")
+    }
+
+    /// Chores, split fairly
+    public static var onboardingBenefitListsOne: LocalizedStringResource {
+        r("onboarding_benefit_lists_one", "Chores, split fairly")
+    }
+
+    /// One shopping list, always in sync
+    public static var onboardingBenefitListsTwo: LocalizedStringResource {
+        r("onboarding_benefit_lists_two", "One shopping list, always in sync")
+    }
+
+    /// A nudge when something's due
+    public static var onboardingBenefitListsThree: LocalizedStringResource {
+        r("onboarding_benefit_lists_three", "A nudge when something's due")
+    }
+
+    /// A shared calendar for the house
+    public static var onboardingBenefitPlansOne: LocalizedStringResource {
+        r("onboarding_benefit_plans_one", "A shared calendar for the house")
+    }
+
+    /// Tonight's dinner, planned together
+    public static var onboardingBenefitPlansTwo: LocalizedStringResource {
+        r("onboarding_benefit_plans_two", "Tonight's dinner, planned together")
+    }
+
+    /// Movie night everyone votes on
+    public static var onboardingBenefitPlansThree: LocalizedStringResource {
+        r("onboarding_benefit_plans_three", "Movie night everyone votes on")
+    }
+
+    /// Notes for the Wi-Fi and bin day
+    public static var onboardingBenefitHouseOne: LocalizedStringResource {
+        r("onboarding_benefit_house_one", "Notes for the Wi-Fi and bin day")
+    }
+
+    /// Split bills and settle up
+    public static var onboardingBenefitHouseTwo: LocalizedStringResource {
+        r("onboarding_benefit_house_two", "Split bills and settle up")
+    }
+
+    /// Report what's broken
+    public static var onboardingBenefitHouseThree: LocalizedStringResource {
+        r("onboarding_benefit_house_three", "Report what's broken")
+    }
+
+    /// Grows when the house gets things done
+    public static var onboardingBenefitNestieOne: LocalizedStringResource {
+        r("onboarding_benefit_nestie_one", "Grows when the house gets things done")
+    }
+
+    /// A plant or a pet, your pick
+    public static var onboardingBenefitNestieTwo: LocalizedStringResource {
+        r("onboarding_benefit_nestie_two", "A plant or a pet, your pick")
+    }
+
+    /// Leaves to decorate with
+    public static var onboardingBenefitNestieThree: LocalizedStringResource {
+        r("onboarding_benefit_nestie_three", "Leaves to decorate with")
+    }
+
+    /// Invite your people from Settings
+    public static var onboardingBenefitDoneOne: LocalizedStringResource {
+        r("onboarding_benefit_done_one", "Invite your people from Settings")
+    }
+
+    /// Grow Nestie together
+    public static var onboardingBenefitDoneTwo: LocalizedStringResource {
+        r("onboarding_benefit_done_two", "Grow Nestie together")
+    }
+
+    /// Take out the bins
+    public static var onboardingSampleChoreBins: LocalizedStringResource {
+        r("onboarding_sample_chore_bins", "Take out the bins")
+    }
+
+    /// Vacuum the lounge
+    public static var onboardingSampleChoreVacuum: LocalizedStringResource {
+        r("onboarding_sample_chore_vacuum", "Vacuum the lounge")
+    }
+
+    /// Do the dishes
+    public static var onboardingSampleChoreDishes: LocalizedStringResource {
+        r("onboarding_sample_chore_dishes", "Do the dishes")
+    }
+
+    /// Game night
+    public static var onboardingSampleEvent: LocalizedStringResource {
+        r("onboarding_sample_event", "Game night")
+    }
+
+    /// Tonight
+    public static var onboardingSampleTonight: LocalizedStringResource {
+        r("onboarding_sample_tonight", "Tonight")
+    }
+
+    /// Lasagne
+    public static var onboardingSampleDinner: LocalizedStringResource {
+        r("onboarding_sample_dinner", "Lasagne")
+    }
+
+    /// You owe Ada %@
+    public static func onboardingSampleOwe(_ a0: String) -> LocalizedStringResource {
+        r("onboarding_sample_owe", "You owe Ada \(a0)")
+    }
+
+    /// Bins out Sunday night
+    public static var onboardingSampleNote: LocalizedStringResource {
+        r("onboarding_sample_note", "Bins out Sunday night")
+    }
+
+    /// Leaky kitchen tap
+    public static var onboardingSampleProblem: LocalizedStringResource {
+        r("onboarding_sample_problem", "Leaky kitchen tap")
+    }
+
+    /// Plumber on Thursday
+    public static var onboardingSampleProblemStatus: LocalizedStringResource {
+        r("onboarding_sample_problem_status", "Plumber on Thursday")
+    }
+
+    /// +5 Leaves
+    public static var onboardingSampleNestieLeaves: LocalizedStringResource {
+        r("onboarding_sample_nestie_leaves", "+5 Leaves")
+    }
+
+    /// Nestie grew!
+    public static var onboardingSampleNestieGrew: LocalizedStringResource {
+        r("onboarding_sample_nestie_grew", "Nestie grew!")
+    }
+
+    /// You're on Plus
+    public static var plusWelcomeTitle: LocalizedStringResource {
+        r("plus_welcome_title", "You're on Plus")
+    }
+
+    /// Everything in NestZone is open for your house.
+    public static var plusWelcomeText: LocalizedStringResource {
+        r("plus_welcome_text", "Everything in NestZone is open for your house.")
+    }
+
+    /// Everything in NestZone is open for %@.
+    public static func plusWelcomeTextHouse(_ a0: String) -> LocalizedStringResource {
+        r("plus_welcome_text_house", "Everything in NestZone is open for \(a0).")
+    }
+
+    /// Preview the first run
+    public static var settingsPreviewFirstRun: LocalizedStringResource {
+        r("settings_preview_first_run", "Preview the first run")
+    }
+
+    /// Eggs
+    public static var firstWinEggs: LocalizedStringResource {
+        r("first_win_eggs", "Eggs")
+    }
+
+    /// Coffee
+    public static var firstWinCoffee: LocalizedStringResource {
+        r("first_win_coffee", "Coffee")
+    }
+
+    /// Bananas
+    public static var firstWinBananas: LocalizedStringResource {
+        r("first_win_bananas", "Bananas")
+    }
+
     /// Take the tour
     public static var settingsTakeTour: LocalizedStringResource {
         r("settings_take_tour", "Take the tour")

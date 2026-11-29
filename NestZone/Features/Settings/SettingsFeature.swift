@@ -213,6 +213,7 @@ public struct SettingsFeature: Sendable {
         case manageHomesTapped
         case customizeTapped
         case tourTapped
+        case previewFirstRunTapped
         case calendarRowTapped
         case checkForUpdatesTapped
         case updateCheckFinished(Result<ReleaseCheck, AppError>)
@@ -264,6 +265,9 @@ public struct SettingsFeature: Sendable {
             case customizeTapped
             /// "Take the tour": the tab bar plays the intro again over this sheet.
             case tourRequested
+            /// The owner's "Preview the first run": the tab bar plays the whole
+            /// first run over this sheet, without making or joining a home.
+            case previewFirstRunRequested
             /// The sign-out finished. Raised so the root ends the session
             /// itself, rather than relying on the SDK announcing it: the SDK
             /// says nothing the root will act on while the launch is still
@@ -539,6 +543,9 @@ public struct SettingsFeature: Sendable {
 
             case .tourTapped:
                 return .send(.delegate(.tourRequested))
+
+            case .previewFirstRunTapped:
+                return .send(.delegate(.previewFirstRunRequested))
 
             case .calendarRowTapped:
                 state.destination = .calendar(CalendarSettingsFeature.State(homeID: state.homeID, members: Array(state.members)))

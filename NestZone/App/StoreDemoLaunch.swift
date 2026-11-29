@@ -5,7 +5,7 @@ import Foundation
 /// The screenshot launch arguments that open a screen by themselves, a few
 /// seconds after launch, through the same actions a tap would send:
 /// `-openConversation first`, `-openMovieNight 1`, `-openRecipe first`,
-/// `-openIssue first`, `-calendarMode agenda|week|month`, `-openSettings 1`
+/// `-openIssue first`, `-openOnboardingPreview tour|paywall|plus|firstWin`, `-calendarMode agenda|week|month`, `-openSettings 1`
 /// (add `-settingsScroll 1` to start it at the foot), `-openInbox activity|updates`
 /// (the bell), `-openUpdatesEditor first` (the bell's Manage updates, on the
 /// newest entry; admin accounts only, and nothing is saved), `-openEvent first`
@@ -22,7 +22,7 @@ import Foundation
 enum StoreDemoLaunch {
     static func run(_ store: StoreOf<MainFeature>) async {
         let defaults = UserDefaults.standard
-        let requested = ["openConversation", "openMovieNight", "openRecipe", "openIssue", "calendarMode", "openSettings", "openCustomize", "dockMode", "openInbox", "openUpdatesEditor", "openEvent", "pinnedDemo", "dockNotice", "switchHome", "openTour", "openPostOnboarding"]
+        let requested = ["openConversation", "openMovieNight", "openRecipe", "openIssue", "calendarMode", "openSettings", "openCustomize", "dockMode", "openInbox", "openUpdatesEditor", "openEvent", "pinnedDemo", "dockNotice", "switchHome", "openTour", "openPostOnboarding", "openOnboardingPreview"]
             .contains { defaults.object(forKey: $0) != nil }
         guard requested else { return }
         try? await Task.sleep(for: .seconds(3))
@@ -66,6 +66,19 @@ enum StoreDemoLaunch {
             store.send(.settingsButtonTapped)
             try? await Task.sleep(for: .seconds(1))
             store.send(.settings(.delegate(.tourRequested)))
+        }
+        // `-openOnboardingPreview tour|paywall|plus|firstWin` (`1` is `tour`)
+        // plays that step of the first run over the tabs, as the owner's
+        // "Preview the first run" does: the paywall is the real one even with
+        // Plus, nothing is written, no home is made or joined.
+        if let raw = defaults.string(forKey: "openOnboardingPreview") {
+            let start: MainFeature.State.PreviewStart = switch raw {
+            case "paywall": .paywall
+            case "plus": .plus
+            case "firstWin": .firstWin
+            default: .tour
+            }
+            store.send(.firstRunPreviewRequested(start))
         }
         if defaults.bool(forKey: "openPostOnboarding") {
             store.send(.firstRunBegan)

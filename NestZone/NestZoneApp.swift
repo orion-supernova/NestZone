@@ -48,6 +48,9 @@ struct NestZoneApp: App {
             } else if let page = UserDefaults.standard.string(forKey: "artSheet") {
                 // A contact sheet of the companion's art (Features/Companion/ArtSheet.swift).
                 ArtSheet(page: page)
+            } else if let step = UserDefaults.standard.string(forKey: "onboardingGallery") {
+                // A first-run step with no session (App/OnboardingGallery.swift).
+                OnboardingGallery(step: step)
             } else if ProcessInfo.processInfo.arguments.contains("-nestieBench") {
                 // Nestie against a stand-in server, signed out
                 // (Features/Companion/NestieBench.swift).

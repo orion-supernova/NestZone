@@ -9,13 +9,17 @@ import Foundation
 /// no-home screen already uses (`CreateHomeFeature`, `JoinHomeFeature`), and
 /// says so to its parent, which owns what happens next. `.replay` is Settings'
 /// "Take the tour": the same pages, no question and no way into a home, closed
-/// by `delegate(.finished)`.
+/// by `delegate(.finished)`. `.preview` is the testers' "Preview the first run"
+/// (shown only to the accounts the server calls admins): the first run's pages and question exactly,
+/// but nothing is stored and no home can be made or joined; the way in on the
+/// last page just ends the tour, and the parent plays the Plus offer and the
+/// first win after it.
 ///
 /// It never navigates and never writes the "seen" flag: `AppFeature` does,
 /// when the person has a home, so a launch killed half way shows it again.
 @Reducer
 public struct OnboardingFeature: Sendable {
-    public enum Mode: Equatable, Sendable { case firstRun, replay }
+    public enum Mode: Equatable, Sendable { case firstRun, replay, preview }
 
     public enum Page: Hashable, Sendable {
         case welcome, household, lists, plans, house, nestie
@@ -41,7 +45,7 @@ public struct OnboardingFeature: Sendable {
         public init(mode: Mode) {
             self.mode = mode
             switch mode {
-            case .firstRun:
+            case .firstRun, .preview:
                 pages = [.welcome, .household, .lists, .plans, .house, .nestie, .start]
             case .replay:
                 // The question was answered once; asking again is a form.
@@ -85,8 +89,11 @@ public struct OnboardingFeature: Sendable {
 
         @CasePathable
         public enum Delegate: Equatable {
-            /// Replay is over, by its last page, Skip or Close.
+            /// Replay is over, by its last page, Skip or Close. A preview ends the
+            /// same way by its last page, and goes on to the paywall.
             case finished
+            /// A preview was closed with the X: all of it ends, not just the tour.
+            case closed
             /// A home was created or joined from the last page, and its sheet
             /// has closed. The home itself arrives on `homes:listMine`.
             case homeReady
@@ -107,32 +114,37 @@ public struct OnboardingFeature: Sendable {
             switch action {
             case .continueTapped:
                 if state.isLast {
-                    return state.mode == .replay ? .send(.delegate(.finished)) : .none
+                    return state.mode == .firstRun ? .none : .send(.delegate(.finished))
                 }
                 state.index += 1
                 return .none
 
             case .skipTapped:
                 // First run lands on the way into a home; a replay just ends.
-                guard state.mode == .firstRun else { return .send(.delegate(.finished)) }
+                guard state.mode != .replay else { return .send(.delegate(.finished)) }
                 state.index = state.pages.count - 1
                 return .none
 
             case .closeTapped:
-                return .send(.delegate(.finished))
+                return .send(.delegate(state.mode == .preview ? .closed : .finished))
 
             case let .householdPicked(kind):
                 state.household = kind
+                // A preview answers the question on screen and keeps nothing.
+                guard state.mode != .preview else { return .none }
                 @Shared(.householdKind) var stored
                 $stored.withLock { $0 = kind.rawValue }
                 return .none
 
             case .createTapped:
+                // Never a home in a preview: its way in ends the tour.
+                if state.mode == .preview { return .send(.delegate(.finished)) }
                 guard state.mode == .firstRun else { return .none }
                 state.destination = .create(CreateHomeFeature.State())
                 return .none
 
             case .joinTapped:
+                if state.mode == .preview { return .send(.delegate(.finished)) }
                 guard state.mode == .firstRun else { return .none }
                 state.destination = .join(JoinHomeFeature.State())
                 return .none

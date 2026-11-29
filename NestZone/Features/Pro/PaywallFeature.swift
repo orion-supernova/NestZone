@@ -19,6 +19,9 @@ public struct PaywallFeature: Sendable {
         /// run ends in.
         public var context: Context
         public var houseName: String
+        /// The owner's preview of the first run: the plans are shown even for
+        /// a house that already has Plus.
+        public var isPreview: Bool
         /// The homes the app already has, by id, for the coverage line.
         public var homeNames: [HomeID: String]
         public var packages: [PlusPackage] = []
@@ -46,11 +49,13 @@ public struct PaywallFeature: Sendable {
         public init(
             feature: ProFeature?,
             context: Context = .sheet,
+            isPreview: Bool = false,
             houseName: String = "",
             homeNames: [HomeID: String] = [:]
         ) {
             self.feature = feature
             self.context = context
+            self.isPreview = isPreview
             self.houseName = houseName
             self.homeNames = homeNames
         }
@@ -81,7 +86,7 @@ public struct PaywallFeature: Sendable {
 
         /// Whether the house is already covered, which turns the sheet from a
         /// sale into a receipt.
-        public var isCovered: Bool { status.isLoaded && status.isPro }
+        public var isCovered: Bool { status.isLoaded && status.isPro && !isPreview }
     }
 
     public enum Action: Equatable {

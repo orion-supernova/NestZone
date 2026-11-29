@@ -14,6 +14,9 @@ public struct FirstWinFeature: Sendable {
     @ObservableState
     public struct State: Equatable {
         public var homeID: HomeID
+        /// The owner's preview of the first run: everything happens on the
+        /// card and nothing is written to the house's list.
+        public var isPreview: Bool
         public var text = ""
         /// What was added, once it has been: the card turns into "Your house
         /// is ready".
@@ -23,8 +26,9 @@ public struct FirstWinFeature: Sendable {
         /// Each add is one burst and one haptic.
         public var celebrations = 0
 
-        public init(homeID: HomeID) {
+        public init(homeID: HomeID, isPreview: Bool = false) {
             self.homeID = homeID
+            self.isPreview = isPreview
         }
 
         public var canAdd: Bool {
@@ -97,6 +101,7 @@ public struct FirstWinFeature: Sendable {
         state.text = ""
         state.inlineError = nil
         state.celebrations += 1
+        if state.isPreview { return .none }
         let item = NewShoppingItem(name: name, category: .groceries, homeID: state.homeID)
         return .run { _ in
             try await shopping.create(item)

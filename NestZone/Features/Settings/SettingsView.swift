@@ -11,6 +11,8 @@ import SwiftUI
 /// gets right — and it lost the system's own Liquid Glass treatment.
 public struct SettingsView: View {
     @Bindable var store: StoreOf<SettingsFeature>
+    /// Handed down by the tab bar from the server's admin flag.
+    private let canPreviewFirstRun: Bool
 
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -45,7 +47,8 @@ public struct SettingsView: View {
     private static let privacyURL = URL(string: "https://walhallaa.com/nestzone-privacy-terms")!
     private static let termsURL = URL(string: "https://walhallaa.com/nestzone-privacy-terms#terms")!
 
-    public init(store: StoreOf<SettingsFeature>) {
+    public init(store: StoreOf<SettingsFeature>, canPreviewFirstRun: Bool = false) {
+        self.canPreviewFirstRun = canPreviewFirstRun
         self.store = store
     }
 
@@ -640,6 +643,17 @@ public struct SettingsView: View {
                 }
             }
             .accessibilityIdentifier("SettingsTakeTour")
+
+            // Only for the accounts the server calls admins (`inbox:badge`),
+            // in every build: the whole first run, with the real paywall.
+            if canPreviewFirstRun {
+                Button { store.send(.previewFirstRunTapped) } label: {
+                    Label { Text(L10n.settingsPreviewFirstRun) } icon: {
+                        Image(systemName: "play.rectangle.on.rectangle")
+                    }
+                }
+                .accessibilityIdentifier("SettingsPreviewFirstRun")
+            }
 
             // Required in the app for a subscription (3.1.2), and for
             // anybody who wants to read them.

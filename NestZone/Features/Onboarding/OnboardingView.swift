@@ -13,7 +13,7 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            Backdrop(tint: theme.accent)
+            OnboardingWash(page: store.page)
 
             VStack(spacing: 0) {
                 topBar
@@ -82,7 +82,7 @@ struct OnboardingView: View {
         HStack(spacing: 12) {
             // Balances Skip, so the progress line stays centred.
             Group {
-                if store.mode == .replay {
+                if store.mode != .firstRun {
                     Button { store.send(.closeTapped) } label: {
                         Image(systemName: "xmark")
                             .font(.body.weight(.semibold))
@@ -92,7 +92,7 @@ struct OnboardingView: View {
                     .buttonStyle(.pressable)
                     .foregroundStyle(.secondaryText)
                     .accessibilityLabel(Text(L10n.commonClose))
-                } else if store.mode == .firstRun {
+                } else {
                     // The tour stands where the create-or-join screen was, so
                     // it carries that screen's way out.
                     Menu {
@@ -115,8 +115,6 @@ struct OnboardingView: View {
                     .foregroundStyle(.secondaryText)
                     .disabled(store.isLeaving)
                     .accessibilityLabel(Text(L10n.commonMore))
-                } else {
-                    Color.clear
                 }
             }
             .frame(width: 64, alignment: .leading)
