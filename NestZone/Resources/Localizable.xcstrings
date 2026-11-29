@@ -62472,6 +62472,12 @@
             "state": "translated",
             "value": "Süt, yumurta, ekmek..."
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mjölk, ägg, bröd..."
+          }
         }
       }
     },
@@ -62487,6 +62493,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yarın çöpü çıkar..."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gå ut med soporna imorgon..."
           }
         }
       }
@@ -62504,6 +62516,12 @@
             "state": "translated",
             "value": "Wi-Fi şifresi, kapı kodu..."
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi-lösenord, portkod..."
+          }
         }
       }
     },
@@ -62519,6 +62537,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mutfak lavabosu damlatıyor..."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kökskranen droppar..."
           }
         }
       }
@@ -62536,6 +62560,12 @@
             "state": "translated",
             "value": "Cuma 20:00 akşam yemeği..."
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Middag på fredag kl. 20:00..."
+          }
         }
       }
     },
@@ -62552,6 +62582,12 @@
             "state": "translated",
             "value": "Market 450₺ ben ödedim..."
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matvaror 450 kr betalt av mig..."
+          }
         }
       }
     },
@@ -62564,6 +62600,12 @@
           }
         },
         "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dev"
+          }
+        },
+        "sv": {
           "stringUnit": {
             "state": "translated",
             "value": "Dev"
@@ -62584,6 +62626,12 @@
             "state": "translated",
             "value": "Paywall önizle"
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Förhandsgranska betalvägg"
+          }
         }
       }
     },
@@ -62599,6 +62647,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Güncelleme ekranını test et"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testa uppdateringsskärm"
           }
         }
       }
@@ -62616,6 +62670,12 @@
             "state": "translated",
             "value": "Zorunlu güncellemeyi test et"
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testa tvingande uppdatering"
+          }
         }
       }
     },
@@ -62631,6 +62691,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Önizlemeyi kapat (Dev)"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stäng förhandsgranskning (Dev)"
           }
         }
       }
@@ -62648,6 +62714,12 @@
             "state": "translated",
             "value": "Güncelleme mevcut"
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uppdatering tillgänglig"
+          }
         }
       }
     },
@@ -62663,6 +62735,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "NestZone %@ yeni iyileştirmeler ve düzeltmelerle hazır."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NestZone %@ är redo med nya förbättringar och fixar."
           }
         }
       }
@@ -62680,6 +62758,12 @@
             "state": "translated",
             "value": "Güncelleme gerekli"
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uppdatering krävs"
+          }
         }
       }
     },
@@ -62695,6 +62779,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uygulamayı kullanmaya devam etmek için lütfen NestZone %@ sürümüne güncelleyin."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uppdatera till NestZone %@ för att fortsätta använda appen."
           }
         }
       }
@@ -62712,6 +62802,12 @@
             "state": "translated",
             "value": "TestFlight'ta Güncelle"
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uppdatera i TestFlight"
+          }
         }
       }
     },
@@ -62728,6 +62824,12 @@
             "state": "translated",
             "value": "App Store'da Güncelle"
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uppdatera i App Store"
+          }
         }
       }
     },
@@ -62743,6 +62845,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sonra"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senare"
           }
         }
       }
