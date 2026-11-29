@@ -86,10 +86,13 @@ public struct ReleaseCheck: Decodable, Equatable, Sendable {
     /// still in review — which is what lets the app say "there is something
     /// coming" rather than only "you are up to date".
     public var changelogVersion: String?
+    /// Minimum version required by the server (`MIN_IOS_VERSION`). Any build
+    /// below this gets a non-dismissible force-update sheet.
+    public var minimumVersion: String?
     public var checkedAt: Timestamp
 
     enum CodingKeys: String, CodingKey {
-        case storeVersion, storeUrl, changelogVersion, checkedAt
+        case storeVersion, storeUrl, changelogVersion, minimumVersion, checkedAt
     }
 
     public init(from decoder: any Decoder) throws {
@@ -100,6 +103,7 @@ public struct ReleaseCheck: Decodable, Equatable, Sendable {
         storeURL = (try? c.decodeIfPresent(String.self, forKey: .storeUrl))
             .flatMap { $0.flatMap(URL.init(string:)) }
         changelogVersion = try c.decodeIfPresent(String.self, forKey: .changelogVersion)
+        minimumVersion = try c.decodeIfPresent(String.self, forKey: .minimumVersion)
         checkedAt = try c.decodeIfPresent(Timestamp.self, forKey: .checkedAt) ?? Timestamp(.now)
     }
 
@@ -107,12 +111,32 @@ public struct ReleaseCheck: Decodable, Equatable, Sendable {
         storeVersion: String? = nil,
         storeURL: URL? = nil,
         changelogVersion: String? = nil,
+        minimumVersion: String? = nil,
         checkedAt: Timestamp = Timestamp(.now)
     ) {
         self.storeVersion = storeVersion
         self.storeURL = storeURL
         self.changelogVersion = changelogVersion
+        self.minimumVersion = minimumVersion
         self.checkedAt = checkedAt
+    }
+
+    /// True when this build was installed via TestFlight rather than the App Store.
+    public static var isTestFlight: Bool {
+        #if targetEnvironment(simulator)
+        return false
+        #else
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        #endif
+    }
+
+    /// The destination URL for tapping "Update": TestFlight if installed from
+    /// TestFlight, otherwise the App Store URL from the release check.
+    public var updateDestinationURL: URL {
+        if Self.isTestFlight {
+            return URL(string: "itms-beta://")!
+        }
+        return storeURL ?? URL(string: "https://apps.apple.com")!
     }
 }
 

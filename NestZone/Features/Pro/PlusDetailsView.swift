@@ -25,23 +25,63 @@ struct PlusDetailsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
-                PlusLockup(tileSize: 40, font: .system(.title3, design: .rounded, weight: .bold))
-                Text(L10n.plusDetailsSubtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
+                hero.appear(0)
 
-                ForEach(PlusDetail.groups) { group in
-                    section(group)
+                ForEach(Array(PlusDetail.groups.enumerated()), id: \.element.id) { index, group in
+                    section(group).appear(index + 1)
                 }
-                free
+                free.appear(PlusDetail.groups.count + 1)
             }
             .padding(.horizontal, Metrics.screenPadding)
             .padding(.vertical, Metrics.stackSpacing)
         }
-        .background(Backdrop(tint: theme.accent))
+        .background { OnboardingWash(page: .start) }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .navigationTitle(Text(L10n.plusDetailsTitle))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var hero: some View {
+        VStack(spacing: 10) {
+            ZStack {
+                Circle().fill(OnboardingStyle.violet.glow).frame(width: 260, height: 260)
+                PlusBrandTile(size: 84)
+                    .shadow(color: Palette.heroShadow, radius: 18, y: 10)
+                heroPill("calendar.badge.clock", Palette.hotPink, L10n.tabBarCalendar, x: -96, y: -46)
+                heroPill("dollarsign.circle.fill", Palette.indigo, L10n.tabBarFinance, x: 98, y: -36)
+                heroPill("wrench.adjustable.fill", Palette.eventOutdoor, L10n.tabBarProblems, x: -92, y: 50)
+                heroPill("bubble.left.and.bubble.right.fill", Palette.cyan, L10n.tabBarMessages, x: 94, y: 54)
+            }
+            .frame(height: 170)
+            .accessibilityHidden(true)
+
+            PlusLockup(tileSize: nil, font: .system(.title3, design: .rounded, weight: .bold))
+            Text(L10n.plusDetailsTitle)
+                .font(.system(.title, design: .rounded, weight: .bold))
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(L10n.plusDetailsSubtitle)
+                .font(.subheadline)
+                .foregroundStyle(.secondaryText)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func heroPill(
+        _ symbol: String, _ tint: Color, _ title: LocalizedStringResource,
+        x: CGFloat, y: CGFloat
+    ) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).foregroundStyle(tint)
+            Text(title).foregroundStyle(.primary)
+        }
+        .font(.system(.caption, design: .rounded, weight: .bold))
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
+        .glassEffect(.regular, in: .capsule)
+        .shadow(color: Palette.heroShadow, radius: 10, y: 6)
+        .offset(x: x, y: y)
     }
 
     private func section(_ group: PlusDetailGroup) -> some View {
@@ -50,7 +90,7 @@ struct PlusDetailsView: View {
                 .groupLabel()
                 .accessibilityAddTraits(.isHeader)
             GlassCard {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     ForEach(group.details) { detail in
                         row(detail)
                     }
@@ -64,7 +104,8 @@ struct PlusDetailsView: View {
             Image(systemName: detail.symbol)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(detail.tint)
-                .frame(width: 28)
+                .frame(width: 36, height: 36)
+                .background(detail.tint.opacity(0.16), in: .rect(cornerRadius: 10, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(detail.title).font(.subheadline.weight(.semibold))
@@ -92,11 +133,12 @@ struct PlusDetailsView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(Self.freeRows.indices, id: \.self) { index in
                         let row = Self.freeRows[index]
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        HStack(alignment: .center, spacing: 12) {
                             Image(systemName: row.symbol)
-                                .font(.subheadline)
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Palette.success)
-                                .frame(width: 28)
+                                .frame(width: 32, height: 32)
+                                .background(Palette.success.opacity(0.14), in: .rect(cornerRadius: 9, style: .continuous))
                                 .accessibilityHidden(true)
                             Text(row.text).font(.subheadline)
                         }

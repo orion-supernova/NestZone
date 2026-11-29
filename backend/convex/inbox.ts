@@ -734,8 +734,10 @@ export const latestRelease = action({
     storeVersion: string | null;
     storeUrl: string | null;
     changelogVersion: string | null;
+    minimumVersion: string | null;
     checkedAt: number;
   }> => {
+    const minimumVersion = process.env.MIN_IOS_VERSION?.trim() || null;
     const [cached, changelogVersion] = await Promise.all([
       ctx.runQuery(internal.inbox.cachedReleaseCheck, {}),
       ctx.runQuery(internal.inbox.newestPublishedVersion, {}),
@@ -746,6 +748,7 @@ export const latestRelease = action({
         storeVersion: cached.store_version ?? null,
         storeUrl: cached.store_url ?? null,
         changelogVersion,
+        minimumVersion,
         checkedAt: cached.checked_at,
       };
     }
@@ -779,6 +782,7 @@ export const latestRelease = action({
           storeVersion: cached.store_version ?? null,
           storeUrl: cached.store_url ?? null,
           changelogVersion,
+          minimumVersion,
           checkedAt: cached.checked_at,
         };
       }
@@ -790,7 +794,7 @@ export const latestRelease = action({
       storeUrl: storeUrl ?? undefined,
       checkedAt,
     });
-    return { storeVersion, storeUrl, changelogVersion, checkedAt };
+    return { storeVersion, storeUrl, changelogVersion, minimumVersion, checkedAt };
   },
 });
 

@@ -732,6 +732,18 @@ public struct MainFeature: Sendable {
             case .settings(.delegate(.previewFirstRunRequested)):
                 return .send(.firstRunPreviewRequested(.tour))
 
+            case .settings(.delegate(.previewPaywallRequested)):
+                state.isPreviewRun = true
+                if state.isSettingsPresented {
+                    state.isSettingsPresented = false
+                    return .run { send in
+                        try await clock.sleep(for: .milliseconds(450))
+                        await send(.previewPaywallReady)
+                    }
+                    .cancellable(id: CancelID.previewStep, cancelInFlight: true)
+                }
+                return .send(.previewPaywallReady)
+
             // A preview's tour goes on to the paywall, once its cover is down.
             // Its cover has to be fully down first: a second full-screen
             // cover asked for while the first is still sliding away is
@@ -741,12 +753,26 @@ public struct MainFeature: Sendable {
                 return .none
 
             case .previewTourDismissed:
-                return .send(.previewPaywallReady)
+                guard state.isPreviewRun else { return .none }
+                return .run { send in
+                    try await clock.sleep(for: .milliseconds(300))
+                    await send(.previewPaywallReady)
+                }
+                .cancellable(id: CancelID.previewStep, cancelInFlight: true)
 
-            case .tour(.presented(.delegate(.closed))), .tour(.dismiss):
+            case .tour(.presented(.delegate(.closed))):
                 state.tour = nil
                 state.isPreviewRun = false
                 return .cancel(id: CancelID.previewStep)
+
+            case .tour(.dismiss):
+                // Only treat as a cancel if the tour wasn't already cleared by `.finished`.
+                if state.tour != nil {
+                    state.tour = nil
+                    state.isPreviewRun = false
+                    return .cancel(id: CancelID.previewStep)
+                }
+                return .none
 
             case .tour(.presented(.delegate(.finished))):
                 state.tour = nil

@@ -214,6 +214,9 @@ public struct SettingsFeature: Sendable {
         case customizeTapped
         case tourTapped
         case previewFirstRunTapped
+        case previewPaywallTapped
+        case testUpdateSheetTapped
+        case testForceUpdateTapped
         case calendarRowTapped
         case checkForUpdatesTapped
         case updateCheckFinished(Result<ReleaseCheck, AppError>)
@@ -268,6 +271,10 @@ public struct SettingsFeature: Sendable {
             /// The owner's "Preview the first run": the tab bar plays the whole
             /// first run over this sheet, without making or joining a home.
             case previewFirstRunRequested
+            /// Dev-only: open the real onboarding paywall directly even if Plus is active.
+            case previewPaywallRequested
+            /// Dev-only: preview the optional or forced update sheet.
+            case testUpdateRequested(forced: Bool)
             /// The sign-out finished. Raised so the root ends the session
             /// itself, rather than relying on the SDK announcing it: the SDK
             /// says nothing the root will act on while the launch is still
@@ -546,6 +553,15 @@ public struct SettingsFeature: Sendable {
 
             case .previewFirstRunTapped:
                 return .send(.delegate(.previewFirstRunRequested))
+
+            case .previewPaywallTapped:
+                return .send(.delegate(.previewPaywallRequested))
+
+            case .testUpdateSheetTapped:
+                return .send(.delegate(.testUpdateRequested(forced: false)))
+
+            case .testForceUpdateTapped:
+                return .send(.delegate(.testUpdateRequested(forced: true)))
 
             case .calendarRowTapped:
                 state.destination = .calendar(CalendarSettingsFeature.State(homeID: state.homeID, members: Array(state.members)))

@@ -42,7 +42,9 @@ public struct AppView: View {
 
             case .main:
                 if let main = store.scope(state: \.main, action: \.main) {
-                    MainView(store: main).transition(.opacity)
+                    MainView(store: main)
+                        .id(main.homeID)
+                        .transition(.opacity)
                 }
             }
         }
@@ -51,6 +53,16 @@ public struct AppView: View {
         .sheet(item: $store.scope(state: \.invite, action: \.invite)) {
             InviteJoinSheet(store: $0)
                 .onAppear { store.send(.inviteShown) }
+        }
+        .sheet(item: Binding(
+            get: { store.updatePrompt },
+            set: { if $0 == nil { store.send(.updatePromptDismissed) } }
+        )) { prompt in
+            UpdateAvailableSheet(
+                prompt: prompt,
+                onUpdate: { store.send(.updatePromptOpenTapped(prompt.destinationURL)) },
+                onDismiss: { store.send(.updatePromptDismissed) }
+            )
         }
         .appTheme(store.theme)
         // Drives dates, numbers and system controls. `L10n` is pointed at the

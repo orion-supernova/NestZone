@@ -8016,6 +8016,98 @@ public enum L10n {
         r("capture_added_expense", "Expense added")
     }
 
+    /// Milk, eggs, bread...
+    public static var capturePlaceholderShopping: LocalizedStringResource {
+        r("capture_placeholder_shopping", "Milk, eggs, bread...")
+    }
+
+    /// Take out the trash tomorrow...
+    public static var capturePlaceholderChore: LocalizedStringResource {
+        r("capture_placeholder_chore", "Take out the trash tomorrow...")
+    }
+
+    /// Wi-Fi password, gate code...
+    public static var capturePlaceholderNote: LocalizedStringResource {
+        r("capture_placeholder_note", "Wi-Fi password, gate code...")
+    }
+
+    /// Kitchen sink is leaking...
+    public static var capturePlaceholderProblem: LocalizedStringResource {
+        r("capture_placeholder_problem", "Kitchen sink is leaking...")
+    }
+
+    /// Dinner on Friday at 8pm...
+    public static var capturePlaceholderEvent: LocalizedStringResource {
+        r("capture_placeholder_event", "Dinner on Friday at 8pm...")
+    }
+
+    /// Groceries 450₺ paid by me...
+    public static var capturePlaceholderExpense: LocalizedStringResource {
+        r("capture_placeholder_expense", "Groceries 450₺ paid by me...")
+    }
+
+    // MARK: - Dev & Updates
+
+    /// Dev
+    public static var settingsDevTitle: LocalizedStringResource {
+        r("settings_dev_title", "Dev")
+    }
+
+    /// Preview paywall
+    public static var settingsDevPreviewPaywall: LocalizedStringResource {
+        r("settings_dev_preview_paywall", "Preview paywall")
+    }
+
+    /// Test update sheet
+    public static var settingsDevTestUpdate: LocalizedStringResource {
+        r("settings_dev_test_update", "Test update sheet")
+    }
+
+    /// Test force update
+    public static var settingsDevTestForceUpdate: LocalizedStringResource {
+        r("settings_dev_test_force_update", "Test force update")
+    }
+
+    /// Dismiss preview (Dev)
+    public static var settingsDevDismissPreview: LocalizedStringResource {
+        r("settings_dev_dismiss_preview", "Dismiss preview (Dev)")
+    }
+
+    /// Update available
+    public static var updateAvailableTitle: LocalizedStringResource {
+        r("update_available_title", "Update available")
+    }
+
+    /// NestZone %@ is ready with new improvements and fixes.
+    public static func updateAvailableMessage(_ a0: String) -> LocalizedStringResource {
+        r("update_available_message", "NestZone \(a0) is ready with new improvements and fixes.")
+    }
+
+    /// Update required
+    public static var updateForceTitle: LocalizedStringResource {
+        r("update_force_title", "Update required")
+    }
+
+    /// Please update to NestZone %@ to continue using the app.
+    public static func updateForceMessage(_ a0: String) -> LocalizedStringResource {
+        r("update_force_message", "Please update to NestZone \(a0) to continue using the app.")
+    }
+
+    /// Update in TestFlight
+    public static var updateOpenTestFlight: LocalizedStringResource {
+        r("update_open_testflight", "Update in TestFlight")
+    }
+
+    /// Update in App Store
+    public static var updateOpenAppStore: LocalizedStringResource {
+        r("update_open_appstore", "Update in App Store")
+    }
+
+    /// Later
+    public static var updateLater: LocalizedStringResource {
+        r("update_later", "Later")
+    }
+
     // MARK: - Companion (Nestie)
 
     /// Nestie

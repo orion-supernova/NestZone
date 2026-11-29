@@ -308,7 +308,7 @@ public struct HomeFeature: Sendable {
         // MARK: Getting started
 
         public enum SetupStep: String, CaseIterable, Identifiable, Sendable {
-            case invite, firstChore, dinner, customize
+            case invite, firstChore, dinner
             public var id: String { rawValue }
         }
 
@@ -319,7 +319,6 @@ public struct HomeFeature: Sendable {
             if members.count > 1 { done.insert(.invite) }
             if !tasks.isEmpty { done.insert(.firstChore) }
             if tonight != nil { done.insert(.dinner) }
-            if layoutRaw != TodayLayout.default.raw { done.insert(.customize) }
             return done
         }
 
@@ -797,7 +796,6 @@ public struct HomeFeature: Sendable {
                 case .invite: return .send(.delegate(.openInvite))
                 case .firstChore: return .send(.delegate(.addChore))
                 case .dinner: return .send(.delegate(.decideDinner))
-                case .customize: return .send(.delegate(.openCustomize))
                 }
 
             // Put away. It does not come back; everything on it is reachable

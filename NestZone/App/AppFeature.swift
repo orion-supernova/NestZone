@@ -76,6 +76,9 @@ public struct AppFeature: Sendable {
         /// "Later" on the name question, for this launch only: it asks again
         /// next launch until there is a name.
         var nameAskDeferred = false
+        /// Shown when a newer version is available on the store or when the
+        /// server requires a minimum version (force update).
+        public var updatePrompt: UpdatePrompt?
 
         /// The tour has been through once on this device (set when a home is
         /// made or joined from it, or silently for somebody who already has
@@ -177,6 +180,10 @@ public struct AppFeature: Sendable {
         case inviteShown
         /// The write failed: the name comes off again and the question says why.
         case nameSaveFailed(String, AppError)
+        /// Automatic launch update check finished.
+        case releaseCheckFinished(ReleaseCheck)
+        case updatePromptOpenTapped(URL)
+        case updatePromptDismissed
     }
 
     private enum CancelID {
@@ -193,6 +200,8 @@ public struct AppFeature: Sendable {
     @Dependency(\.calendarMirror) var calendarMirror
     @Dependency(\.sharedCopy) var sharedCopy
     @Dependency(\.deviceCalendar) var deviceCalendar
+    @Dependency(\.inbox) var inbox
+    @Dependency(\.openURL) var openURL
 
     public init() {}
 
@@ -287,7 +296,14 @@ public struct AppFeature: Sendable {
                             await send(.appEnteredForeground)
                         }
                     }
-                    .cancellable(id: CancelID.foreground)
+                    .cancellable(id: CancelID.foreground),
+
+                    // Automatic update check on launch (skipped in screenshot demo runs).
+                    firstRun && !StoreDemo.isOn ? .run { send in
+                        if let check = try? await inbox.latestRelease() {
+                            await send(.releaseCheckFinished(check))
+                        }
+                    } : .none
                 )
 
             case let .authStatusChanged(status):
@@ -737,6 +753,39 @@ public struct AppFeature: Sendable {
 
             case .onboarding(.delegate(.finished)):
                 state.onboarding = nil
+                return .none
+
+            case let .releaseCheckFinished(check):
+                let isForced = check.minimumVersion.map { AppVersion($0) > AppVersion.current } ?? false
+                let hasStoreUpdate = check.storeVersion.map { AppVersion($0) > AppVersion.current } ?? false
+                guard isForced || hasStoreUpdate else { return .none }
+                let version = check.storeVersion ?? check.minimumVersion ?? AppVersion.current.raw
+                state.updatePrompt = UpdatePrompt(
+                    version: version,
+                    destinationURL: check.updateDestinationURL,
+                    isForced: isForced
+                )
+                return .none
+
+            case let .main(.settings(.delegate(.testUpdateRequested(forced)))):
+                state.main?.isSettingsPresented = false
+                let mockVersion = "99.0.0"
+                let url = ReleaseCheck(storeVersion: mockVersion).updateDestinationURL
+                state.updatePrompt = UpdatePrompt(
+                    version: mockVersion,
+                    destinationURL: url,
+                    isForced: forced,
+                    isDevTest: true
+                )
+                return .none
+
+            case let .updatePromptOpenTapped(url):
+                return .run { _ in await openURL(url) }
+
+            case .updatePromptDismissed:
+                if state.updatePrompt?.isForced != true || state.updatePrompt?.isDevTest == true {
+                    state.updatePrompt = nil
+                }
                 return .none
 
             case .auth, .main, .nameAsk, .onboarding, .invite:

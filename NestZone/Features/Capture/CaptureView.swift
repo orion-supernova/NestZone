@@ -66,7 +66,7 @@ struct CaptureView: View {
     /// One line, and Return adds — the whole sheet is built so that typing
     /// and pressing Return is enough.
     private var field: some View {
-        TextField(text: $store.text, prompt: Text(L10n.capturePlaceholder)) {
+        TextField(text: $store.text, prompt: Text(store.kind.placeholder)) {
             Text(L10n.captureFieldLabel)
         }
         .focused($isFocused)
@@ -272,6 +272,17 @@ extension CaptureKind {
         case .problem: L10n.captureKindProblem
         case .event: L10n.captureKindEvent
         case .expense: L10n.captureKindExpense
+        }
+    }
+
+    var placeholder: LocalizedStringResource {
+        switch self {
+        case .shopping: L10n.capturePlaceholderShopping
+        case .chore: L10n.capturePlaceholderChore
+        case .note: L10n.capturePlaceholderNote
+        case .problem: L10n.capturePlaceholderProblem
+        case .event: L10n.capturePlaceholderEvent
+        case .expense: L10n.capturePlaceholderExpense
         }
     }
 

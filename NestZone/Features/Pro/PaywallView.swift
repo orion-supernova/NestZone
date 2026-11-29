@@ -58,7 +58,7 @@ struct PaywallView: View {
                 .padding(.vertical, Metrics.stackSpacing)
                 .animation(reduceMotion ? Motion.fade : Motion.spring, value: store.selected?.id)
             }
-            .background { if isOnboarding { OnboardingWash(page: .start) } else { Backdrop(tint: theme.accent) } }
+            .background { OnboardingWash(page: .start) }
             .scrollEdgeEffectStyle(.soft, for: .top)
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaBar(edge: .bottom) {
@@ -90,21 +90,24 @@ struct PaywallView: View {
 
     private var hero: some View {
         VStack(spacing: 10) {
-            if isOnboarding {
+            if isOnboarding || store.feature == nil {
                 heroArt
             } else if let feature = store.feature {
-                Image(systemName: feature.symbol)
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(.accentText)
-                    .frame(width: 72, height: 72)
-                    .glassEffect(.regular.tint(theme.accent.opacity(0.18)), in: .circle)
-                    .accessibilityHidden(true)
-            } else {
-                PlusBrandTile(size: 72)
+                ZStack {
+                    Circle().fill(OnboardingStyle.violet.glow).frame(width: 220, height: 220)
+                    Image(systemName: feature.symbol)
+                        .font(.system(size: 36, weight: .semibold))
+                        .foregroundStyle(.accentText)
+                        .frame(width: 88, height: 88)
+                        .glassEffect(.regular.tint(theme.accent.opacity(0.22)), in: .circle)
+                        .shadow(color: Palette.heroShadow, radius: 16, y: 8)
+                }
+                .frame(height: 150)
+                .accessibilityHidden(true)
             }
             PlusLockup(tileSize: nil, font: .system(.title3, design: .rounded, weight: .bold))
             Text(heroTitle)
-                .font(.system(isOnboarding ? .largeTitle : .title2, design: .rounded, weight: .bold))
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
             Text(isOnboarding ? L10n.paywallOnboardingSubtitle : L10n.paywallSubtitle)

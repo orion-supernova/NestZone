@@ -64,6 +64,9 @@ public struct SettingsView: View {
             privacySection
             aboutSection
             accountSection.id("accountSection")
+            if canPreviewFirstRun {
+                devSection
+            }
             #if DEBUG
             developerSection
             #endif
@@ -644,17 +647,6 @@ public struct SettingsView: View {
             }
             .accessibilityIdentifier("SettingsTakeTour")
 
-            // Only for the accounts the server calls admins (`inbox:badge`),
-            // in every build: the whole first run, with the real paywall.
-            if canPreviewFirstRun {
-                Button { store.send(.previewFirstRunTapped) } label: {
-                    Label { Text(L10n.settingsPreviewFirstRun) } icon: {
-                        Image(systemName: "play.rectangle.on.rectangle")
-                    }
-                }
-                .accessibilityIdentifier("SettingsPreviewFirstRun")
-            }
-
             // Required in the app for a subscription (3.1.2), and for
             // anybody who wants to read them.
             Link(destination: Self.privacyURL) {
@@ -700,21 +692,13 @@ public struct SettingsView: View {
             // The store's answer first: it is the only one somebody can act on.
             if let version = check.storeVersion,
                AppVersion(version) > AppVersion.current {
-                if let url = check.storeURL {
-                    Button { store.send(.openAppStoreTapped(url)) } label: {
-                        Label {
-                            Text(L10n.settingsUpdateAvailable(version))
-                                .font(.footnote.weight(.semibold))
-                        } icon: {
-                            Image(systemName: "arrow.down.circle.fill")
-                                .foregroundStyle(.accentText)
-                        }
-                    }
-                } else {
+                Button { store.send(.openAppStoreTapped(check.updateDestinationURL)) } label: {
                     Label {
-                        Text(L10n.settingsUpdateAvailable(version)).font(.footnote)
+                        Text(L10n.settingsUpdateAvailable(version))
+                            .font(.footnote.weight(.semibold))
                     } icon: {
-                        Image(systemName: "arrow.down.circle").foregroundStyle(.accentText)
+                        Image(systemName: "arrow.down.circle.fill")
+                            .foregroundStyle(.accentText)
                     }
                 }
             } else if let coming = check.changelogVersion,
@@ -963,6 +947,42 @@ public struct SettingsView: View {
             .disabled(store.isSigningOut || store.isDeletingAccount || store.isAuthorizingDelete)
         } header: {
             Text(L10n.settingsAccountTitle)
+        }
+    }
+
+    // MARK: - Dev (Admin only)
+
+    private var devSection: some View {
+        Section {
+            Button { store.send(.previewFirstRunTapped) } label: {
+                Label { Text(L10n.settingsPreviewFirstRun) } icon: {
+                    Image(systemName: "play.rectangle.on.rectangle")
+                }
+            }
+            .accessibilityIdentifier("SettingsPreviewFirstRun")
+
+            Button { store.send(.previewPaywallTapped) } label: {
+                Label { Text(L10n.settingsDevPreviewPaywall) } icon: {
+                    Image(systemName: "sparkles")
+                }
+            }
+            .accessibilityIdentifier("SettingsDevPreviewPaywall")
+
+            Button { store.send(.testUpdateSheetTapped) } label: {
+                Label { Text(L10n.settingsDevTestUpdate) } icon: {
+                    Image(systemName: "arrow.down.app")
+                }
+            }
+            .accessibilityIdentifier("SettingsDevTestUpdate")
+
+            Button { store.send(.testForceUpdateTapped) } label: {
+                Label { Text(L10n.settingsDevTestForceUpdate) } icon: {
+                    Image(systemName: "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90")
+                }
+            }
+            .accessibilityIdentifier("SettingsDevTestForceUpdate")
+        } header: {
+            Text(L10n.settingsDevTitle)
         }
     }
 
