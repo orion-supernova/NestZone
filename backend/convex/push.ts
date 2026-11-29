@@ -355,6 +355,7 @@ async function providerToken(ctx: {
 
 type Alert = {
   title: string;
+  subtitle?: string;
   body: string;
   /// Routes the tap. The app reads this to open the right tab.
   category?: string;
@@ -374,6 +375,7 @@ type Alert = {
 /// whether it is addressing a home or a handful of people.
 const alertArgs = {
   title: v.string(),
+  subtitle: v.optional(v.string()),
   body: v.string(),
   category: v.optional(v.string()),
   threadId: v.optional(v.string()),
@@ -523,9 +525,14 @@ async function fanOut(
     ...(alert.homeId ? { home: alert.homeId } : {}),
     ...(alert.link ? { link: alert.link } : {}),
   };
+  const alertBlock = {
+    title: alert.title,
+    ...(alert.subtitle ? { subtitle: alert.subtitle } : {}),
+    body: alert.body,
+  };
   const payload = {
     aps: {
-      alert: { title: alert.title, body: alert.body },
+      alert: alertBlock,
       sound: "default",
       ...(alert.threadId ? { "thread-id": alert.threadId } : {}),
     },
@@ -538,7 +545,7 @@ async function fanOut(
   // morning.
   const quietPayload = {
     aps: {
-      alert: { title: alert.title, body: alert.body },
+      alert: alertBlock,
       "interruption-level": "passive",
       ...(alert.threadId ? { "thread-id": alert.threadId } : {}),
     },
@@ -630,7 +637,10 @@ export const notifyHome = internalAction({
      */
     minAppVersion: v.optional(v.string()),
   },
-  handler: async (ctx, { environment: only, skipFeed, topic, personal, minAppVersion, ...args }) => {
+  handler: async (
+    ctx,
+    { environment: only, skipFeed, topic, personal, minAppVersion, ...args },
+  ): Promise<{ sent: number; dropped: number }> => {
     // Money and Calendar are Household Pro. A house without it hears nothing
     // about either — no push and no feed row — which silences every reminder
     // sweep and every mutation's announcement in both domains in one place.
@@ -673,10 +683,17 @@ export const notifyHome = internalAction({
       personal,
       minAppVersion,
     });
+    const resolvedHomeName: string | null = args.subtitle
+      ? args.subtitle
+      : await ctx.runQuery(internal.push.homeName, { homeId: args.homeId });
     return await fanOut(
       ctx,
       devices,
-      { ...args, threadId: args.threadId ?? args.homeId },
+      {
+        ...args,
+        subtitle: resolvedHomeName ?? undefined,
+        threadId: args.threadId ?? args.homeId,
+      },
       only !== undefined,
     );
   },
@@ -843,12 +860,33 @@ export const tokensForUser = internalQuery({
   },
 });
 
+export const homeName = internalQuery({
+  args: { homeId: v.id("homes") },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { homeId }): Promise<string | null> => {
+    const home = await ctx.db.get(homeId);
+    return home?.name?.trim() || null;
+  },
+});
+
 export const notifyToUser = internalAction({
-  args: { userId: v.id("users"), title: v.string(), body: v.string() },
+  args: {
+    userId: v.id("users"),
+    title: v.string(),
+    subtitle: v.optional(v.string()),
+    body: v.string(),
+    collapseId: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     const devices: Device[] = await ctx.runQuery(internal.push.tokensForUser, {
       userId: args.userId,
     });
-    return await fanOut(ctx, devices, { title: args.title, body: args.body, category: "test" });
+    return await fanOut(ctx, devices, {
+      title: args.title,
+      subtitle: args.subtitle,
+      body: args.body,
+      collapseId: args.collapseId,
+      category: "test",
+    });
   },
 });
