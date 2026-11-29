@@ -740,6 +740,7 @@ async function announce(
     body: copy.body,
     category: NESTIE_CATEGORY,
     topic: key === "arrived" ? "companion.new" : `companion.${key}`,
+    collapseId: `companion:${companion._id}:${key}`,
     ...(mode === "sandbox" ? { environment: "sandbox" as const, skipFeed: true } : {}),
   });
 }

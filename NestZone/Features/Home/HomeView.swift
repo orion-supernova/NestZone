@@ -52,7 +52,7 @@ public struct HomeView<Companion: View>: View {
                 if let hero = store.hero {
                     heroCard(hero).appear(1)
                 }
-                companion(store.hero != nil)
+                companion(false)
                     .environment(\.isScrolling, isScrolling)
                     .appear(1)
                 ForEach(Array(store.layout.shown.enumerated()), id: \.element) { index, section in
