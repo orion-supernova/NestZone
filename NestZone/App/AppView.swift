@@ -213,7 +213,9 @@ struct MainView: View {
         }
         // The owner's preview of the first run covers the tab bar itself,
         // Settings having closed.
-        .fullScreenCover(item: tourBinding(preview: true)) {
+        .fullScreenCover(item: tourBinding(preview: true), onDismiss: {
+            store.send(.previewTourDismissed)
+        }) {
             OnboardingView(store: $0)
         }
         // A first run in a house that already has Plus: a short thank you.

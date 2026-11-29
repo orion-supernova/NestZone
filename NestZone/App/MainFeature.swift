@@ -244,6 +244,8 @@ public struct MainFeature: Sendable {
         case previewTourReady
         /// The tour has closed, so the paywall can follow.
         case previewPaywallReady
+        /// The preview tour's cover has finished sliding away.
+        case previewTourDismissed
         /// "You're on Plus" has been read.
         case plusWelcomeContinued
         /// An invite link wants the screen: close everything, then answer
@@ -731,13 +733,15 @@ public struct MainFeature: Sendable {
                 return .send(.firstRunPreviewRequested(.tour))
 
             // A preview's tour goes on to the paywall, once its cover is down.
+            // Its cover has to be fully down first: a second full-screen
+            // cover asked for while the first is still sliding away is
+            // dropped, and the paywall never showed (`previewTourDismissed`).
             case .tour(.presented(.delegate(.finished))) where state.isPreviewRun:
                 state.tour = nil
-                return .run { send in
-                    try await clock.sleep(for: .milliseconds(500))
-                    await send(.previewPaywallReady)
-                }
-                .cancellable(id: CancelID.previewStep, cancelInFlight: true)
+                return .none
+
+            case .previewTourDismissed:
+                return .send(.previewPaywallReady)
 
             case .tour(.presented(.delegate(.closed))), .tour(.dismiss):
                 state.tour = nil
