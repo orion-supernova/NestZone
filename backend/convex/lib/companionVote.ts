@@ -181,16 +181,16 @@ export type NoteKey = "ready" | "vote" | "arrived";
 
 export const NESTIE_NOTES: Record<NoteKey, Record<"en" | "tr", { title: string; body: string }>> = {
   ready: {
-    en: { title: "Nestie's all grown up!", body: "It's the big moment. Come to Today." },
-    tr: { title: "Nestie kocaman oldu!", body: "Büyük an geldi, Bugün'e bir uğra." },
+    en: { title: "Nestie's all grown up!", body: "It's the big moment. Come celebrate together!" },
+    tr: { title: "Nestie kocaman oldu!", body: "Büyük an geldi, birlikte kutlayalım!" },
   },
   vote: {
     en: { title: "Who's next?", body: "Nestie's in the album now. Help pick the next one." },
     tr: { title: "Sıradaki kim olsun?", body: "Nestie albüme girdi. Yenisini beraber seçiyoruz, gel oyunu ver." },
   },
   arrived: {
-    en: { title: "The new one's here!", body: "Come say hi on Today." },
-    tr: { title: "Yenisi geldi!", body: "Bugün'e gel, bir merhaba de." },
+    en: { title: "The new one's here!", body: "Come say hi!" },
+    tr: { title: "Yenisi geldi!", body: "Gel, bir merhaba de!" },
   },
 };
 
@@ -204,12 +204,12 @@ type Copy = Record<"en" | "tr", { title: string; body: string }>;
  */
 export const NESTIE_THIRSTY: Record<"plant" | "pet", Copy> = {
   plant: {
-    en: { title: "Nestie: a little water?", body: "It's been a few quiet days. Come water me on Today." },
-    tr: { title: "Nestie: bir yudum su?", body: "Birkaç gündür ses yok. Bugün'e gel, beni bir sula." },
+    en: { title: "Nestie: a little water?", body: "It's been a few quiet days. Come water me!" },
+    tr: { title: "Nestie: bir yudum su?", body: "Birkaç gündür ses yok. Gel, beni bir sula!" },
   },
   pet: {
-    en: { title: "Nestie misses you", body: "It's been a few quiet days. Come give me a pat on Today." },
-    tr: { title: "Nestie seni özledi", body: "Birkaç gündür kimse uğramadı. Bugün'e gel, beni bir sev." },
+    en: { title: "Nestie misses you", body: "It's been a few quiet days. Come give me a pat!" },
+    tr: { title: "Nestie seni özledi", body: "Birkaç gündür kimse uğramadı. Gel, beni bir sev!" },
   },
 };
 

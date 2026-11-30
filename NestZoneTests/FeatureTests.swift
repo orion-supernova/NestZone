@@ -2851,7 +2851,11 @@ struct SavedRecipeTests {
         await store.send(.savedUpdated([original, Self.copy("r2", "Lasagne", at: 200)]))
         await store.send(.recipeTapped(original))
 
-        #expect(store.state.destination?.detail?.duplicateIDs == ["r1", "r2"])
+        // The recipe is a screen on the tab's stack now, so the copies travel
+        // with the request to open it.
+        let expected: [RecipeID] = ["r1", "r2"]
+        await store.receive(\.delegate.openRecipe)
+        #expect(store.state.copies(of: original.id) == expected)
     }
 
     @Test("Explore waits for the bundled catalogue instead of claiming it is empty")
@@ -4874,7 +4878,7 @@ struct CalendarFeatureTests {
     func rsvpAppliesToTheWholeSeries() async {
         let answered = LockIsolated<[(EventID, RSVPStatus?)]>([])
         let store = Self.store {
-            $0.events.rsvp = { id, status in
+            $0.events.rsvp = { id, status, _ in
                 answered.withValue { $0.append((id, status)) }
             }
         }
@@ -4913,7 +4917,7 @@ struct CalendarFeatureTests {
     @Test("A refused RSVP puts the old answer back")
     func failedRSVPRollsBack() async {
         let store = Self.store {
-            $0.events.rsvp = { _, _ in throw AppError.offline }
+            $0.events.rsvp = { _, _, _ in throw AppError.offline }
         }
         let events = Self.sample()
         let windowID = store.state.windowID

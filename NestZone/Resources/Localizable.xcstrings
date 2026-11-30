@@ -237,19 +237,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your house is ready"
+            "value": "Your home is alive!"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evin hazır"
+            "value": "Evin artık hazır!"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ert hem är redo"
+            "value": "Ert hem är igång!"
           }
         }
       }
@@ -260,19 +260,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It goes on your shared list, and everyone in the house sees it."
+            "value": "It lands straight on your shared shopping list so everyone in the house sees it live."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ortak listene eklenir, evdeki herkes görür."
+            "value": "Doğrudan ortak alışveriş listene düşer — evdeki herkes anında görür."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Den hamnar på er delade lista och alla i hemmet ser den."
+            "value": "Den hamnar direkt på er delade inköpslista så alla i hemmet ser den direkt."
           }
         }
       }
@@ -283,19 +283,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Let's add your first shopping item"
+            "value": "Add your first item to the list"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hadi, listeye ilk şeyi ekleyelim"
+            "value": "İlk ürünü listeye birlikte ekleyelim"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lägg till det första på inköpslistan"
+            "value": "Lägg till er första grej på listan"
           }
         }
       }
@@ -352,19 +352,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invite your people from Settings"
+            "value": "Invite your household from Settings"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ayarlar'dan insanlarını davet et"
+            "value": "Evdekileri Ayarlar'dan saniyeler içinde davet et"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bjud in dina från Inställningar"
+            "value": "Bjud in hela hemmet från Inställningar"
           }
         }
       }
@@ -375,19 +375,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grow Nestie together"
+            "value": "Grow Nestie together every day"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nestie'yi birlikte büyütün"
+            "value": "Nestie'yi her gün birlikte büyütün"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Låt Nestie växa tillsammans"
+            "value": "Låt Nestie växa ihop varje dag"
           }
         }
       }
@@ -398,19 +398,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notes for the Wi-Fi and bin day"
+            "value": "Pinned notes for Wi-Fi, codes, and bin day"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wi-Fi ve çöp günü notları"
+            "value": "Wi-Fi, kapı kodu ve çöp günü hep elinin altında"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anteckningar för wifi och sopdag"
+            "value": "Fästa anteckningar för wifi, koder och sopdag"
           }
         }
       }
@@ -421,19 +421,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report what's broken"
+            "value": "Log what's broken and track the fix"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bozulanı bildir"
+            "value": "Bozulanı kaydet, tamir sürecini takip et"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anmäl det som är trasigt"
+            "value": "Logga det som är trasigt och följ lagningen"
           }
         }
       }
@@ -444,19 +444,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Split bills and settle up"
+            "value": "Split bills and settle up in a tap"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faturaları böl, hesabı kapat"
+            "value": "Faturaları adil böl, tek dokunuşla hesaplaş"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dela räkningar och gör upp"
+            "value": "Dela räkningar och gör upp med ett tryck"
           }
         }
       }
@@ -467,19 +467,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chores, split fairly"
+            "value": "Chores split fairly, visibly"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İşler adil paylaşılır"
+            "value": "Ev işleri adil ve şeffaf paylaşılır"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sysslor, rättvist fördelade"
+            "value": "Sysslor fördelade rättvist och tydligt"
           }
         }
       }
@@ -490,19 +490,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A nudge when something's due"
+            "value": "Gentle nudges right when it's time"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zamanı gelince hatırlatır"
+            "value": "Tam zamanında gelen tatlı hatırlatmalar"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "En påminnelse när det är dags"
+            "value": "Snälla påminnelser precis när det är dags"
           }
         }
       }
@@ -513,19 +513,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One shopping list, always in sync"
+            "value": "One live grocery list, always in sync"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tek alışveriş listesi, hep güncel"
+            "value": "Tek bir alışveriş listesi, hep anında güncel"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "En inköpslista, alltid synkad"
+            "value": "En gemensam inköpslista, alltid i synk"
           }
         }
       }
@@ -536,19 +536,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grows when the house gets things done"
+            "value": "Grows every time the house pitches in"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ev iş bitirdikçe büyür"
+            "value": "Evdekiler el attıkça Nestie serpilir"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Växer när hemmet får saker gjort"
+            "value": "Växer varje gång hemmet hjälps åt"
           }
         }
       }
@@ -559,19 +559,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leaves to decorate with"
+            "value": "Earn leaves and decorate its corner"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yapraklarla evi süsle"
+            "value": "Yaprak biriktir, köşesini dilediğin gibi süsle"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Löv att pynta med"
+            "value": "Samla löv och dekorera dess hörna"
           }
         }
       }
@@ -582,19 +582,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A plant or a pet, your pick"
+            "value": "Choose a plant or pet together"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bitki ya da evcil hayvan, sen seç"
+            "value": "Bitki mi, minik bir dost mu? Birlikte seçin"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Växt eller husdjur, du väljer"
+            "value": "Välj växt eller husdjur tillsammans"
           }
         }
       }
@@ -605,19 +605,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A shared calendar for the house"
+            "value": "One calendar so plans never clash"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ev için ortak takvim"
+            "value": "Planların asla çakışmadığı ortak takvim"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "En gemensam kalender för hemmet"
+            "value": "En kalender så planer aldrig krockar"
           }
         }
       }
@@ -628,19 +628,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Movie night everyone votes on"
+            "value": "Swipe and vote for movie night"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Herkesin oy verdiği film gecesi"
+            "value": "Kaydır, oyla, film gecesini seç"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filmkväll där alla röstar"
+            "value": "Swipa och rösta fram kvällens film"
           }
         }
       }
@@ -651,19 +651,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tonight's dinner, planned together"
+            "value": "Decide tonight's dinner together"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akşam yemeği birlikte planlanır"
+            "value": "Bu akşam ne pişeceğine birlikte karar verin"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kvällens middag, planerad ihop"
+            "value": "Bestäm kvällens middag tillsammans"
           }
         }
       }
@@ -674,19 +674,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One place for the whole house"
+            "value": "Your whole home in one place"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bütün ev tek yerde"
+            "value": "Tüm ev hayatın tek bir yerde"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hela hemmet på ett ställe"
+            "value": "Hela ert hem på ett och samma ställe"
           }
         }
       }
@@ -697,19 +697,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the people you invite"
+            "value": "Private — only the people you invite"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sadece davet ettiklerin"
+            "value": "Tamamen özel — sadece davet ettiklerin"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bara de du bjuder in"
+            "value": "Helt privat — bara de du bjuder in"
           }
         }
       }
@@ -720,19 +720,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everyone sees the same thing, live"
+            "value": "Updates live for everyone, instantly"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Herkes aynı şeyi anında görür"
+            "value": "Herkes her şeyi anında canlı görür"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alla ser samma sak, direkt"
+            "value": "Uppdateras i realtid för alla direkt"
           }
         }
       }
@@ -766,19 +766,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can take the tour again any time from Settings."
+            "value": "You can replay this tour anytime in Settings."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turu istediğin zaman Ayarlar'dan tekrar açabilirsin."
+            "value": "Bu turu istediğin zaman Ayarlar'dan yeniden açabilirsin."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du kan ta rundturen igen när som helst i Inställningar."
+            "value": "Du kan spela upp rundturen igen när som helst i Inställningar."
           }
         }
       }
@@ -789,19 +789,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You're all set"
+            "value": "You're all set!"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hazırsın"
+            "value": "Artık hazırsın!"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allt är klart"
+            "value": "Allt är redo!"
           }
         }
       }
@@ -835,19 +835,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "House"
+            "value": "Life admin"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ev"
+            "value": "Ev Düzeni"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hemmet"
+            "value": "Hemmafix"
           }
         }
       }
@@ -858,19 +858,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quick question"
+            "value": "Make it yours"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Küçük bir soru"
+            "value": "Sana özel"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Snabb fråga"
+            "value": "Gör det till ditt"
           }
         }
       }
@@ -881,19 +881,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lists"
+            "value": "Chores & Groceries"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listeler"
+            "value": "İşler ve Alışveriş"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listor"
+            "value": "Sysslor & Inköp"
           }
         }
       }
@@ -904,19 +904,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nestie"
+            "value": "Meet Nestie"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nestie"
+            "value": "Nestie ile Tanış"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nestie"
+            "value": "Möt Nestie"
           }
         }
       }
@@ -927,19 +927,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plans"
+            "value": "Together time"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Planlar"
+            "value": "Birlikte Zaman"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Planer"
+            "value": "Tid ihop"
           }
         }
       }
@@ -973,19 +973,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Let's go"
+            "value": "Let's move in"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hadi başlayalım"
+            "value": "Taşınalım"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nu kör vi"
+            "value": "Dags att flytta in"
           }
         }
       }
@@ -996,19 +996,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Welcome"
+            "value": "Welcome home"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hoş geldin"
+            "value": "Evine hoş geldin"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Välkommen"
+            "value": "Välkommen hem"
           }
         }
       }
@@ -1019,19 +1019,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notes for the Wi-Fi and bin day, bills split and settled up, and a place to report what's broken."
+            "value": "Pin the Wi-Fi password, split bills without awkwardness, and track repairs until they're fixed."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wi-Fi şifresi, çöp günü gibi notlar, bölüşülen masraflar ve bozulanı bildireceğin bir yer."
+            "value": "Wi-Fi şifresini sabitle, faturaları hiç gerilmeden bölüş, evdeki arızaları çözülene kadar takip et."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anteckningar om wifi och sopdag, delade och avstämda utgifter och en plats att anmäla det som gått sönder."
+            "value": "Nåla fast wifi-lösenordet, dela räkningar utan krångel och följ lagningar tills de är klara."
           }
         }
       }
@@ -1042,19 +1042,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The boring bits, handled"
+            "value": "The boring stuff, effortlessly handled"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sıkıcı işler de hallolur"
+            "value": "Evin sıkıcı işleri, sıfır zahmet"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "De tråkiga sakerna, fixade"
+            "value": "Det tråkiga, löst utan ansträngning"
           }
         }
       }
@@ -1117,7 +1117,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Partnerimle"
+            "value": "Sevgilim / Eşimle"
           }
         },
         "sv": {
@@ -1146,7 +1146,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bara jag för tillfället"
+            "value": "Bara jag just nu"
           }
         }
       }
@@ -1157,19 +1157,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It stays on this phone and only helps us get the tone right."
+            "value": "Stays private on this phone — just helps NestZone feel right for your home."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu telefonda kalır, sadece sana göre konuşmamıza yarar."
+            "value": "Sadece bu telefonda kalır — NestZone'u tam senin evine göre hissettirmemize yarar."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Det stannar på den här telefonen och hjälper oss bara att få tonen rätt."
+            "value": "Stannar privat på din telefon — hjälper bara NestZone kännas helt rätt för ert hem."
           }
         }
       }
@@ -1180,19 +1180,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Who do you live with?"
+            "value": "Who shares your roof?"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kimlerle yaşıyorsun?"
+            "value": "Evi kimlerle paylaşıyorsun?"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vem bor du med?"
+            "value": "Vem delar du hem med?"
           }
         }
       }
@@ -1203,19 +1203,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tick off chores, keep one shopping list and see how the work is split."
+            "value": "One live shopping list, fair chore splits, and gentle nudges — without anyone having to nag."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yapılanı işaretle, alışverişi tek listede topla, kimin ne yaptığını gör."
+            "value": "Canlı ortak alışveriş listesi, adil görev paylaşımı ve kimse kimseyi darlamadan tatlı hatırlatmalar."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bocka av sysslor, ha en gemensam inköpslista och se hur jobbet fördelas."
+            "value": "En levande inköpslista, rättvisa sysslor och snälla påminnelser — utan att någon behöver tjata."
           }
         }
       }
@@ -1226,19 +1226,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everyone knows who's doing what"
+            "value": "No more “who forgot the milk?”"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kim ne yapıyor, herkes bilir"
+            "value": "“Sütü kim alacaktı?” devri bitti"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alla vet vem som gör vad"
+            "value": "Slut på ”vem glömde mjölken?”"
           }
         }
       }
@@ -1249,19 +1249,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A plant or pet your house grows together, just by getting things done."
+            "value": "Pick a house plant or pet. Every chore ticked and dinner planned helps Nestie bloom."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evinizin birlikte büyüttüğü bir bitki ya da evcil hayvan. İşleri yaptıkça büyür."
+            "value": "Eviniz için bir bitki ya da minik bir dost seçin. Bitirdiğiniz her iş, yaptığınız her plan Nestie'yi büyütür."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "En växt eller ett husdjur som ert hem tillsammans får att växa, bara genom att få saker gjorda."
+            "value": "Välj en växt eller ett husdjur. Varje avklarad syssla och planerad middag får Nestie att blomstra."
           }
         }
       }
@@ -1272,19 +1272,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Meet Nestie"
+            "value": "A living companion that grows with your home"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nestie ile tanış"
+            "value": "Evinizle birlikte büyüyen minik bir dost"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Möt Nestie"
+            "value": "En levande kompis som växer med ert hem"
           }
         }
       }
@@ -1295,19 +1295,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A calendar for the house, tonight's dinner and a movie night everyone can vote on."
+            "value": "A shared house calendar, tonight's dinner decided in seconds, and movie nights everyone votes on."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ev için takvim, bu akşamın yemeği ve herkesin oy verebildiği bir film gecesi."
+            "value": "Ortak ev takvimi, saniyeler içinde çözülen “bu akşam ne yesek?” ve herkesin oy verdiği film geceleri."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "En kalender för hemmet, kvällens middag och en filmkväll där alla får rösta."
+            "value": "En delad hemkalender, kvällens middag bestämd på sekunder och filmkvällar där alla röstar."
           }
         }
       }
@@ -1318,19 +1318,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plan the fun stuff too"
+            "value": "More fun, less group-chat mess"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eğlenceli planlar da burada"
+            "value": "Planlar büyüsün, grup sohbeti dağılmasın"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Planera det roliga också"
+            "value": "Mer kul, mindre chattkaos"
           }
         }
       }
@@ -1663,19 +1663,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start a new home"
+            "value": "Create my home"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yeni bir ev kur"
+            "value": "Yeni evimi kur"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skapa ett nytt hem"
+            "value": "Skapa mitt hem"
           }
         }
       }
@@ -1686,19 +1686,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I have an invite"
+            "value": "Join with an invite"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Davetim var"
+            "value": "Davetle katıl"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jag har en inbjudan"
+            "value": "Gå med via inbjudan"
           }
         }
       }
@@ -1709,19 +1709,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Make a home for your people, or join the one they already have."
+            "value": "Start a fresh home in seconds, or hop straight into one you've been invited to."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evini kur ya da evdekilerin kurduğu eve katıl."
+            "value": "Saniyeler içinde yeni evini kur ya da sana gelen davetle hemen içeri katıl."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skapa ett hem eller gå med i det som redan finns."
+            "value": "Skapa ett nytt hem på några sekunder, eller hoppa direkt in i ett du blivit inbjuden till."
           }
         }
       }
@@ -1732,19 +1732,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ready to start?"
+            "value": "Ready to build your Nest?"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Başlamaya hazır mısın?"
+            "value": "Yuvanı kurmaya hazır mısın?"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redo att börja?"
+            "value": "Redo att bygga ert Nest?"
           }
         }
       }
@@ -1755,19 +1755,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chores, shopping, plans and money for the people you live with, all in one place."
+            "value": "Chores, groceries, plans, and shared bills — finally in one calm place for everyone under your roof."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ev işleri, alışveriş, planlar ve masraflar; birlikte yaşadığın herkesle tek yerde."
+            "value": "Ev işleri, alışveriş, ortak planlar ve masraflar — aynı çatıyı paylaştığın herkesle tek bir düzenli yerde."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sysslor, inköp, planer och pengar för dem du bor med, allt på ett ställe."
+            "value": "Sysslor, inköp, planer och delade utgifter — äntligen på ett lugnt ställe för alla under ert tak."
           }
         }
       }
@@ -1778,19 +1778,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One home, everyone on the same page"
+            "value": "One home, zero chaos"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tek ev, herkes aynı sayfada"
+            "value": "Tek ev, sıfır kaos"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ett hem, alla på samma sida"
+            "value": "Ett hem, noll kaos"
           }
         }
       }
@@ -1824,19 +1824,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One subscription covers up to two of your homes."
+            "value": "Covers up to 2 homes at no extra cost."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bir abonelik en fazla iki evini kapsar."
+            "value": "Ek ücret olmadan 2 farklı evi bile kapsar."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "En prenumeration täcker upp till två av dina hem."
+            "value": "Täcker upp till 2 hem utan extra kostnad."
           }
         }
       }
@@ -1847,19 +1847,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nothing to pay today"
+            "value": "0 today — cancel anytime in one tap"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bugün ödeyeceğin bir şey yok"
+            "value": "Bugün 0 ₺ öde — istediğin an tek tıkla iptal et"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inget att betala idag"
+            "value": "0 kr idag — säg upp när du vill"
           }
         }
       }
@@ -1870,19 +1870,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everything your house needs to run smoothly, for everyone who lives there."
+            "value": "One Plus membership upgrades the entire house — calendar, shared bills, chat, repairs, and more."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evin tıkır tıkır işlemesi için ne lazımsa, evdeki herkes için."
+            "value": "Tek bir Plus üyeliği tüm evi yükseltir — ortak takvim, harcama bölüşme, ev sohbeti, arıza takibi ve çok daha fazlası."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allt hemmet behöver för att funka smidigt, för alla som bor där."
+            "value": "Ett enda Plus-medlemskap lyfter hela hemmet — kalender, delade utgifter, chatt, felanmälan och mer."
           }
         }
       }
@@ -1893,19 +1893,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Make %@ a Plus home"
+            "value": "Unlock the full magic for %@"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ Plus'a geçsin"
+            "value": "%@ için tüm kapıları aç"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gör %@ till ett Plus-hem"
+            "value": "Lås upp hela magin för %@"
           }
         }
       }
@@ -1939,19 +1939,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start my free week"
+            "value": "Start my free 7-day trial"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ücretsiz haftamı başlat"
+            "value": "7 günlük ücretsiz denemeyi başlat"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Starta min gratisvecka"
+            "value": "Starta 7 dagar gratis"
           }
         }
       }
@@ -1962,19 +1962,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel in Settings and you won't be charged."
+            "value": "Not for you? Cancel in Settings and pay nothing."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ayarlar'dan iptal et, hiçbir şey ödemezsin."
+            "value": "Vazgeçersen Ayarlar'dan tek tıkla iptal et, hiçbir ücret alınmaz."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avbryt i Inställningar så debiteras du inte."
+            "value": "Inte för er? Säg upp i Inställningar så betalar du inget."
           }
         }
       }
@@ -2054,19 +2054,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everything in Plus unlocks. You pay nothing now."
+            "value": "Every Plus feature unlocks instantly for your whole house. You pay nothing today."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus'ın hepsi açılır. Şimdi hiçbir şey ödemezsin."
+            "value": "Tüm Plus özellikleri evindeki herkes için anında açılır. Bugün tek kuruş ödemezsin."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allt i Plus låses upp. Du betalar inget nu."
+            "value": "Allt i Plus låses upp direkt för hela hemmet. Du betalar inget idag."
           }
         }
       }
@@ -2100,19 +2100,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Never double-book the house"
+            "value": "Shared calendar so plans never clash"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Planlar asla çakışmasın"
+            "value": "Planların asla çakışmadığı ortak ev takvimi"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aldrig dubbelbokat hemma"
+            "value": "Delad kalender så planer aldrig krockar"
           }
         }
       }
@@ -2123,19 +2123,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chat and polls just for your house"
+            "value": "Private house chat, groups, and instant polls"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sadece eviniz için sohbet ve anketler"
+            "value": "Sadece evinize özel sohbet, gruplar ve anlık anketler"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chatt och omröstningar bara för ert hem"
+            "value": "Privat hemchatt, grupper och snabba omröstningar"
           }
         }
       }
@@ -2146,19 +2146,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Split costs fairly and settle up in a tap"
+            "value": "Split expenses fairly and settle up in a tap"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Masrafları adil böl, tek dokunuşla kapat"
+            "value": "Harcamaları kuruşu kuruşuna böl, tek dokunuşla hesaplaş"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dela kostnader rättvist och gör upp med ett tryck"
+            "value": "Dela utgifter rättvist och gör upp med ett tryck"
           }
         }
       }
@@ -2169,19 +2169,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report what's broken and see who's on it"
+            "value": "Track house repairs with photos, parts & costs"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bozulanı bildir, kimin ilgilendiğini gör"
+            "value": "Evdeki arızaları fotoğraf, maliyet ve sorumluyla takip et"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anmäl det som gått sönder och se vem som tar det"
+            "value": "Följ hemmafix med bilder, delar och kostnader"
           }
         }
       }
@@ -2192,19 +2192,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shopping by aisle, so nobody wanders"
+            "value": "Smart aisle-by-aisle shopping lists"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reyonlara göre alışveriş, kimse boşuna dolanmasın"
+            "value": "Reyon reyon akıllı alışveriş, markette zaman kazan"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inköp per avdelning så att ingen irrar runt"
+            "value": "Smart handling avdelning för avdelning"
           }
         }
       }
@@ -2215,19 +2215,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everything in NestZone is open for your house."
+            "value": "Every NestZone feature is unlocked and ready for everyone at home."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "NestZone'daki her şey evin için açık."
+            "value": "NestZone'un tüm özellikleri evinizdeki herkes için açık ve hazır."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allt i NestZone är öppet för ert hem."
+            "value": "Alla funktioner i NestZone är upplåsta och redo för alla hemma."
           }
         }
       }
@@ -2238,19 +2238,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everything in NestZone is open for %@."
+            "value": "Every NestZone feature is unlocked and ready for %@."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ için NestZone'daki her şey açık."
+            "value": "NestZone'un tüm özellikleri %@ için açık ve hazır."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allt i NestZone är öppet för %@."
+            "value": "Alla funktioner i NestZone är upplåsta och redo för %@."
           }
         }
       }
@@ -2261,19 +2261,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You're on Plus"
+            "value": "Your home has Plus!"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus'tasın"
+            "value": "Evinizde Plus açık!"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du har Plus"
+            "value": "Ert hem har Plus!"
           }
         }
       }
@@ -52759,19 +52759,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus for the whole house"
+            "value": "Upgrade the whole house"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus bütün evin"
+            "value": "Tüm ev için Plus deneyimi"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus för hela hemmet"
+            "value": "Lyft hela hemmet med Plus"
           }
         }
       }
@@ -52782,19 +52782,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everything you've already written stays yours and readable, whatever you choose."
+            "value": "One subscription covers everyone at home — and everything you've written always stays yours."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ne seçersen seç, şimdiye kadar yazdıkların senin; hepsini okumaya devam edersin."
+            "value": "Tek abonelik evdeki herkese yeter — yazdığın her şey de sonsuza dek senin kalır."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allt du redan har skrivit är ditt och går att läsa, vad du än väljer."
+            "value": "En prenumeration räcker för alla hemma — och allt ni skrivit förblir alltid ert."
           }
         }
       }
@@ -52805,19 +52805,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One subscription covers everyone in %@"
+            "value": "One plan covers everyone in %@"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tek abonelik herkese yeter: %@"
+            "value": "Tek abonelik %@ evindeki herkese yeter"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "En prenumeration räcker för alla i %@"
+            "value": "Ett abonnemang täcker alla i %@"
           }
         }
       }
@@ -52972,13 +52972,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "En kârlısı"
+            "value": "En avantajlısı"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mest prisvärd"
+            "value": "Mest värde"
           }
         }
       }
@@ -53245,13 +53245,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try it free"
+            "value": "Start free trial"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bedava dene"
+            "value": "Ücretsiz dene"
           }
         },
         "sv": {
@@ -53632,19 +53632,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You're all set"
+            "value": "Welcome to Plus!"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tamamdır!"
+            "value": "Plus'a hoş geldin!"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klart!"
+            "value": "Välkommen till Plus!"
           }
         }
       }
@@ -53655,19 +53655,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus is on for the whole house."
+            "value": "Every feature is now unlocked for everyone in your home."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus artık bütün evde açık."
+            "value": "Tüm özellikler artık evindeki herkes için açık. Keyfini çıkarın!"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus är på för hela hemmet."
+            "value": "Alla funktioner är nu upplåsta för alla i ert hem."
           }
         }
       }
@@ -54099,13 +54099,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus'ta neler var"
+            "value": "Plus ile Gelen Her Şey"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allt i Plus"
+            "value": "Allt som ingår i Plus"
           }
         }
       }
@@ -54117,19 +54117,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus is one subscription for the whole house. Here is everything it adds."
+            "value": "One single membership upgrades the entire household. Here's everything you unlock together."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus, bütün ev için tek abonelik. Getirdiği her şey burada."
+            "value": "Tek bir üyelik bütün evin deneyimini değiştirir. Birlikte açacağınız her şey burada."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus är en prenumeration för hela hemmet. Här är allt du får."
+            "value": "Ett enda medlemskap lyfter hela hushållet. Här är allt ni låser upp tillsammans."
           }
         }
       }
@@ -54141,19 +54141,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See everything in Plus"
+            "value": "Explore everything in Plus"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus'taki her şeye bak"
+            "value": "Plus'ta neler var keşfet"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se allt i Plus"
+            "value": "Utforska allt i Plus"
           }
         }
       }
@@ -54309,19 +54309,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One calendar for the house. Invite housemates, see who's coming and get a reminder before it starts."
+            "value": "One shared calendar for the whole house. Invite housemates, see who's in, and never miss a moment."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evin tek takvimi. Ev arkadaşlarını davet et, kimlerin geleceğini gör, başlamadan önce hatırlatma al."
+            "value": "Evin tek ortak takvimi. Evdekileri davet et, kim geliyor gör, önemli hiçbir anı kaçırma."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "En kalender för hela hemmet. Bjud in de du bor med, se vem som kommer och få en påminnelse innan det drar igång."
+            "value": "En gemensam kalender för hela hemmet. Bjud in, se vilka som kommer och missa aldrig något."
           }
         }
       }
@@ -54357,19 +54357,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn a dinner into an occasion, or file an event from the + button, without opening the Calendar."
+            "value": "Turn tonight's dinner into an occasion or add an event from anywhere with the + button."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bir yemeği davete çevir ya da Takvim'i açmadan alttaki + düğmesinden etkinlik ekle."
+            "value": "Akşam yemeğini anında bir etkinliğe çevir ya da + butonundan takvimi bile açmadan plan ekle."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gör en middag till en grej, eller lägg in en händelse med +-knappen, utan att öppna Kalendern."
+            "value": "Gör kvällens middag till en riktig grej eller lägg in en händelse var som helst med +-knappen."
           }
         }
       }
@@ -54405,19 +54405,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Log shared expenses, see who owes whom, settle up, and keep track of bills and budgets."
+            "value": "Log shared expenses in seconds, see who owes whom at a glance, settle up cleanly, and stay on top of bills."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ortak harcamaları gir, kim kime ne kadar borçlu gör, hesaplaş; fatura ve bütçeleri takip et."
+            "value": "Ortak harcamaları saniyeler içinde gir, kim kime ne kadar borçlu tek bakışta gör, fatura ve bütçeleri stressiz yönet."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lägg in delade utgifter, se vem som är skyldig vem, gör upp och håll koll på räkningar och budgetar."
+            "value": "Logga delade utgifter på sekunder, se direkt vem som är skyldig vem, gör upp snyggt och ha koll på räkningarna."
           }
         }
       }
@@ -54453,19 +54453,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add an expense from the + button or from a problem's cost, not only from Money."
+            "value": "Drop an expense straight from the + button or from a house repair — no digging through tabs."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Harcamayı yalnızca Para bölümünden değil, + düğmesinden ya da bir sorunun maliyetinden de ekleyebilirsin."
+            "value": "İster + butonundan ister bir arıza kaydından — harcamayı sekmeler arasında kaybolmadan anında gir."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lägg in en utgift med +-knappen eller från vad ett problem kostade, inte bara under Pengar."
+            "value": "Lägg in en utgift direkt från +-knappen eller en reparation — utan att leta bland flikar."
           }
         }
       }
@@ -54501,19 +54501,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep track of what's broken. Add photos, costs and parts, hand it to someone and book a visit."
+            "value": "From a dripping tap to a broken washer — add photos, costs, and assign someone until it's fixed."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evde neyin bozuk olduğunu takip et. Fotoğraf, maliyet ve parça ekle, birine ver, tamirci ayarla."
+            "value": "Damlatan musluktan bozulan makineye — fotoğraf ve maliyet ekle, sorumluyu seç, çözülene kadar takip et."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Håll koll på vad som är trasigt. Lägg till bilder, kostnader och delar, ge det till någon och boka ett besök."
+            "value": "Från droppande kran till trasig tvättmaskin — lägg till bilder, kostnader och ansvarig tills allt är fixat."
           }
         }
       }
@@ -54549,19 +54549,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Talk with the whole house or in smaller groups, and put a question to a vote with a poll."
+            "value": "Keep home talk out of noisy messaging apps. Chat with the whole house, create side groups, and vote with polls."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bütün evle ya da küçük gruplarla yazış, bir konuyu anketle oylamaya aç."
+            "value": "Ev konuşmalarını kalabalık sohbet uygulamalarından kurtar. Tüm evle yazış, gruplar kur, kararsız kalınca anket aç."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prata med hela hemmet eller i mindre grupper, och låt en omröstning avgöra."
+            "value": "Slipp röriga chattappar för hemmet. Chatta med hela hemmet, skapa grupper och avgör snabbt med omröstningar."
           }
         }
       }
@@ -54597,19 +54597,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Group the shopping list by aisle, and clear a whole aisle at once."
+            "value": "Sort your grocery list by aisle and clear an entire section in one tap — in and out of the store faster."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alışveriş listesini reyonlara göre grupla, bir reyonu tek dokunuşla temizle."
+            "value": "Alışveriş listeni reyonlara göre düzenle, tek dokunuşla bir reyonu bitir — marketten jet hızıyla çık."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dela upp inköpslistan per avdelning, och bocka av en hel avdelning på en gång."
+            "value": "Sortera listan efter avdelning och bocka av en hel avdelning på ett tryck — snabbare genom butiken."
           }
         }
       }
@@ -54645,19 +54645,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Put finished chores away yourself, instead of waiting for them to move to the Archive on their own."
+            "value": "Tidy up finished chores right away whenever you want, instead of waiting for auto-archive."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Biten işleri kendin arşive kaldır, kendiliğinden taşınmasını bekleme."
+            "value": "Biten işleri otomatik arşivi beklemeden istediğin an tek hareketle rafa kaldır."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lägg undan klara sysslor själv, i stället för att vänta på att de hamnar i Arkivet av sig själva."
+            "value": "Städa undan klara sysslor direkt när du vill, utan att vänta på automatisk arkivering."
           }
         }
       }
@@ -54693,19 +54693,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Make lists beyond Watchlist and Watched, like Friday night picks."
+            "value": "Create custom movie lists beyond Watchlist and Watched — like Cozy Fridays or Comfort Classics."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İzlenecekler ve İzlenenler'in dışında kendi listelerini yap, mesela Cuma akşamı filmleri."
+            "value": "İzlenecekler'in ötesine geç: Cuma Gecesi, Yağmurlu Günler ya da Klasikler gibi kendi film listelerini oluştur."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gör listor utöver Vill se och Sett, som fredagsfilmer."
+            "value": "Skapa egna filmlistor utöver Vill se och Sett — som Fredagsmys eller Regniga dagar."
           }
         }
       }
@@ -54789,19 +54789,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create or join a second home. One subscription covers up to two homes."
+            "value": "Manage a second place like a summer house or parents' home. One Plus plan covers up to two homes."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İkinci bir ev kur ya da birine katıl. Tek abonelik en fazla iki evi kapsar."
+            "value": "Yazlık, aile evi ya da ikinci bir düzen — tek Plus aboneliği ek ücret olmadan iki evi birden kapsar."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skapa eller gå med i ett hem till. En prenumeration räcker till två hem."
+            "value": "Hantera ett andra hem som stugan eller föräldrahemmet. Ett Plus-abonnemang täcker upp till två hem."
           }
         }
       }
@@ -54861,19 +54861,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "What stays free"
+            "value": "Always free, forever"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bunlar hep bedava"
+            "value": "Her zaman ücretsiz"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Det här är gratis"
+            "value": "Alltid gratis"
           }
         }
       }
@@ -62472,6 +62472,12 @@
             "state": "translated",
             "value": "Süt, yumurta, ekmek..."
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mjölk, ägg, bröd..."
+          }
         }
       }
     },
@@ -62487,6 +62493,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yarın çöpü çıkar..."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gå ut med soporna imorgon..."
           }
         }
       }
@@ -62504,6 +62516,12 @@
             "state": "translated",
             "value": "Wi-Fi şifresi, kapı kodu..."
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi-lösenord, portkod..."
+          }
         }
       }
     },
@@ -62519,6 +62537,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mutfak lavabosu damlatıyor..."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kökskranen droppar..."
           }
         }
       }
@@ -62536,6 +62560,12 @@
             "state": "translated",
             "value": "Cuma 20:00 akşam yemeği..."
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Middag på fredag kl. 20:00..."
+          }
         }
       }
     },
@@ -62552,6 +62582,12 @@
             "state": "translated",
             "value": "Market 450₺ ben ödedim..."
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matvaror 450 kr betalt av mig..."
+          }
         }
       }
     },
@@ -62564,6 +62600,12 @@
           }
         },
         "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dev"
+          }
+        },
+        "sv": {
           "stringUnit": {
             "state": "translated",
             "value": "Dev"
@@ -62584,6 +62626,12 @@
             "state": "translated",
             "value": "Paywall önizle"
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Förhandsgranska betalvägg"
+          }
         }
       }
     },
@@ -62599,6 +62647,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Güncelleme ekranını test et"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testa uppdateringsskärm"
           }
         }
       }
@@ -62616,6 +62670,12 @@
             "state": "translated",
             "value": "Zorunlu güncellemeyi test et"
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testa tvingande uppdatering"
+          }
         }
       }
     },
@@ -62632,6 +62692,12 @@
             "state": "translated",
             "value": "Önizlemeyi kapat (Dev)"
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stäng förhandsgranskning (Dev)"
+          }
         }
       }
     },
@@ -62640,13 +62706,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update available"
+            "value": "A fresh NestZone is ready"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Güncelleme mevcut"
+            "value": "Yeni NestZone hazır!"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En ny NestZone är redo!"
           }
         }
       }
@@ -62656,13 +62728,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "NestZone %@ is ready with new improvements and fixes."
+            "value": "Version %@ is here with new polish and fixes for your home."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "NestZone %@ yeni iyileştirmeler ve düzeltmelerle hazır."
+            "value": "NestZone %@ yeni iyileştirmeler ve düzeltmelerle seni bekliyor."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %@ är här med nya förbättringar och fixar för ert hem."
           }
         }
       }
@@ -62672,13 +62750,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update required"
+            "value": "Time to update NestZone"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Güncelleme gerekli"
+            "value": "Güncelleme zamanı"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dags att uppdatera NestZone"
           }
         }
       }
@@ -62688,13 +62772,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Please update to NestZone %@ to continue using the app."
+            "value": "Please update to NestZone %@ to keep everything in sync with your home."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uygulamayı kullanmaya devam etmek için lütfen NestZone %@ sürümüne güncelleyin."
+            "value": "Evinle her şeyin sorunsuz çalışması için lütfen NestZone %@ sürümüne güncelle."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uppdatera till NestZone %@ så att allt fortsätter synka smidigt med ert hem."
           }
         }
       }
@@ -62712,6 +62802,12 @@
             "state": "translated",
             "value": "TestFlight'ta Güncelle"
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uppdatera i TestFlight"
+          }
         }
       }
     },
@@ -62728,6 +62824,12 @@
             "state": "translated",
             "value": "App Store'da Güncelle"
           }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uppdatera i App Store"
+          }
         }
       }
     },
@@ -62743,6 +62845,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sonra"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senare"
           }
         }
       }

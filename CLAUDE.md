@@ -194,34 +194,55 @@ each tab on the segment you name, to measure a first build of any of them.
   `Docs/Companion/HANDOFF.md`, step 0b.
 - **The connection heals itself** (`ConnectionSupervisor`, `Deadline`; log
   category `Reconnect`). The SDK's Rust client reconnects its own socket, which
-  is not enough: after a long background the socket is half-open, the JWT has
-  expired, and the refresh exchange goes over a second socket (the auth
-  provider's `actionClient`) that went stale in the same nap, so reads sat for
-  ever (the bell's skeleton). So `ConvexConnection.client` is *not stored*: the
-  supervisor owns it and replaces it with a fresh `ConvexClientWithAuth` that
-  has already done `loginFromCache`; only a client that authenticated is
-  swapped in, a failed attempt changes nothing and is retried with backoff
-  (2 s doubling to 60 s, jittered, never twice in 2 s, one at a time). Every
-  live `subscribe` is told (`observe`) and re-opens the same query on the new
-  client (carrying the cached JWT when it has more than 60 s left, so a
-  replacement exchanges nothing and rotates nothing; a replacement that a
-  sign-out overtook is discarded) with no attempt spent and its `last` kept, so features' effects are
-  untouched and the dedupe holds. Triggers: back from more than 20 s in the
-  background, the network path returning or changing interface (1 s later), the
-  socket "connecting" for 15 s while the path is up, a read with no first answer
-  in 12 s (`noteStall`). Never while inactive, signed out, restoring, or
-  without a stored session; never signs anybody out. Auth state is the
-  supervisor's forwarded `authState`, not a client's. Deadlines, all through
-  `Deadline.run` (an unstructured race, because the Rust futures ignore
-  cancellation and a task group would wait for them): `first` 15 s (throws, so
-  the screen can offer a retry), mutation 30 s and action 60 s (`.offline`, so
-  the rollback runs), the refresh exchange 8 s (under the library's 10 s
-  refresh-token reuse window; it is never cancelled, a late answer still stores
-  its rotated token, and a timeout is retried at once on a new action socket). A write waits for a replacement in progress
-  (up to 8 s) so it is not sent down a client about to be dropped. A new
-  subscription path goes through `subscribe`; a screen that shows a skeleton
-  while it waits shows an offer to try again after a while (Inbox's
-  `feedStalled`).
+  is not enough: after a long background the socket is half-open (its 30 s
+  silence check runs on a clock that stops while iOS has the app suspended),
+  the JWT has expired, and the refresh exchange goes over a second socket (the
+  auth provider's `actionClient`) that went stale in the same nap. So
+  `ConvexConnection.client` is *not stored*: the supervisor owns it and
+  replaces it with a fresh `ConvexClientWithAuth` that has already done
+  `loginFromCache`; only a client that authenticated is swapped in, and a
+  failed attempt changes nothing and is retried with backoff (2 s doubling to
+  60 s, jittered; a replacement that never connects counts as failed; one at a
+  time). The old client is retired through its own `ClientAuthAdapter`, which
+  breaks the SDK's retain cycle without touching the Keychain. Every live
+  `subscribe` is told (`observe`) and re-opens the same query on the new client
+  with its `last` kept, so features' effects are untouched.
+  - **Triggers:** more than 10 s in the background, or the network path
+    returning or changing (while away too) → replace at once. A shorter absence
+    or a stretch inactive (Control Center, a system sheet), a write or action
+    with no answer → **probe first**, replace only if nothing answers. The
+    socket "connecting" for 15 s, or a read with no first answer in 12 s →
+    replace. Never while inactive, signed out or restoring.
+  - **A probe must be a round trip.** It subscribes `health:ping` with a fresh
+    nonce, because the Rust client hands a second subscriber to a live query its
+    cached value without asking the server. Any server answer counts, "no such
+    function" included. For the same reason a delivery never means
+    "connected": only the socket's own events do.
+  - **Tokens:** the JWT is refreshed 3 min before it runs out (counted from
+    when it arrived, `exp - iat`, so a wrong phone clock is harmless) and pushed
+    to the current client only. A read or write refused with "Not
+    authenticated" triggers one recovery, at most one exchange per 15 s. One
+    exchange at a time, and the gate is held until the exchange itself ends,
+    never released by a caller giving up. A late or stale answer writes nothing
+    over a sign-out or a newer session, and a refusal about an already-replaced
+    token signs nobody out. A refusal of the *current* token ends the session
+    (`authState` → `.unauthenticated`): nothing else would announce it.
+  - `restoreSession` on an already-authenticated client only tops the token up;
+    logging a live client in again would publish `.unauthenticated` on failure.
+  - Auth state is the supervisor's forwarded `authState`, not a client's.
+    Deadlines, all through `Deadline.run` (an unstructured race, because the
+    Rust futures ignore cancellation and a task group would wait for them):
+    `first` 15 s (throws, so the screen can offer a retry), mutation 30 s and
+    action 60 s (`.offline`, so the rollback runs), the refresh exchange 8 s
+    (under the library's 10 s refresh-token reuse window; never cancelled, a
+    late answer still stores its rotated token, and a timeout is retried at once
+    on a new action socket). A write waits for a replacement in progress (up to
+    8 s) so it is not sent down a client about to be dropped.
+  - A live read that has delivered keeps retrying server errors with backoff;
+    a refusal that cannot change ("not found", not a member, bad arguments)
+    still ends it. A new subscription path goes through `subscribe`; a screen
+    that shows a skeleton while it waits shows an offer to try again after a
+    while (Inbox's `feedStalled`).
 - **A tap switches tab or opens a screen in place — never both.** A whole
   module goes to its tab, switched to its segment and popped to root. A
   specific thing (an event, a problem, the chore split) is opened on the stack

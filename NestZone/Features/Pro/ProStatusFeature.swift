@@ -61,12 +61,12 @@ public struct ProStatusFeature: Sendable {
                 if state.status.isLoaded { state.$status.withLock { $0 = .unknown } }
                 return .merge(
                     .run { send in
-                        for try await payload in proClient.status(homeID) {
-                            await send(.statusUpdated(payload))
+                        await Backoff.retrying(clock: clock) { delivered in
+                            for try await payload in proClient.status(homeID) {
+                                delivered()
+                                await send(.statusUpdated(payload))
+                            }
                         }
-                    } catch: { _, _ in
-                        // Nothing to say: the gates stay as they were, and the
-                        // server refuses what it must either way.
                     }
                     .cancellable(id: CancelID.status, cancelInFlight: true),
 

@@ -337,11 +337,17 @@ public struct AppFeature: Sendable {
                     let parkedSignOut = wasProvisional && state.main?.settings.isSigningOut == true
                     return .merge(
                         .run { send in
-                            for try await user in authClient.currentUser() {
-                                await send(.currentUserChanged(user))
+                            await Backoff.retrying(clock: clock) { delivered in
+                                do {
+                                    for try await user in authClient.currentUser() {
+                                        delivered()
+                                        await send(.currentUserChanged(user))
+                                    }
+                                } catch let error as AppError where error == .notAuthenticated {
+                                    await send(.currentUserChanged(nil))
+                                    throw CancellationError()
+                                }
                             }
-                        } catch: { _, send in
-                            await send(.currentUserChanged(nil))
                         }
                         .cancellable(id: CancelID.currentUser, cancelInFlight: true),
 

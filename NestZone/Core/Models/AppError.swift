@@ -90,6 +90,64 @@ extension AppError: LocalizedError {
         }
     }
 
+    /// The server refused the call because the presented JWT was missing,
+    /// expired, or invalid. When a refresh token is still in the Keychain, this
+    /// is recoverable by refreshing the JWT or re-authenticating the socket.
+    public var isAuthRejection: Bool {
+        switch self {
+        case .notAuthenticated:
+            return true
+        case let .server(message):
+            let lower = message.lowercased()
+            // Narrow on purpose: a yes retries a write, so a message that
+            // merely mentions a token or a signature must not match.
+            return lower.contains("not authenticated")
+                || lower.contains("unauthenticated")
+                || lower.contains("invalidauthheader")
+        default:
+            return false
+        }
+    }
+
+    /// A server refusal that will fail identically on every retry of the same
+    /// query/arguments, rather than a transient load or deployment blip.
+    public var isDeterministicServerRefusal: Bool {
+        guard case let .server(message) = self else { return false }
+        return message.contains("ArgumentValidationError")
+            || message.contains("Could not find public function")
+            // "Home not found", "Poll not found" and the rest of them.
+            || message.contains(" not found")
+            || message.contains("Not a member of this home")
+            || message.contains("Not a participant")
+            || message.contains("is not attached to a home")
+            || message.contains("belongs to another home")
+    }
+
+    /// Turns a `ClientError.InternalError` message into either a `.decoding`
+    /// error (when `SubscriptionAdapter` failed to decode JSON) or a transport
+    /// error (`.offline` when the socket is down, `.server` otherwise).
+    public static func fromInternalError(_ message: String, isConnected: Bool) -> AppError {
+        let lower = message.lowercased()
+        // The message is a `DecodingError`'s localized description, so it is
+        // compared in the app's own language first.
+        let path = DecodingError.Context(codingPath: [], debugDescription: "")
+        let localized = [
+            DecodingError.dataCorrupted(path),
+            DecodingError.valueNotFound(String.self, path),
+        ].map { ($0 as any Error).localizedDescription }
+        if localized.contains(message)
+            || lower.contains("couldn’t be read")
+            || lower.contains("couldn't be read")
+            || lower.contains("correct format")
+            || lower.contains("data corrupted")
+            || lower.contains("keynotfound")
+            || lower.contains("typemismatch")
+            || lower.contains("valuenotfound") {
+            return .decoding(message)
+        }
+        return isConnected ? .server(message) : .offline
+    }
+
     /// Detail for the log, never for the user.
     public var diagnostic: String {
         switch self {
