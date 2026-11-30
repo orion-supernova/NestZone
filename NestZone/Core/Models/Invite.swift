@@ -127,12 +127,14 @@ public enum InviteLimit: Int, CaseIterable, Hashable, Sendable {
 /// Reading an invite out of whatever a person hands over: a universal link,
 /// the `nestzone://join/<token>` fallback, or a bare token.
 public enum InviteLink {
-    /// The universal link's host and path (`backend/convex/lib/invites.ts`).
-    public static let host = "nestzone-convex-api.walhallaa.com"
+    /// The universal link's host (`backend/convex/lib/invites.ts`), and the
+    /// one links carried before 2.0.5, still good until they run out.
+    public static let host = "nestzone.walhallaa.com"
+    public static let oldHost = "nestzone-convex-api.walhallaa.com"
 
-    /// 22 characters of base64url, the server's `TOKEN_RE`.
+    /// 12 characters of base64url, or the 22 of an older link.
     static func isToken(_ text: String) -> Bool {
-        text.count == 22 && text.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
+        (text.count == 12 || text.count == 22) && text.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
     }
 
     /// The token in a link of ours, or `nil` for any other URL.
@@ -140,8 +142,14 @@ public enum InviteLink {
         let parts = url.pathComponents.filter { $0 != "/" }
         switch url.scheme?.lowercased() {
         case "https":
-            guard url.host?.lowercased() == host,
-                  let at = parts.firstIndex(of: "join"), at + 1 < parts.count,
+            // `/j/<token>` on the short host, `/.well-known/join/<token>` on
+            // the old one.
+            let marker = switch url.host?.lowercased() {
+            case host: "j"
+            case oldHost: "join"
+            default: String?.none
+            }
+            guard let marker, let at = parts.firstIndex(of: marker), at + 1 < parts.count,
                   isToken(parts[at + 1]) else { return nil }
             return parts[at + 1]
         case "nestzone":

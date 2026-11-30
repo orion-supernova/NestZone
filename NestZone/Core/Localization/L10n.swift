@@ -1069,9 +1069,9 @@ public enum L10n {
         r("recipes_card_time_format", "\(a0)min")
     }
 
-    /// —
+    /// –
     public static var recipesCardTimeNotSpecified: LocalizedStringResource {
-        r("recipes_card_time_not_specified", "—")
+        r("recipes_card_time_not_specified", "–")
     }
 
     /// %d min total
@@ -2651,9 +2651,9 @@ public enum L10n {
         r("home_delete_confirm_action", "Delete Home")
     }
 
-    /// You're the last member of %@. Leaving deletes it and everything in it — tasks, notes, l...
+    /// You're the last member of %@. Leaving deletes it and everything in it: tasks, notes, lists...
     public static func homeDeleteConfirmMessage(_ a0: String) -> LocalizedStringResource {
-        r("home_delete_confirm_message", "You're the last member of \(a0). Leaving deletes it and everything in it — tasks, notes, lists, recipes and messages. This can't be undone.")
+        r("home_delete_confirm_message", "You're the last member of \(a0). Leaving deletes it and everything in it: tasks, notes, lists, recipes and messages. This can't be undone.")
     }
 
     /// Members
@@ -2740,7 +2740,7 @@ public enum L10n {
     public static func tasksDoneWindowNote(_ a0: Int) -> LocalizedStringResource {
         r(
             "tasks_done_window_note",
-            "Finished in the last \(a0) days. Older ones move to the Archive, and you can put one there sooner — either way it still counts towards contributions."
+            "Finished in the last \(a0) days. Older ones move to the Archive, and you can put one there sooner. Either way it still counts towards contributions."
         )
     }
 
@@ -2787,11 +2787,11 @@ public enum L10n {
         r("task_archive_screen_title", "Archive")
     }
 
-    /// Chores finished more than %lld days ago. They still count towards contributions — deleti...
+    /// Chores finished more than %lld days ago. They still count towards contributions. Deleti...
     public static func taskArchiveNote(_ a0: Int) -> LocalizedStringResource {
         r(
             "task_archive_note",
-            "Chores finished more than \(a0) days ago, plus any you put away early. They still count towards contributions — deleting one is the only thing that changes that."
+            "Chores finished more than \(a0) days ago, plus any you put away early. They still count towards contributions. Deleting one is the only thing that changes that."
         )
     }
 
@@ -3082,9 +3082,9 @@ public enum L10n {
         r("dinner_route_set", "Set it now")
     }
 
-    /// Decide for the household — no vote.
+    /// Decide for the household, no vote.
     public static var dinnerRouteSetSubtitle: LocalizedStringResource {
-        r("dinner_route_set_subtitle", "Decide for the household — no vote.")
+        r("dinner_route_set_subtitle", "Decide for the household, no vote.")
     }
 
     /// Ask everyone
@@ -3352,9 +3352,9 @@ public enum L10n {
         r("dinner_set_directly", "Set it now")
     }
 
-    /// Decide for the household — no vote.
+    /// Decide for the household, no vote.
     public static var dinnerSetDirectlyHint: LocalizedStringResource {
-        r("dinner_set_directly_hint", "Decide for the household — no vote.")
+        r("dinner_set_directly_hint", "Decide for the household, no vote.")
     }
 
     /// Add to shopping list
@@ -3555,9 +3555,9 @@ public enum L10n {
         r("movienight_would_watch", "Would watch")
     }
 
-    /// No one agreed — best was %1$lld of %2$lld
+    /// No one agreed. Best was %1$lld of %2$lld
     public static func previousPollsClosest(_ a0: Int, _ a1: Int) -> LocalizedStringResource {
-        r("previous_polls_closest", "No one agreed — best was \(a0) of \(a1)")
+        r("previous_polls_closest", "No one agreed. Best was \(a0) of \(a1)")
     }
 
     /// Nobody swiped right on anything
@@ -4765,9 +4765,9 @@ public enum L10n {
         r("calendar_empty_title", "Nothing planned yet")
     }
 
-    /// Add a dinner, a birthday, a concert — anything the house should know about.
+    /// Add a dinner, a birthday, a concert, anything the house should know about.
     public static var calendarEmptyMessage: LocalizedStringResource {
-        r("calendar_empty_message", "Add a dinner, a birthday, a concert — anything the house should know about.")
+        r("calendar_empty_message", "Add a dinner, a birthday, a concert, anything the house should know about.")
     }
 
     /// Add an event
@@ -5325,9 +5325,9 @@ public enum L10n {
         r("calendar_plan_invitation", "Plan it out")
     }
 
-    /// Give it a budget, a menu, a shopping list or a ticket link — the house can see all of it.
+    /// Give it a budget, a menu, a shopping list or a ticket link. The house can see all of it.
     public static var calendarPlanInvitationMessage: LocalizedStringResource {
-        r("calendar_plan_invitation_message", "Give it a budget, a menu, a shopping list or a ticket link — the house can see all of it.")
+        r("calendar_plan_invitation_message", "Give it a budget, a menu, a shopping list or a ticket link. The house can see all of it.")
     }
 
     /// This event repeats
@@ -5400,9 +5400,9 @@ public enum L10n {
         r("calendar_shopping_hint", "These land on the household's shopping list, tagged for this event.")
     }
 
-    /// Extras only — the menu's ingredients are one tap away once this is saved.
+    /// Extras only. The menu's ingredients are one tap away once this is saved.
     public static var calendarShoppingHintWithMenu: LocalizedStringResource {
-        r("calendar_shopping_hint_with_menu", "Extras only — the menu's ingredients are one tap away once this is saved.")
+        r("calendar_shopping_hint_with_menu", "Extras only. The menu's ingredients are one tap away once this is saved.")
     }
 
     /// Nothing to buy yet
@@ -5558,11 +5558,11 @@ public enum L10n {
         r("calendar_make_it_dinner_on", "Make it dinner on \(a0)")
     }
 
-    /// Sets this date only — other repeats stay open.
+    /// Sets this date only. Other repeats stay open.
     public static var calendarDinnerThisDateOnly: LocalizedStringResource {
         r(
             "calendar_dinner_this_date_only",
-            "Sets this date only — other repeats stay open."
+            "Sets this date only. Other repeats stay open."
         )
     }
 
@@ -6459,9 +6459,9 @@ public enum L10n {
         r("issues_photos_title", "Photos")
     }
 
-    /// A picture saves a paragraph — and the plumber will ask for one
+    /// A picture saves a paragraph, and the plumber will ask for one
     public static var issuesPhotosSubtitle: LocalizedStringResource {
-        r("issues_photos_subtitle", "A picture saves a paragraph — and the plumber will ask for one")
+        r("issues_photos_subtitle", "A picture saves a paragraph, and the plumber will ask for one")
     }
 
     /// Add
@@ -6574,9 +6574,9 @@ public enum L10n {
         r("issues_resolution_prompt", "What fixed it?")
     }
 
-    /// Replaced the washer — took ten minutes
+    /// Replaced the washer, took ten minutes
     public static var issuesResolutionPlaceholder: LocalizedStringResource {
-        r("issues_resolution_placeholder", "Replaced the washer — took ten minutes")
+        r("issues_resolution_placeholder", "Replaced the washer, took ten minutes")
     }
 
     /// What is it waiting for?
@@ -6599,9 +6599,9 @@ public enum L10n {
         r("issues_status_note_placeholder", "Optional")
     }
 
-    /// You can leave this blank — the move is recorded either way.
+    /// You can leave this blank. The move is recorded either way.
     public static var issuesStatusNoteOptional: LocalizedStringResource {
-        r("issues_status_note_optional", "You can leave this blank — the move is recorded either way.")
+        r("issues_status_note_optional", "You can leave this blank. The move is recorded either way.")
     }
 
     /// Parts to buy
@@ -6878,9 +6878,9 @@ public enum L10n {
         r("inbox_empty_filtered_title", "Nothing matches")
     }
 
-    /// There is more here — this filter is just hiding it.
+    /// There is more here. This filter is just hiding it.
     public static var inboxEmptyFilteredMessage: LocalizedStringResource {
-        r("inbox_empty_filtered_message", "There is more here — this filter is just hiding it.")
+        r("inbox_empty_filtered_message", "There is more here. This filter is just hiding it.")
     }
 
     /// No updates yet
@@ -7148,9 +7148,9 @@ public enum L10n {
         r("inbox_version_footer", "You are on version \(a0)")
     }
 
-    /// Arrives in %1$@ — you are on %2$@
-    public static func inboxArrivesIn(_ a0: String, _ a1: String) -> LocalizedStringResource {
-        r("inbox_arrives_in", "Arrives in \(a0) — you are on \(a1)")
+    /// You're on %@
+    public static func inboxYouAreOn(_ a0: String) -> LocalizedStringResource {
+        r("inbox_you_are_on", "You're on \(a0)")
     }
 
     /// The app version this ships in. Anyone on an older build sees it as “coming soon”. You are on %@.

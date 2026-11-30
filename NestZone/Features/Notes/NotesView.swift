@@ -150,7 +150,7 @@ private struct NoteCard: View {
             isNew: isNew
         ) {
             HStack(spacing: 4) {
-                Text(verbatim: "— \(author)")
+                Text(verbatim: "– \(author)")
                     .font(.system(.caption, design: .rounded, weight: .medium))
                     .foregroundStyle(Palette.paperInkSecondary)
                     .lineLimit(1)

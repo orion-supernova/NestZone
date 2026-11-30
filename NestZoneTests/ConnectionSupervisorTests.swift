@@ -347,3 +347,45 @@ struct ConnectionSupervisorTests {
         #expect(AppError.fromInternalError("WebSocket closed", isConnected: true) == .server("WebSocket closed"))
     }
 }
+
+@Suite("Release check")
+struct ReleaseCheckTests {
+    @Test("Each install is only offered what it can update to")
+    func offeredVersionFollowsTheInstall() {
+        let check = ReleaseCheck(storeVersion: "1.14.7", testFlightVersion: "2.0.5")
+
+        #expect(check.offeredVersion(testFlight: true) == "2.0.5")
+        #expect(check.offeredVersion(testFlight: false) == "1.14.7")
+        #expect(ReleaseCheck(storeVersion: "1.14.7").offeredVersion(testFlight: true) == nil)
+    }
+
+    @Test("A server that does not send a TestFlight version still decodes")
+    func oldServerAnswerDecodes() throws {
+        let data = Data(#"{"storeVersion":"1.14.7","changelogVersion":"2.0.4","checkedAt":1}"#.utf8)
+
+        let check = try JSONDecoder().decode(ReleaseCheck.self, from: data)
+
+        #expect(check.testFlightVersion == nil)
+        #expect(check.storeVersion == "1.14.7")
+    }
+}
+
+@Suite("Invite links")
+struct InviteLinkTests {
+    @Test("The short link and the older long one both open an invite")
+    func bothAddressesWork() {
+        let short = URL(string: "https://nestzone.walhallaa.com/j/Ab3_dE-9fGh2")!
+        let long = URL(string: "https://nestzone-convex-api.walhallaa.com/.well-known/join/Jdp-YAiLmVS5wzkf39e3Pg")!
+
+        #expect(InviteLink.token(from: short) == "Ab3_dE-9fGh2")
+        #expect(InviteLink.token(from: long) == "Jdp-YAiLmVS5wzkf39e3Pg")
+        #expect(InviteLink.token(from: URL(string: "nestzone://join/Ab3_dE-9fGh2")!) == "Ab3_dE-9fGh2")
+    }
+
+    @Test("Another site, another path or an old invite code is not an invite link")
+    func everythingElseIsRefused() {
+        #expect(InviteLink.token(from: URL(string: "https://example.com/j/Ab3_dE-9fGh2")!) == nil)
+        #expect(InviteLink.token(from: URL(string: "https://nestzone.walhallaa.com/x/Ab3_dE-9fGh2")!) == nil)
+        #expect(InviteLink.token(in: "6F9619FF-8B86-D011-B42D-00C04FC964FF") == nil)
+    }
+}

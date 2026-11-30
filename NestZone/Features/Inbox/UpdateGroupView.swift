@@ -85,13 +85,14 @@ struct UpdateGroupView: View {
         .contentShape(.rect)
     }
 
-    /// Closed: what is in it. Open: when it came, or when it will.
+    /// Closed: what is in it. Open: when it came, or, for one that has not
+    /// arrived, the version this phone has (the one coming is the title).
     @ViewBuilder
     private var secondLine: some View {
         if !isOpen {
             Text(group.summary)
-        } else if group.isComingSoon, let version = group.version {
-            Text(L10n.inboxArrivesIn(version, AppVersion.current.raw))
+        } else if group.isComingSoon {
+            Text(L10n.inboxYouAreOn(AppVersion.current.raw))
         } else {
             RelativeTimeText(group.date)
         }

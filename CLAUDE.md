@@ -265,8 +265,9 @@ each tab on the segment you name, to measure a first build of any of them.
   phones would revoke each other for ever; nothing runs while the app is not
   active, and closing the sheet revokes the code) with a system-drawn
   countdown, "how many people" (1, 3, 5, anyone) and a share-sheet link
-  (`link`, a week, five uses). A link is `https://nestzone-convex-api.walhallaa.com/.well-known/join/<token>`
-  (Associated Domains entitlement) or `nestzone://join/<token>`; the root's
+  (`link`, a week, five uses). A link is `https://nestzone.walhallaa.com/j/<token>`
+  (12 characters; Associated Domains entitlement, which also keeps the older
+  `nestzone-convex-api` host) or `nestzone://join/<token>`; the root's
   `onOpenURL` and web-browsing activity send `inviteLinkOpened`, and any other
   URL (the calendar copies' `nestzone://event/...`) only opens the app. The
   link is held in `@Shared(.pendingInviteRaw)` (token and open time, a day) and
@@ -861,6 +862,18 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
 #   npx convex env set REVENUECAT_SECRET_KEY sk_...
 #   npx convex env set PRO_SANDBOX on
 
+# The update sheet on TestFlight (convex/lib/testflight.ts). The App Store
+# lookup knows nothing about TestFlight, so a TestFlight install sends
+# `testFlight: true` to inbox:latestRelease and the server asks App Store
+# Connect for the newest build internal testers have (there are no external
+# testers). Cached 15 minutes. The key is a **Developer**-role team key
+# (nothing writes with it); never put an Admin or App Manager key on the
+# server. Unset: no TestFlight version is reported.
+#   npx convex env set ASC_API_KEY_ID    <10-char key id>
+#   npx convex env set ASC_API_ISSUER_ID <issuer uuid>
+#   npx convex env set -- ASC_API_KEY_P8 "$(cat AuthKey_XXXXXXXXXX.p8)"
+#   npx convex env set APPLE_APP_ID 6749852085   # also needed (see Sparkles)
+
 # Sign in with Apple revocation on account deletion (users:deleteAccount).
 # A Sign in with Apple key (.p8) from the Developer portal. Unset: accounts
 # are still deleted, Apple's token is just not revoked.
@@ -1115,7 +1128,7 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   Removing a member rotates the invite code.
 - **Invites by link or QR code sit beside the invite code, never instead of
   it** (`invites.ts`, lib/invites.ts; `homes:join` and `invite_code` stay for
-  old builds). `invites:create` returns a 128-bit base64url token once; only
+  old builds). `invites:create` returns a 72-bit base64url token once; only
   its SHA-256 is stored (`home_invites.token`). A `link` lasts 7 days, a `qr`
   10 minutes, and a new `qr` revokes the same person's earlier ones for that
   home, which is how the code changes while the sheet is open; `maxUses` is
@@ -1128,11 +1141,15 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   house purge deletes them; a daily sweep (04:15) drops those ended a day
   ago. A revoke also pulls `expires_at` down to now, so a home's live range
   on `by_home` is only invites still counted. The link is
-  `https://nestzone-convex-api.walhallaa.com/.well-known/join/<token>`
-  (`INVITE_LINK_BASE`), and `http.ts` serves it a static page (no house name:
-  nobody is signed in there) plus `/.well-known/apple-app-site-association`
-  (team id from `APNS_TEAM_ID`), both under `/.well-known/` because that is
-  the only path the tunnel forwards to the HTTP-actions origin.
+  `https://nestzone.walhallaa.com/j/<token>` (`INVITE_LINK_BASE`), so the
+  shared link does not carry the server's address: a second hostname on the
+  same Cloudflare tunnel, whose ingress sends only `/j/` and the
+  app-site-association file to the HTTP-actions origin
+  (Docs/Convex-Migration/Backend-Deploy-Runbook.md). `http.ts` serves the
+  static page (no house name: nobody is signed in there) and
+  `/.well-known/apple-app-site-association` (team id from `APNS_TEAM_ID`).
+  Links made before 2.0.5 are `/.well-known/join/<token>` on the API host,
+  which still answers.
 - **Reports, blocking and moderation** (`moderation.ts`, `lib/moderation.ts`,
   App Store guideline 1.2). Anybody who can see a message, a problem photo or
   a face can report it (`moderation:report`, twenty a day, `REPORT_LIMIT`); it

@@ -115,7 +115,7 @@ export const addMovie = mutation({
       homeId: args.homeId,
       actor: user._id,
       title: user.name ? `${user.name} added a film` : "New film on the list",
-      body: list.name ? `${args.title} — ${list.name}` : args.title,
+      body: list.name ? `${args.title} · ${list.name}` : args.title,
       category: "movies",
       topic: "movies",
     });

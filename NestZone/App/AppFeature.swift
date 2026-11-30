@@ -79,6 +79,11 @@ public struct AppFeature: Sendable {
         /// Shown when a newer version is available on the store or when the
         /// server requires a minimum version (force update).
         public var updatePrompt: UpdatePrompt?
+        /// When the app last asked what the newest version is.
+        var releaseCheckedAt: Date?
+        /// "Later" on the update sheet: that version is not offered again until
+        /// the next launch.
+        var dismissedUpdateVersion: String?
 
         /// The tour has been through once on this device (set when a home is
         /// made or joined from it, or silently for somebody who already has
@@ -187,7 +192,7 @@ public struct AppFeature: Sendable {
     }
 
     private enum CancelID {
-        case authState, currentUser, deviceToken, deviceRegistration, foreground, restore, signOutWait, purchasesIdentity, pushTaps, joinDeadline
+        case authState, currentUser, deviceToken, deviceRegistration, foreground, restore, signOutWait, purchasesIdentity, pushTaps, joinDeadline, releaseCheck
     }
 
     @Dependency(\.auth) var authClient
@@ -299,11 +304,7 @@ public struct AppFeature: Sendable {
                     .cancellable(id: CancelID.foreground),
 
                     // Automatic update check on launch (skipped in screenshot demo runs).
-                    firstRun && !StoreDemo.isOn ? .run { send in
-                        if let check = try? await inbox.latestRelease() {
-                            await send(.releaseCheckFinished(check))
-                        }
-                    } : .none
+                    firstRun && !StoreDemo.isOn ? checkForRelease(&state) : .none
                 )
 
             case let .authStatusChanged(status):
@@ -528,6 +529,11 @@ public struct AppFeature: Sendable {
             // costs nothing while things are working, because the listener only
             // restarts when this device is not actually registered.
             case .appEnteredForeground:
+                // A new build can come out while the app stays in memory.
+                let due = !StoreDemo.isOn && state.releaseCheckedAt.map {
+                    now.timeIntervalSince($0) >= Self.releaseCheckSpacing
+                } == true
+                let releaseCheck = due ? checkForRelease(&state) : .none
                 // A Plus payment that was not credited yet is looked at again.
                 let recheck: Effect<Action> = state.main == nil
                     ? .none
@@ -540,8 +546,8 @@ public struct AppFeature: Sendable {
                     )
                 guard state.status == .authenticated,
                       !state.pushRegistration.isRegistered
-                else { return recheck }
-                return .merge(recheck, listenForDeviceToken(onlyIfAlreadyAuthorized: true))
+                else { return .merge(releaseCheck, recheck) }
+                return .merge(releaseCheck, recheck, listenForDeviceToken(onlyIfAlreadyAuthorized: true))
 
             case let .pushTapped(tap):
                 state.pendingTap = tap
@@ -763,9 +769,12 @@ public struct AppFeature: Sendable {
 
             case let .releaseCheckFinished(check):
                 let isForced = check.minimumVersion.map { AppVersion($0) > AppVersion.current } ?? false
-                let hasStoreUpdate = check.storeVersion.map { AppVersion($0) > AppVersion.current } ?? false
-                guard isForced || hasStoreUpdate else { return .none }
-                let version = check.storeVersion ?? check.minimumVersion ?? AppVersion.current.raw
+                let offered = check.offeredVersion()
+                let hasUpdate = offered.map {
+                    AppVersion($0) > AppVersion.current && $0 != state.dismissedUpdateVersion
+                } ?? false
+                guard isForced || hasUpdate, state.updatePrompt?.isDevTest != true else { return .none }
+                let version = offered ?? check.minimumVersion ?? AppVersion.current.raw
                 state.updatePrompt = UpdatePrompt(
                     version: version,
                     destinationURL: check.updateDestinationURL,
@@ -790,6 +799,9 @@ public struct AppFeature: Sendable {
 
             case .updatePromptDismissed:
                 if state.updatePrompt?.isForced != true || state.updatePrompt?.isDevTest == true {
+                    if state.updatePrompt?.isDevTest != true {
+                        state.dismissedUpdateVersion = state.updatePrompt?.version
+                    }
                     state.updatePrompt = nil
                 }
                 return .none
@@ -979,6 +991,21 @@ public struct AppFeature: Sendable {
     ///
     /// Long-lived: iOS can reissue a token at any point in a session, and the
     /// backend has to hear about the new one or the device goes quiet.
+    /// How soon after one check a return to the foreground asks again.
+    static let releaseCheckSpacing: TimeInterval = 30 * 60
+
+    /// Asks what the newest version is. A failure says nothing: the next
+    /// launch or return asks again.
+    private func checkForRelease(_ state: inout State) -> Effect<Action> {
+        state.releaseCheckedAt = now
+        return .run { send in
+            if let check = try? await inbox.latestRelease() {
+                await send(.releaseCheckFinished(check))
+            }
+        }
+        .cancellable(id: CancelID.releaseCheck, cancelInFlight: true)
+    }
+
     private func listenForDeviceToken(
         onlyIfAlreadyAuthorized: Bool = false
     ) -> Effect<Action> {

@@ -689,8 +689,9 @@ public struct SettingsView: View {
             .font(.footnote)
 
         case let .result(check):
-            // The store's answer first: it is the only one somebody can act on.
-            if let version = check.storeVersion,
+            // The installable answer first (TestFlight or the store): it is the
+            // only one somebody can act on.
+            if let version = check.offeredVersion(),
                AppVersion(version) > AppVersion.current {
                 Button { store.send(.openAppStoreTapped(check.updateDestinationURL)) } label: {
                     Label {

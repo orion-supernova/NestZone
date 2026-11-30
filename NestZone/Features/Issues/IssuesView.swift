@@ -711,7 +711,7 @@ public struct IssuesView: View {
                     digestFigure(
                         value: store.summary.medianFixDays.map { days in
                             Text(L10n.issuesDigestDays(days))
-                        } ?? Text(verbatim: "—"),
+                        } ?? Text(verbatim: "–"),
                         label: L10n.issuesDigestTypicalFix,
                         tint: theme.accent
                     )

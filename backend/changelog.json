@@ -56,6 +56,40 @@
   ],
   "entries": [
     {
+      "slug": "2.0.5-fixes",
+      "version": "2.0.5",
+      "kind": "fix",
+      "title": "Fixes and improvements",
+      "body": "Shorter invite links, and TestFlight now tells you when there's a new version.",
+      "highlights": [
+        "Fixed a line getting cut off on the card for a version that's coming soon",
+        "Fixed TestFlight testers not being told when a new version is ready",
+        "Improved invite links: much shorter now, and they show up nicely in chats"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Düzeltmeler ve iyileştirmeler",
+          "body": "Davet linkleri kısaldı, TestFlight'ta yeni sürüm gelince de haberin oluyor.",
+          "highlights": [
+            "Yakında gelecek sürümün kartında yazının yarım kalması düzeldi",
+            "TestFlight'ta yeni sürüm gelince haber verilmemesi düzeldi",
+            "Davet linkleri artık kısacık, sohbette de daha düzgün görünüyor"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Fixar och förbättringar",
+          "body": "Kortare inbjudningslänkar, och TestFlight säger till när det finns en ny version.",
+          "highlights": [
+            "Fixat att en rad klipptes av på kortet för en version som är på väg",
+            "Fixat att TestFlight-testare inte fick veta när en ny version var klar",
+            "Inbjudningslänkarna är mycket kortare nu och ser snyggare ut i chattar"
+          ]
+        }
+      ]
+    },
+    {
       "slug": "2.0.4-fixes",
       "version": "2.0.4",
       "kind": "fix",

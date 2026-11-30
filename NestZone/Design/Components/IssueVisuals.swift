@@ -537,7 +537,7 @@ public struct RoomTile: View {
                         .foregroundStyle(.accentText)
                         .contentTransition(.numericText())
                 } else {
-                    Text(verbatim: "—")
+                    Text(verbatim: "–")
                         .font(.system(.caption, design: .rounded, weight: .bold))
                         .foregroundStyle(Palette.accessory)
                 }
