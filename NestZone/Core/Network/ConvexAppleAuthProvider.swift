@@ -16,7 +16,8 @@ import ConvexMobile
 ///     action auth:signOut  args {}
 ///
 /// `token` is the short-lived JWT handed to Convex as the id token;
-/// `refreshToken` goes to the Keychain and buys a fresh JWT on relaunch.
+/// `refreshToken` goes to the Keychain and buys a fresh JWT on relaunch and
+/// whenever the current JWT approaches expiry.
 public final class ConvexAppleAuthProvider: AuthProvider, @unchecked Sendable {
     public typealias T = ConvexAuthTokens
 
@@ -30,6 +31,20 @@ public final class ConvexAppleAuthProvider: AuthProvider, @unchecked Sendable {
         }
     }
 
+    public enum RefreshOutcome: Equatable, Sendable {
+        /// Existing JWT still has plenty of lifetime left.
+        case reused
+        /// Exchanged refresh token for a fresh JWT and pushed it to the client.
+        case refreshed
+        /// Network / transport / Keychain transient error; stored token preserved.
+        case transientFailure
+        /// No valid session remains (Keychain absent or server rejected refresh).
+        case noSession
+    }
+
+    /// Refresh proactively this many seconds before the JWT's `exp`.
+    static let jwtRefreshLeadTime: TimeInterval = 180
+
     /// Set immediately before `client.login()` for an interactive sign-in, and
     /// consumed on use. When nil, `login()` falls back to the cached session.
     ///
@@ -40,28 +55,31 @@ public final class ConvexAppleAuthProvider: AuthProvider, @unchecked Sendable {
     }
 
     private var _pending: PendingCredential?
-    /// The JWT of the last successful exchange, and the refresh token that
-    /// exchange (or a late answer) wrote. Guarded by `lock`.
+    /// The JWT of the last successful exchange and when it runs out, by this
+    /// phone's clock. Guarded by `lock`.
     private var lastJWT: String?
-    private var lastWritten: String?
+    private var lastJWTExpiry: Date?
+    /// Bumped by every sign-out, so an exchange that was in flight across one
+    /// writes nothing.
+    private var signOuts = 0
     private var reuseNext = false
+    private var forceNextRefresh = false
     private let lock = NSLock()
 
     /// Plain unauthenticated client, used only to invoke the public `auth:*`
-    /// actions. The id token itself is owned by the `ConvexClientWithAuth`.
-    ///
-    /// Replaceable (`resetTransport`): it has a websocket of its own, which
-    /// goes stale in the same background nap as the main one, and an exchange
-    /// sent down a dead socket never answers.
-    private var _actionClient: ConvexClient
+    /// actions. Created lazily and cleared on background/timeout so an idle
+    /// second websocket is never kept open or left half-open across naps.
+    private var _actionClient: ConvexClient?
     private let deploymentUrl: String
-    private var actionClient: ConvexClient { lock.withLock { _actionClient } }
 
     /// How long a refresh-token exchange may take before the socket it went
     /// down is given up on. Under the library's 10 s window for presenting a
-    /// just-used refresh token again (CLAUDE.md), so that an exchange which
-    /// reached the server but whose answer was lost can be repeated.
+    /// just-used refresh token again, so that an exchange which reached the
+    /// server but whose answer was lost can be repeated.
     private static let exchangeLimit: Duration = .seconds(8)
+    /// Interactive Apple sign-in verifies against Apple's JWKS on the server.
+    private static let interactiveExchangeLimit: Duration = .seconds(12)
+    private static let logoutLimit: Duration = .seconds(4)
     private let tokenStore: KeychainTokenStore
 
     /// Serialises refresh-token exchanges.
@@ -69,33 +87,70 @@ public final class ConvexAppleAuthProvider: AuthProvider, @unchecked Sendable {
     /// Convex Auth **rotates** the refresh token: every successful exchange
     /// consumes the stored one and returns a replacement. Two concurrent
     /// restores would therefore both present the same token, the second would be
-    /// rejected as already-used, and the session would be destroyed — which is
-    /// exactly what a fast relaunch or a second window used to do.
+    /// rejected as already-used, and the session would be destroyed.
     private let refreshGate = AsyncSemaphore()
 
     public init(deploymentUrl: String) {
         self.deploymentUrl = deploymentUrl
-        _actionClient = ConvexClient(deploymentUrl: deploymentUrl)
         tokenStore = KeychainTokenStore()
+    }
+
+    private func currentActionClient() -> ConvexClient {
+        lock.withLock {
+            if let existing = _actionClient { return existing }
+            let fresh = ConvexClient(deploymentUrl: deploymentUrl)
+            _actionClient = fresh
+            return fresh
+        }
+    }
+
+    /// Creates a per-client adapter that can be retired when the client is
+    /// replaced, allowing `oldClient.logout()` to break `ConvexClientWithAuth`'s
+    /// internal retain cycle without touching the Keychain or server session.
+    func makeClientAdapter() -> ClientAuthAdapter {
+        ClientAuthAdapter(provider: self)
     }
 
     // MARK: - AuthProvider
 
     public func login(onIdToken: @Sendable @escaping (String?) -> Void) async throws -> ConvexAuthTokens {
-        guard let credential = pending else {
+        guard let credential = takePendingCredential() else {
             // No interactive request in flight → try a silent restore instead.
             return try await loginFromCache(onIdToken: onIdToken)
         }
-        pending = nil
 
-        var params: [String: ConvexEncodable?] = ["identityToken": credential.identityToken]
-        if let name = credential.name { params["name"] = name }
-
-        let result: SignInActionResult = try await actionClient.action(
-            "auth:signIn",
-            with: ["provider": "apple", "params": params]
-        )
+        let result: SignInActionResult
+        do {
+            result = try await performAppleSignIn(credential: credential)
+        } catch is DeadlineExpired {
+            resetTransport()
+            do {
+                result = try await performAppleSignIn(credential: credential)
+            } catch is DeadlineExpired {
+                throw ConvexAuthError.unreachable
+            }
+        }
         return try persist(result, onIdToken: onIdToken)
+    }
+
+    private func takePendingCredential() -> PendingCredential? {
+        lock.withLock {
+            let value = _pending
+            _pending = nil
+            return value
+        }
+    }
+
+    private func performAppleSignIn(credential: PendingCredential) async throws -> SignInActionResult {
+        let box = ClientBox(currentActionClient())
+        return try await Deadline.run(Self.interactiveExchangeLimit) {
+            var params: [String: ConvexEncodable?] = ["identityToken": credential.identityToken]
+            if let name = credential.name { params["name"] = name }
+            return try await box.client.action(
+                "auth:signIn",
+                with: ["provider": "apple", "params": params]
+            )
+        }
     }
 
     /// Silent restore: exchange the cached refresh token for a fresh JWT.
@@ -107,57 +162,116 @@ public final class ConvexAppleAuthProvider: AuthProvider, @unchecked Sendable {
     public func loginFromCache(
         onIdToken: @Sendable @escaping (String?) -> Void
     ) async throws -> ConvexAuthTokens {
-        // A replacement connection asks for a session it can have without
-        // rotating anything: the JWT in hand is still good, and the refresh
-        // token is the one thing whose loss signs somebody out.
-        if consumeReuse(), let reusable = reusableTokens() { return reusable }
+        let wantsReuse = consumeReuse()
+        let forced = consumeForceRefresh()
+        if wantsReuse, !forced, let reusable = reusableTokens(minRemaining: Self.jwtRefreshLeadTime) {
+            return reusable
+        }
 
-        await refreshGate.wait()
+        return try await holdingGate { [self] in
+            // A concurrent exchange may have refreshed the JWT while we waited
+            // on the gate. Reuse it unless a force-refresh was asked for.
+            if !forced, let reusable = reusableTokens(minRemaining: Self.jwtRefreshLeadTime) {
+                return reusable
+            }
+            return try await performRefreshExchange(onIdToken: onIdToken)
+        }
+    }
 
+    /// Runs `body` as the only exchange in flight, and keeps it that way until
+    /// the exchange itself has answered or timed out.
+    ///
+    /// In a task of its own, because a caller that gives up (a write's deadline,
+    /// a background task expiring) must not release the gate while the refresh
+    /// token is still on the wire: the next caller would present it again, and
+    /// the server takes a late reuse for theft and revokes the session.
+    private func holdingGate<Value: Sendable>(
+        _ body: @escaping @Sendable () async throws -> Value
+    ) async throws -> Value {
+        try await Task { [refreshGate] in
+            await refreshGate.wait()
+            do {
+                let value = try await body()
+                await refreshGate.signal()
+                return value
+            } catch {
+                await refreshGate.signal()
+                throw error
+            }
+        }.value
+    }
+
+    /// Proactively refreshes the session if the JWT is missing, near expiry, or
+    /// `force == true`, pushing the new token to the client behind `onIdToken`.
+    func refreshActiveSession(
+        force: Bool = false,
+        onIdToken: @escaping @Sendable (String?) -> Void
+    ) async -> RefreshOutcome {
+        if !force, reusableTokens(minRemaining: Self.jwtRefreshLeadTime) != nil {
+            return .reused
+        }
+
+        do {
+            return try await holdingGate { [self] () -> RefreshOutcome in
+                if !force, reusableTokens(minRemaining: Self.jwtRefreshLeadTime) != nil {
+                    return .reused
+                }
+                _ = try await performRefreshExchange(onIdToken: onIdToken)
+                return .refreshed
+            }
+        } catch ConvexAuthError.noCachedSession, ConvexAuthError.noTokens {
+            return .noSession
+        } catch {
+            return .transientFailure
+        }
+    }
+
+    /// Caller must hold `refreshGate`.
+    private func performRefreshExchange(
+        onIdToken: @Sendable @escaping (String?) -> Void
+    ) async throws -> ConvexAuthTokens {
         let refresh: String
         switch tokenStore.lookup() {
         case let .present(token):
             refresh = token
         case .absent:
-            await refreshGate.signal()
             throw ConvexAuthError.noCachedSession
         case .unreadable:
             // A Keychain that cannot be read says nothing about the session.
             // Not "no session": that would send the person to sign in again.
-            await refreshGate.signal()
             throw ConvexAuthError.unreachable
         }
 
+        let generation = lock.withLock { signOuts }
+        // What a late answer of this flight's own first attempt wrote.
+        let written = Box<String?>(nil)
         let result: SignInActionResult
         do {
             do {
-                result = try await exchange(refresh)
+                result = try await exchange(refresh, generation: generation, written: written)
             } catch is DeadlineExpired {
                 // On a socket that is not coming back. Straight away on a new
                 // one, still inside the library's 10 s window for presenting a
                 // just-used token again; the first attempt, if it did reach
                 // the server, has written its rotated token by now or will.
                 resetTransport()
-                result = try await exchange(refresh)
+                result = try await exchange(refresh, generation: generation, written: written)
             }
         } catch {
-            if error is DeadlineExpired { resetTransport() }
-            await refreshGate.signal()
+            resetTransport()
             // Could not complete the exchange. The token may or may not have
             // been consumed server-side, but discarding it here guarantees a
             // sign-out, whereas keeping it only risks one wasted retry.
             throw ConvexAuthError.unreachable
         }
 
-        do {
-            let tokens = try persist(result, onIdToken: onIdToken)
-            await refreshGate.signal()
-            return tokens
-        } catch {
-            // The server answered and said no. Drop it so we don't loop.
-            tokenStore.refreshToken = nil
-            await refreshGate.signal()
-            throw error
+        // Checked and written in one piece, against what the Keychain holds
+        // now: somebody may have signed out, or in, while this was away.
+        return try persist(result, onIdToken: onIdToken) { [self] stored in
+            guard signOuts == generation,
+                  stored == refresh || (written.value != nil && stored == written.value)
+            else { return false }
+            return true
         }
     }
 
@@ -168,59 +282,92 @@ public final class ConvexAppleAuthProvider: AuthProvider, @unchecked Sendable {
     /// rotated it when it answered, and a token nobody wrote down is a session
     /// lost for nothing. The JWT in that late answer is dropped; the next
     /// exchange makes another.
-    private func exchange(_ refresh: String) async throws -> SignInActionResult {
-        let client = actionClient
-        let box = ClientBox(client)
-        let store = tokenStore
-        let note: @Sendable (String) -> Void = { [weak self] in self?.noteWritten($0) }
-        return try await Deadline.run(Self.exchangeLimit, cancelsWork: false) {
+    private func exchange(
+        _ refresh: String,
+        generation: Int,
+        written: Box<String?>
+    ) async throws -> SignInActionResult {
+        let box = ClientBox(currentActionClient())
+        return try await Deadline.run(Self.exchangeLimit, cancelsWork: false) { [self] in
             let result: SignInActionResult = try await box.client.action(
                 "auth:signIn",
                 with: ["refreshToken": refresh]
             )
-            if let tokens = result.tokens, case let .present(stored) = store.lookup(), stored == refresh {
-                store.refreshToken = tokens.refreshToken
-                note(tokens.refreshToken)
+            if let tokens = result.tokens {
+                lock.withLock {
+                    guard signOuts == generation,
+                          case let .present(stored) = tokenStore.lookup(), stored == refresh
+                    else { return }
+                    tokenStore.refreshToken = tokens.refreshToken
+                    written.value = tokens.refreshToken
+                }
             }
             return result
         }
     }
 
-    private func noteWritten(_ token: String) {
-        lock.withLock { lastWritten = token }
-    }
-
     /// Asks the next `loginFromCache` to reuse the JWT in hand if it is good
-    /// for another minute, instead of exchanging the refresh token.
+    /// past the refresh threshold, instead of exchanging the refresh token.
     func reuseNextLogin() {
         lock.withLock { reuseNext = true }
+    }
+
+    /// Forces the next `loginFromCache` to exchange the refresh token even if
+    /// `lastJWT` hasn't reached its local `exp` yet (e.g. server rejected it).
+    func forceRefreshNextLogin() {
+        lock.withLock {
+            reuseNext = false
+            forceNextRefresh = true
+        }
     }
 
     private func consumeReuse() -> Bool {
         lock.withLock { defer { reuseNext = false }; return reuseNext }
     }
 
-    /// The session as it stands, when its JWT has more than a minute left.
-    func reusableTokens() -> ConvexAuthTokens? {
-        let jwt = lock.withLock { lastJWT }
-        guard let jwt, let expiry = Self.expiry(of: jwt),
-              expiry.timeIntervalSinceNow > 60,
+    private func consumeForceRefresh() -> Bool {
+        lock.withLock { defer { forceNextRefresh = false }; return forceNextRefresh }
+    }
+
+    /// Whether the cached JWT is missing or will expire within `seconds`.
+    func isTokenExpiringSoon(within seconds: TimeInterval = ConvexAppleAuthProvider.jwtRefreshLeadTime) -> Bool {
+        let expiry = lock.withLock { lastJWT != nil ? lastJWTExpiry : nil }
+        guard let expiry else { return false }
+        return expiry.timeIntervalSinceNow <= seconds
+    }
+
+    /// How long until the current JWT should be proactively refreshed, or `nil`
+    /// if no JWT expiry is known.
+    func timeUntilProactiveRefresh(leadTime: TimeInterval = ConvexAppleAuthProvider.jwtRefreshLeadTime) -> Duration? {
+        let expiry = lock.withLock { lastJWT != nil ? lastJWTExpiry : nil }
+        guard let expiry else { return nil }
+        let remaining = expiry.timeIntervalSinceNow - leadTime
+        return .seconds(max(15, remaining))
+    }
+
+    /// The session as it stands, when its JWT has more than `minRemaining` left.
+    func reusableTokens(minRemaining: TimeInterval = 60) -> ConvexAuthTokens? {
+        let (jwt, expiry) = lock.withLock { (lastJWT, lastJWTExpiry) }
+        guard let jwt, let expiry,
+              expiry.timeIntervalSinceNow > minRemaining,
               case let .present(refresh) = tokenStore.lookup()
         else { return nil }
         return ConvexAuthTokens(token: jwt, refreshToken: refresh)
     }
 
-    /// Undoes what an exchange wrote after the person signed out, and only if
-    /// the Keychain still holds exactly that token.
-    func discardLastWritten() {
-        let written = lock.withLock { lastWritten }
-        if let written, case let .present(stored) = tokenStore.lookup(), stored == written {
-            tokenStore.refreshToken = nil
+    private func clearInMemoryTokens() {
+        lock.withLock {
+            lastJWT = nil
+            lastJWTExpiry = nil
+            reuseNext = false
+            forceNextRefresh = false
         }
     }
 
-    /// `exp` of a JWT, read without verifying: it only says when to ask again.
-    private static func expiry(of jwt: String) -> Date? {
+    /// When a JWT runs out by this phone's clock, read without verifying: it
+    /// only says when to ask again. Counted from when it arrived (`exp - iat`),
+    /// so a phone whose clock is wrong still refreshes on time.
+    static func expiry(of jwt: String, receivedAt now: Date = Date()) -> Date? {
         let parts = jwt.split(separator: ".")
         guard parts.count == 3 else { return nil }
         var base64 = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
@@ -229,14 +376,15 @@ public final class ConvexAppleAuthProvider: AuthProvider, @unchecked Sendable {
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let exp = object["exp"] as? Double
         else { return nil }
+        if let issued = object["iat"] as? Double, exp > issued {
+            return now.addingTimeInterval(exp - issued)
+        }
         return Date(timeIntervalSince1970: exp)
     }
 
-    /// Gives the exchanges a new socket. Called when the app comes back from a
-    /// long absence, and when an exchange has not answered.
+    /// Drops the action client so the next auth call opens a fresh websocket.
     public func resetTransport() {
-        let fresh = ConvexClient(deploymentUrl: deploymentUrl)
-        lock.withLock { _actionClient = fresh }
+        lock.withLock { _actionClient = nil }
     }
 
     /// Whether a silent restore is even worth attempting.
@@ -270,21 +418,124 @@ public final class ConvexAppleAuthProvider: AuthProvider, @unchecked Sendable {
     }
 
     public func logout() async throws {
-        tokenStore.refreshToken = nil
-        // Best-effort server-side session invalidation; a failure here must not
-        // keep the user signed in locally.
-        try? await actionClient.action("auth:signOut")
+        lock.withLock {
+            signOuts += 1
+            tokenStore.refreshToken = nil
+        }
+        clearInMemoryTokens()
+        // Best-effort server-side session invalidation, bounded so sign-out
+        // never hangs on a dead socket.
+        let box = ClientBox(currentActionClient())
+        _ = try? await Deadline.run(Self.logoutLimit) {
+            try await box.client.action("auth:signOut")
+        }
+        resetTransport()
     }
 
+    /// Stores a sign-in or refresh answer. `stillOurs` is asked, under the
+    /// lock, whether the stored token is still the one this answer replaces; an
+    /// interactive sign-in starts a session and asks nothing.
     private func persist(
         _ result: SignInActionResult,
-        onIdToken: @Sendable @escaping (String?) -> Void
+        onIdToken: @Sendable @escaping (String?) -> Void,
+        stillOurs: ((_ stored: String) -> Bool)? = nil
     ) throws -> ConvexAuthTokens {
-        guard let tokens = result.tokens else { throw ConvexAuthError.noTokens }
-        tokenStore.refreshToken = tokens.refreshToken
-        lock.withLock { lastJWT = tokens.token; lastWritten = tokens.refreshToken }
+        let tokens = result.tokens
+        let expiry = tokens.flatMap { Self.expiry(of: $0.token) }
+        try lock.withLock {
+            if let stillOurs {
+                // Anything else says nothing about the session there is now, a
+                // refusal included: it was about a token already replaced.
+                guard case let .present(stored) = tokenStore.lookup(), stillOurs(stored) else {
+                    throw ConvexAuthError.unreachable
+                }
+            }
+            guard let tokens else {
+                // The server answered and said no. Drop it so we don't loop.
+                if stillOurs != nil {
+                    tokenStore.refreshToken = nil
+                    lastJWT = nil
+                    lastJWTExpiry = nil
+                }
+                throw ConvexAuthError.noTokens
+            }
+            tokenStore.refreshToken = tokens.refreshToken
+            lastJWT = tokens.token
+            lastJWTExpiry = expiry
+        }
+        guard let tokens else { throw ConvexAuthError.noTokens }
         onIdToken(tokens.token)
         return tokens
+    }
+}
+
+/// A value shared with a late answer; read and written under the provider's lock.
+private final class Box<Value>: @unchecked Sendable {
+    var value: Value
+    init(_ value: Value) { self.value = value }
+}
+
+/// Per-client `AuthProvider` wrapper so an old `ConvexClientWithAuth` can have
+/// its `logout()` invoked upon retirement to clear `ffiClient.setAuthCallback(nil)`
+/// (breaking `ConvexClientWithAuth`'s internal retain cycle) without wiping the
+/// real Keychain session or calling `auth:signOut`.
+final class ClientAuthAdapter: AuthProvider, @unchecked Sendable {
+    typealias T = ConvexAuthTokens
+
+    private let provider: ConvexAppleAuthProvider
+    private let lock = NSLock()
+    private var retired = false
+    /// The client's own `onIdToken`, kept so a proactive refresh reaches the
+    /// client it was meant for.
+    private var sink: (@Sendable (String?) -> Void)?
+
+    init(provider: ConvexAppleAuthProvider) {
+        self.provider = provider
+    }
+
+    func retire() {
+        lock.withLock {
+            retired = true
+            sink = nil
+        }
+    }
+
+    private var isRetired: Bool { lock.withLock { retired } }
+
+    var tokenSink: @Sendable (String?) -> Void {
+        lock.withLock { sink } ?? { _ in }
+    }
+
+    private func guarded(
+        _ onIdToken: @Sendable @escaping (String?) -> Void
+    ) -> @Sendable (String?) -> Void {
+        let wrapped: @Sendable (String?) -> Void = { [weak self] token in
+            guard let self, !self.isRetired else { return }
+            onIdToken(token)
+        }
+        lock.withLock { sink = wrapped }
+        return wrapped
+    }
+
+    func login(onIdToken: @Sendable @escaping (String?) -> Void) async throws -> ConvexAuthTokens {
+        guard !isRetired else { throw ConvexAuthError.unreachable }
+        return try await provider.login(onIdToken: guarded(onIdToken))
+    }
+
+    func loginFromCache(onIdToken: @Sendable @escaping (String?) -> Void) async throws -> ConvexAuthTokens {
+        guard !isRetired else { throw ConvexAuthError.unreachable }
+        return try await provider.loginFromCache(onIdToken: guarded(onIdToken))
+    }
+
+    func extractIdToken(from authResult: ConvexAuthTokens) -> String {
+        provider.extractIdToken(from: authResult)
+    }
+
+    func logout() async throws {
+        // Retired clients only clear their local FFI auth bridge; the real
+        // session continues on the replacement client.
+        guard !isRetired else { return }
+        try await provider.logout()
     }
 }
 
@@ -336,7 +587,11 @@ public enum ConvexAuthError: LocalizedError, Sendable {
     /// text is the only handle we have.
     public static func mapped(_ error: any Error) -> AppError {
         if let authError = error as? ConvexAuthError {
-            return .server(authError.errorDescription ?? "")
+            switch authError {
+            case .unreachable: return .offline
+            case .noCachedSession: return .notAuthenticated
+            case .noTokens, .rejectedByServer: return .server(authError.errorDescription ?? "")
+            }
         }
         let text = String(describing: error)
         if text.contains("Missing Apple identity token") || text.contains("Apple token has no subject") {
@@ -357,7 +612,6 @@ public enum ConvexAuthError: LocalizedError, Sendable {
         return AppError(error)
     }
 }
-
 
 /// Minimal async semaphore, so one refresh happens at a time.
 ///

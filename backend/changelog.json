@@ -56,6 +56,40 @@
   ],
   "entries": [
     {
+      "slug": "2.0.4-fixes",
+      "version": "2.0.4",
+      "kind": "fix",
+      "title": "Fixes and improvements",
+      "body": "NestZone keeps up again after your phone's been locked.",
+      "highlights": [
+        "Fixed screens that stopped updating after your phone was locked or the app sat open for a while",
+        "Fixed text getting cut off on the update screen",
+        "Improved the wording in the tour and the Plus screens"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Düzeltmeler ve iyileştirmeler",
+          "body": "Telefon bir süre kilitli kalsa da NestZone artık geri kalmıyor.",
+          "highlights": [
+            "Telefon kilitlenince ya da uygulama bir süre açık kalınca ekranların güncellenmemesi düzeldi",
+            "Güncelleme ekranında yazıların kesilmesi düzeldi",
+            "Tanıtım ve Plus ekranlarındaki yazılar artık daha doğal"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Fixar och förbättringar",
+          "body": "NestZone hänger med igen efter att mobilen varit låst.",
+          "highlights": [
+            "Fixat att skärmar slutade uppdateras efter att mobilen varit låst eller appen stått öppen ett tag",
+            "Fixat att text klipptes av på uppdateringsskärmen",
+            "Bättre texter i rundturen och på Plus-skärmarna"
+          ]
+        }
+      ]
+    },
+    {
       "slug": "2.0.3-polish",
       "version": "2.0.3",
       "kind": "improvement",

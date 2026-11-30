@@ -99,12 +99,25 @@ extension AuthClient: DependencyKey {
                 }
             },
             currentUser: {
-                connection
-                    .subscribe(to: "users:me", as: User?.self)
-                    .transforming { StoreDemo.maskedMe($0) }
-                    // Your own face, for the screens that draw it before the
-                    // household list has arrived.
-                    .recordingAvatars { AvatarDirectory.record($0) }
+                AsyncThrowingStream { continuation in
+                    let task = Task {
+                        do {
+                            for try await user in connection
+                                .subscribe(to: "users:me", as: User?.self)
+                                .transforming({ StoreDemo.maskedMe($0) })
+                                .recordingAvatars({ AvatarDirectory.record($0) }) {
+                                if user == nil, !(await connection.shouldEmitNilCurrentUser()) {
+                                    continue
+                                }
+                                continuation.yield(user)
+                            }
+                            continuation.finish()
+                        } catch {
+                            continuation.finish(throwing: error)
+                        }
+                    }
+                    continuation.onTermination = { _ in task.cancel() }
+                }
             },
             signInWithApple: { credential in
                 connection.authProvider.pending = .init(
@@ -117,6 +130,7 @@ extension AuthClient: DependencyKey {
                 }
                 // A session now exists, whatever state the gate was left in.
                 connection.gate.open()
+                connection.supervisor.noteActivity()
             },
             signOut: { pushToken in
                 // Unregister first: after `logout()` there is no identity left
@@ -129,14 +143,26 @@ extension AuthClient: DependencyKey {
                 await connection.client.logout()
                 // No session is coming: nothing may stay waiting for one.
                 connection.gate.reject()
+                connection.supervisor.noteSignedOut()
             },
             restoreSession: {
                 guard connection.authProvider.storedSession != .absent else {
                     connection.gate.reject()
                     return .noSession
                 }
+                // A session that is already live (a background refresh in an
+                // app still in memory) is only topped up. Logging the live
+                // client in again publishes `.unauthenticated` if that fails,
+                // which signs out somebody whose token is perfectly good.
+                if case .authenticated = connection.supervisor.authState.value {
+                    await connection.supervisor.ensureFreshTokenIfNeeded()
+                    guard connection.authProvider.storedSession != .absent else { return .noSession }
+                    connection.gate.open()
+                    return .restored
+                }
                 if case .success = await connection.client.loginFromCache() {
                     connection.gate.open()
+                    connection.supervisor.noteActivity()
                     return .restored
                 }
                 // The provider drops the stored token only when the server
@@ -208,6 +234,7 @@ extension AuthClient: DependencyKey {
                 // a sign-out, minus the unregister that can no longer be made.
                 await connection.client.logout()
                 connection.gate.reject()
+                connection.supervisor.noteSignedOut()
             }
         )
     }()
