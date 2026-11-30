@@ -1432,7 +1432,10 @@ export default defineSchema({
    * secrets.
    */
   release_checks: defineTable({
-    /** Always "ios". Exists so the singleton can be reached by index. */
+    /**
+     * "ios" for the App Store, "testflight" for what testers have. One row
+     * each, reached by index.
+     */
     platform: v.string(),
     /** `nil` when the app is not on the store yet, which is not an error. */
     store_version: v.optional(v.string()),

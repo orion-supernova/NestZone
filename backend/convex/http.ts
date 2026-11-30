@@ -40,15 +40,17 @@ http.route({
   }),
 });
 
-// House invites (invites.ts). Both routes live under `/.well-known/` because
-// that is the only path the tunnel forwards to the HTTP-actions origin
-// (:3211) on nestzone-convex-api.walhallaa.com — the same host the invite
-// links name, so the app's associated domain and the link agree.
+// House invites (invites.ts). The links people share are
+// nestzone.walhallaa.com/j/<token>: the tunnel sends that name's `/j/` and
+// association file to this HTTP-actions origin (:3211). Links made before it
+// are under `/.well-known/join/` on nestzone-convex-api.walhallaa.com, the
+// only path the tunnel forwards here on that name, so both stay.
 
 /** The App Store id, for the store link and the Smart App Banner. */
 const APP_STORE_ID = "6749852085";
 const BUNDLE_ID = "com.walhallaa.NestZone";
 const JOIN_PREFIX = "/.well-known/join/";
+const SHORT_JOIN_PREFIX = "/j/";
 
 /**
  * Universal links: the app opens `/.well-known/join/*` itself when it is
@@ -67,7 +69,8 @@ http.route({
         details: [
           {
             appIDs: [`${team}.${BUNDLE_ID}`],
-            components: [{ "/": `${JOIN_PREFIX}*` }],
+            // `/j/*` is the short address; the long one is for older links.
+            components: [{ "/": `${SHORT_JOIN_PREFIX}*` }, { "/": `${JOIN_PREFIX}*` }],
           },
         ],
       },
@@ -119,6 +122,9 @@ function invitePage(token: string | null): string {
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
 ${banner}
+<meta property="og:site_name" content="NestZone">
+<meta property="og:title" content="${escapeHtml(title)}">
+<meta property="og:description" content="${escapeHtml(lead)}">
 <title>NestZone invite</title>
 <style>
 :root{--bg:#f6f4f0;--card:#ffffff;--text:#1c1b1a;--muted:#5f5b55;--accent:#3a6df0;--on-accent:#ffffff;--line:#d9d4cc}
@@ -149,11 +155,10 @@ ${token ? "<small>Already have the app? Tap Open in NestZone.</small>" : ""}
 </html>`;
 }
 
-http.route({
-  pathPrefix: JOIN_PREFIX,
-  method: "GET",
-  handler: httpAction(async (_ctx, request) => {
-    const rest = new URL(request.url).pathname.slice(JOIN_PREFIX.length);
+/** The invite page under either prefix. */
+function inviteRoute(prefix: string) {
+  return httpAction(async (_ctx, request) => {
+    const rest = new URL(request.url).pathname.slice(prefix.length);
     let token: string | null = null;
     try {
       token = decodeURIComponent(rest).replace(/\/+$/, "");
@@ -171,7 +176,11 @@ http.route({
         "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
       },
     });
-  }),
-});
+  });
+}
+
+for (const prefix of [SHORT_JOIN_PREFIX, JOIN_PREFIX]) {
+  http.route({ pathPrefix: prefix, method: "GET", handler: inviteRoute(prefix) });
+}
 
 export default http;

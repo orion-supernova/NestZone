@@ -81,6 +81,10 @@ public struct ReleaseCheck: Decodable, Equatable, Sendable {
     /// when the app is not published yet, which is a state and not a failure.
     public var storeVersion: String?
     public var storeURL: URL?
+    /// The newest build testers have on TestFlight. Only asked
+    /// for, and only sent, on a TestFlight install: the App Store lookup knows
+    /// nothing about those builds.
+    public var testFlightVersion: String?
     /// The newest version this deployment has release notes for. Runs *ahead*
     /// of the store — notes go live when the work lands, while the build is
     /// still in review — which is what lets the app say "there is something
@@ -92,7 +96,7 @@ public struct ReleaseCheck: Decodable, Equatable, Sendable {
     public var checkedAt: Timestamp
 
     enum CodingKeys: String, CodingKey {
-        case storeVersion, storeUrl, changelogVersion, minimumVersion, checkedAt
+        case storeVersion, storeUrl, testFlightVersion, changelogVersion, minimumVersion, checkedAt
     }
 
     public init(from decoder: any Decoder) throws {
@@ -102,6 +106,7 @@ public struct ReleaseCheck: Decodable, Equatable, Sendable {
         // cannot parse degrades this one field rather than throwing.
         storeURL = (try? c.decodeIfPresent(String.self, forKey: .storeUrl))
             .flatMap { $0.flatMap(URL.init(string:)) }
+        testFlightVersion = try c.decodeIfPresent(String.self, forKey: .testFlightVersion)
         changelogVersion = try c.decodeIfPresent(String.self, forKey: .changelogVersion)
         minimumVersion = try c.decodeIfPresent(String.self, forKey: .minimumVersion)
         checkedAt = try c.decodeIfPresent(Timestamp.self, forKey: .checkedAt) ?? Timestamp(.now)
@@ -110,12 +115,14 @@ public struct ReleaseCheck: Decodable, Equatable, Sendable {
     public init(
         storeVersion: String? = nil,
         storeURL: URL? = nil,
+        testFlightVersion: String? = nil,
         changelogVersion: String? = nil,
         minimumVersion: String? = nil,
         checkedAt: Timestamp = Timestamp(.now)
     ) {
         self.storeVersion = storeVersion
         self.storeURL = storeURL
+        self.testFlightVersion = testFlightVersion
         self.changelogVersion = changelogVersion
         self.minimumVersion = minimumVersion
         self.checkedAt = checkedAt
@@ -128,6 +135,12 @@ public struct ReleaseCheck: Decodable, Equatable, Sendable {
         #else
         return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
         #endif
+    }
+
+    /// What tapping "Update" would get: each kind of install is only told
+    /// about builds from where it updates.
+    public func offeredVersion(testFlight: Bool = ReleaseCheck.isTestFlight) -> String? {
+        testFlight ? testFlightVersion : storeVersion
     }
 
     /// The destination URL for tapping "Update": TestFlight if installed from
@@ -299,8 +312,12 @@ extension InboxClient: DependencyKey {
         },
 
         latestRelease: {
+            // The argument is sent only by TestFlight installs, so an App Store
+            // build asks exactly what it always asked.
             try await ConvexConnection.shared.act(
-                "inbox:latestRelease", as: ReleaseCheck.self
+                "inbox:latestRelease",
+                args: ReleaseCheck.isTestFlight ? ["testFlight": true] : nil,
+                as: ReleaseCheck.self
             )
         }
     )

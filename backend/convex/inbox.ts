@@ -41,11 +41,13 @@ import {
   internalQuery,
   mutation,
   query,
+  ActionCtx,
 } from "./_generated/server";
 import { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { requireUser, requireHomeMember, currentUserId } from "./lib/auth";
 import { requireAdmin, callerIsAdmin, isAdminUser } from "./lib/admin";
+import { fetchTestFlightVersion } from "./lib/testflight";
 
 // MARK: - Shapes and limits
 
@@ -709,14 +711,16 @@ const BUNDLE_ID = "com.walhallaa.NestZone";
 const RELEASE_CACHE_MS = 6 * 60 * 60 * 1000;
 
 /**
- * What the newest version is, from the two places that know.
+ * What the newest version is, from the places that know.
  *
- * Two answers, deliberately, because they are two different facts and the
- * Settings screen needs both:
+ * Separate answers, deliberately, because they are different facts and the
+ * Settings screen needs them:
  *
  *  - `storeVersion` is what the App Store will actually give somebody who taps
  *    Update. Absent when the app is not published yet, which is a state and not
  *    a failure.
+ *  - `testFlightVersion`, only for a caller that says it came from TestFlight,
+ *    is the newest build testers have there.
  *  - `changelogVersion` is the newest version this deployment has release notes
  *    for — which runs *ahead* of the store, because notes are published when
  *    the work lands and the build is still in review. It is what lets the app
@@ -726,24 +730,126 @@ const RELEASE_CACHE_MS = 6 * 60 * 60 * 1000;
  * them is newer than the build asking is the client's decision, for the same
  * reason the "coming soon" gate is — see `AppVersion` in Swift.
  */
+type StoreRelease = {
+  storeVersion: string | null;
+  storeUrl: string | null;
+  changelogVersion: string | null;
+  minimumVersion: string | null;
+  checkedAt: number;
+};
+
 export const latestRelease = action({
-  args: {},
+  args: { testFlight: v.optional(v.boolean()) },
   handler: async (
     ctx,
-  ): Promise<{
-    storeVersion: string | null;
-    storeUrl: string | null;
-    changelogVersion: string | null;
-    minimumVersion: string | null;
-    checkedAt: number;
-  }> => {
-    const minimumVersion = process.env.MIN_IOS_VERSION?.trim() || null;
-    const [cached, changelogVersion] = await Promise.all([
-      ctx.runQuery(internal.inbox.cachedReleaseCheck, {}),
-      ctx.runQuery(internal.inbox.newestPublishedVersion, {}),
+    { testFlight },
+  ): Promise<StoreRelease & { testFlightVersion: string | null }> => {
+    const [release, testFlightVersion] = await Promise.all([
+      storeRelease(ctx),
+      // Never at the cost of the rest: the forced update travels in the same
+      // answer.
+      testFlight ? installableOnTestFlight(ctx).catch(() => null) : Promise.resolve(null),
     ]);
+    return { ...release, testFlightVersion };
+  },
+});
 
-    if (cached && Date.now() - cached.checked_at < RELEASE_CACHE_MS) {
+/**
+ * How long an App Store Connect answer is worth reusing. Short, because a
+ * tester is waiting for exactly this to change after a release.
+ */
+const TESTFLIGHT_CACHE_MS = 15 * 60 * 1000;
+
+async function installableOnTestFlight(ctx: ActionCtx): Promise<string | null> {
+  const platform = "testflight";
+  const claim: { ask: boolean; version: string | null } = await ctx.runMutation(
+    internal.inbox.claimTestFlightCheck,
+    { platform },
+  );
+  if (!claim.ask) return claim.version;
+
+  let version;
+  try {
+    version = await fetchTestFlightVersion(compareVersions);
+  } catch (error) {
+    // The last answer stands. The claim already stamped the time, so a failing
+    // lookup is not retried on every launch.
+    console.warn(`TestFlight lookup failed: ${String(error)}`);
+    return claim.version;
+  }
+  if (version === undefined) return null;
+
+  await ctx.runMutation(internal.inbox.storeReleaseCheck, {
+    platform,
+    storeVersion: version ?? undefined,
+    checkedAt: Date.now(),
+  });
+  return version;
+}
+
+/**
+ * Whose turn it is to ask Apple. Reading and stamping in one transaction is
+ * what makes the cache a limit: this action needs no sign-in, so any number of
+ * callers can arrive the moment an answer goes stale, and only one asks.
+ */
+export const claimTestFlightCheck = internalMutation({
+  args: { platform: v.string() },
+  handler: async (ctx, { platform }): Promise<{ ask: boolean; version: string | null }> => {
+    const row = await ctx.db
+      .query("release_checks")
+      .withIndex("by_platform", (q) => q.eq("platform", platform))
+      .unique();
+    const version = row?.store_version ?? null;
+    const now = Date.now();
+    if (row && now - row.checked_at < TESTFLIGHT_CACHE_MS) return { ask: false, version };
+    if (row) await ctx.db.patch(row._id, { checked_at: now });
+    else await ctx.db.insert("release_checks", { platform, checked_at: now });
+    return { ask: true, version };
+  },
+});
+
+async function storeRelease(ctx: ActionCtx): Promise<StoreRelease> {
+  const minimumVersion = process.env.MIN_IOS_VERSION?.trim() || null;
+  const [cached, changelogVersion] = await Promise.all([
+    ctx.runQuery(internal.inbox.cachedReleaseCheck, { platform: "ios" }),
+    ctx.runQuery(internal.inbox.newestPublishedVersion, {}),
+  ]);
+
+  if (cached && Date.now() - cached.checked_at < RELEASE_CACHE_MS) {
+    return {
+      storeVersion: cached.store_version ?? null,
+      storeUrl: cached.store_url ?? null,
+      changelogVersion,
+      minimumVersion,
+      checkedAt: cached.checked_at,
+    };
+  }
+
+  let storeVersion: string | null = null;
+  let storeUrl: string | null = null;
+  try {
+    // `country` is required for a meaningful answer — Apple scopes the
+    // catalogue per storefront, and an app not yet released in one comes back
+    // empty there while being live in another.
+    const response = await fetch(
+      `https://itunes.apple.com/lookup?bundleId=${BUNDLE_ID}&country=TR`,
+    );
+    if (response.ok) {
+      const payload = await response.json();
+      const entry = payload?.results?.[0];
+      if (entry) {
+        storeVersion =
+          typeof entry.version === "string" ? entry.version : null;
+        storeUrl =
+          typeof entry.trackViewUrl === "string" ? entry.trackViewUrl : null;
+      }
+    }
+  } catch (error) {
+    // Somebody else's endpoint being unreachable is not this app's failure.
+    // The stale cache — or an honest "we do not know" — is a better answer
+    // than an error dialog over a button somebody pressed out of curiosity.
+    console.warn(`App Store lookup failed: ${String(error)}`);
+    if (cached) {
       return {
         storeVersion: cached.store_version ?? null,
         storeUrl: cached.store_url ?? null,
@@ -752,75 +858,42 @@ export const latestRelease = action({
         checkedAt: cached.checked_at,
       };
     }
+  }
 
-    let storeVersion: string | null = null;
-    let storeUrl: string | null = null;
-    try {
-      // `country` is required for a meaningful answer — Apple scopes the
-      // catalogue per storefront, and an app not yet released in one comes back
-      // empty there while being live in another.
-      const response = await fetch(
-        `https://itunes.apple.com/lookup?bundleId=${BUNDLE_ID}&country=TR`,
-      );
-      if (response.ok) {
-        const payload = await response.json();
-        const entry = payload?.results?.[0];
-        if (entry) {
-          storeVersion =
-            typeof entry.version === "string" ? entry.version : null;
-          storeUrl =
-            typeof entry.trackViewUrl === "string" ? entry.trackViewUrl : null;
-        }
-      }
-    } catch (error) {
-      // Somebody else's endpoint being unreachable is not this app's failure.
-      // The stale cache — or an honest "we do not know" — is a better answer
-      // than an error dialog over a button somebody pressed out of curiosity.
-      console.warn(`App Store lookup failed: ${String(error)}`);
-      if (cached) {
-        return {
-          storeVersion: cached.store_version ?? null,
-          storeUrl: cached.store_url ?? null,
-          changelogVersion,
-          minimumVersion,
-          checkedAt: cached.checked_at,
-        };
-      }
-    }
-
-    const checkedAt = Date.now();
-    await ctx.runMutation(internal.inbox.storeReleaseCheck, {
-      storeVersion: storeVersion ?? undefined,
-      storeUrl: storeUrl ?? undefined,
-      checkedAt,
-    });
-    return { storeVersion, storeUrl, changelogVersion, minimumVersion, checkedAt };
-  },
-});
+  const checkedAt = Date.now();
+  await ctx.runMutation(internal.inbox.storeReleaseCheck, {
+    platform: "ios",
+    storeVersion: storeVersion ?? undefined,
+    storeUrl: storeUrl ?? undefined,
+    checkedAt,
+  });
+  return { storeVersion, storeUrl, changelogVersion, minimumVersion, checkedAt };
+}
 
 export const cachedReleaseCheck = internalQuery({
-  args: {},
-  handler: async (ctx) => {
+  args: { platform: v.string() },
+  handler: async (ctx, { platform }) => {
     return await ctx.db
       .query("release_checks")
-      .withIndex("by_platform", (q) => q.eq("platform", "ios"))
+      .withIndex("by_platform", (q) => q.eq("platform", platform))
       .unique();
   },
 });
 
 export const storeReleaseCheck = internalMutation({
   args: {
+    platform: v.string(),
     storeVersion: v.optional(v.string()),
     storeUrl: v.optional(v.string()),
     checkedAt: v.number(),
   },
-  handler: async (ctx, { storeVersion, storeUrl, checkedAt }) => {
+  handler: async (ctx, { platform, storeVersion, storeUrl, checkedAt }) => {
     const existing = await ctx.db
       .query("release_checks")
-      .withIndex("by_platform", (q) => q.eq("platform", "ios"))
+      .withIndex("by_platform", (q) => q.eq("platform", platform))
       .unique();
     const fields = {
-      platform: "ios",
+      platform,
       store_version: storeVersion,
       store_url: storeUrl,
       checked_at: checkedAt,

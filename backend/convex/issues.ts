@@ -1462,7 +1462,7 @@ export const scheduleVisit = mutation({
     const title =
       clean(args.title, 200) ??
       (issue.vendor_name
-        ? `${issue.vendor_name} — ${issue.title ?? "repair"}`
+        ? `${issue.vendor_name} · ${issue.title ?? "repair"}`
         : `Repair: ${issue.title ?? "house problem"}`);
 
     const reminders = [...new Set(args.reminders ?? [])]

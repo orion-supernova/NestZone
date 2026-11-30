@@ -18,17 +18,20 @@ export const LIVE_INVITES_PER_HOME = 20;
 export const LIVE_SCAN = 200;
 
 /**
- * A token as it travels: 16 random bytes in unpadded base64url, 22
- * characters. Anything else is refused before it is hashed or drawn. A
- * little slack on the length, so a future longer token is not a breaking
- * change for the page.
+ * A token as it travels: 9 random bytes in unpadded base64url, 12
+ * characters. 72 bits is far past guessing for something that lasts a week at
+ * most and lets in a few people. Links made before 2.0.5 carry 22 characters,
+ * so both lengths (and a longer future one) pass; anything else is refused
+ * before it is hashed or drawn.
  */
-export const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
+export const TOKEN_RE = /^[A-Za-z0-9_-]{12,64}$/;
 
-/** Where an invite link points: `<base>/<token>`. */
+/**
+ * Where an invite link points: `<base>/<token>`. The short name reaches this
+ * deployment through the tunnel (see convex/http.ts).
+ */
 export function inviteLinkBase(): string {
-  const base =
-    process.env.INVITE_LINK_BASE ?? "https://nestzone-convex-api.walhallaa.com/.well-known/join";
+  const base = process.env.INVITE_LINK_BASE ?? "https://nestzone.walhallaa.com/j";
   return base.replace(/\/+$/, "");
 }
 
@@ -36,9 +39,9 @@ export function inviteUrl(token: string): string {
   return `${inviteLinkBase()}/${token}`;
 }
 
-/** 128 random bits, base64url without padding. */
+/** 72 random bits, base64url without padding. */
 export function newToken(): string {
-  const bytes = new Uint8Array(16);
+  const bytes = new Uint8Array(9);
   crypto.getRandomValues(bytes);
   let binary = "";
   for (const b of bytes) binary += String.fromCharCode(b);

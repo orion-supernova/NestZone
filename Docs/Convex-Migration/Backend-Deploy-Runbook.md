@@ -421,3 +421,26 @@ Oracle Cloud console — that cannot be done over SSH.
 tunnel, whose ingress no longer routes it — so it answers 404. Deleting that CNAME in the
 Cloudflare dashboard retires the hostname properly. `cloudflared` can only *create* DNS
 routes, not delete them, so this cannot be done from the host.
+
+## Short invite links: nestzone.walhallaa.com (2026-11-30)
+
+Invite links are `https://nestzone.walhallaa.com/j/<token>`. The name is a
+second hostname on the main tunnel (`cloudflared-main`), so there is no new
+service and nothing to pay.
+
+- **DNS:** proxied CNAME `nestzone` to the same `<tunnel-id>.cfargotunnel.com`
+  as `nestzone-convex-api`.
+- **Ingress:** added to `/etc/cloudflared-main/config.yml` with
+  `sudo bash add-invite-host.sh` (beside this file). Only `/j/` and
+  `/.well-known/apple-app-site-association` reach the HTTP-actions origin
+  (:3231). The previous config is `config.yml.bak.pre-invite-host`: copy it
+  back and `sudo systemctl restart cloudflared-main` to undo.
+- **Check:** `curl -i https://nestzone.walhallaa.com/.well-known/apple-app-site-association`
+  answers 200, and lists `/j/*` once the backend with the `/j/` route is
+  deployed.
+
+**Reaching the server:** user `ubuntu`, with the key the notes above call
+`ssh-key-2026-09-10.key`. The file is now named `zeynepAmpereMakine.key`, in
+`~/Documents/BelesMakinem/zeynepmakine/` on the owner's Mac;
+`zeynepmakine_connect.sh` beside it opens the session. `BelesAmpere.key` is
+another machine's and is refused here.
