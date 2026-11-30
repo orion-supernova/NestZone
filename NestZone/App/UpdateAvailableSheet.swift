@@ -31,63 +31,67 @@ struct UpdateAvailableSheet: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        VStack(spacing: Metrics.sectionSpacing) {
-            Spacer(minLength: 12)
-
-            ZStack {
-                Circle()
-                    .fill(theme.accent.opacity(0.16))
-                    .frame(width: 96, height: 96)
-                Image(systemName: prompt.isForced ? "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90" : "arrow.down.app.fill")
-                    .font(.system(size: 40, weight: .semibold))
-                    .foregroundStyle(.accentText)
-            }
-            .glassEffect(.regular.tint(theme.accent.opacity(0.14)), in: .circle)
-
-            VStack(spacing: 8) {
-                Text(prompt.isForced ? L10n.updateForceTitle : L10n.updateAvailableTitle)
-                    .font(.system(.title2, design: .rounded, weight: .bold))
-                    .multilineTextAlignment(.center)
-                Text(prompt.isForced ? L10n.updateForceMessage(prompt.version) : L10n.updateAvailableMessage(prompt.version))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
-                    .multilineTextAlignment(.center)
-            }
-
-            Spacer(minLength: 12)
-
-            VStack(spacing: 10) {
-                PrimaryButton(
-                    ReleaseCheck.isTestFlight ? L10n.updateOpenTestFlight : L10n.updateOpenAppStore,
-                    symbol: "arrow.up.forward.app.fill",
-                    action: onUpdate
-                )
-
-                if !prompt.isForced {
-                    Button(action: onDismiss) {
-                        Text(L10n.updateLater)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.secondaryText)
-                            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.pressable)
-                } else if prompt.isDevTest {
-                    Button(action: onDismiss) {
-                        Text(L10n.settingsDevDismissPreview)
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondaryText)
-                            .frame(maxWidth: .infinity, minHeight: 36)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.pressable)
+        ScrollView {
+            VStack(spacing: 20) {
+                ZStack {
+                    Circle()
+                        .fill(theme.accent.opacity(0.16))
+                        .frame(width: 80, height: 80)
+                    Image(systemName: prompt.isForced ? "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90" : "arrow.down.app.fill")
+                        .font(.system(size: 34, weight: .semibold))
+                        .foregroundStyle(.accentText)
                 }
+                .glassEffect(.regular.tint(theme.accent.opacity(0.14)), in: .circle)
+                .padding(.top, 8)
+
+                VStack(spacing: 8) {
+                    Text(prompt.isForced ? L10n.updateForceTitle : L10n.updateAvailableTitle)
+                        .font(.system(.title2, design: .rounded, weight: .bold))
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(prompt.isForced ? L10n.updateForceMessage(prompt.version) : L10n.updateAvailableMessage(prompt.version))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 4)
+
+                VStack(spacing: 10) {
+                    PrimaryButton(
+                        ReleaseCheck.isTestFlight ? L10n.updateOpenTestFlight : L10n.updateOpenAppStore,
+                        symbol: "arrow.up.forward.app.fill",
+                        action: onUpdate
+                    )
+
+                    if !prompt.isForced {
+                        Button(action: onDismiss) {
+                            Text(L10n.updateLater)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(.secondaryText)
+                                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.pressable)
+                    } else if prompt.isDevTest {
+                        Button(action: onDismiss) {
+                            Text(L10n.settingsDevDismissPreview)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.secondaryText)
+                                .frame(maxWidth: .infinity, minHeight: 36)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                }
+                .padding(.top, 4)
             }
+            .padding(Metrics.screenPadding)
+            .frame(maxWidth: .infinity)
         }
-        .padding(Metrics.screenPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .scrollBounceBehavior(.basedOnSize)
         .background(Backdrop(tint: theme.accent))
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(prompt.isForced ? .hidden : .visible)
         .interactiveDismissDisabled(prompt.isForced)
     }
