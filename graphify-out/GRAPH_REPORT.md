@@ -1,16 +1,16 @@
-# Graph Report - NestZone  (2026-11-30)
+# Graph Report - NestZone  (2026-12-01)
 
 ## Corpus Check
-- 617 files · ~13,660,314 words
+- 619 files · ~13,662,714 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 14709 nodes · 31469 edges · 639 communities (608 shown, 31 thin omitted)
-- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 2269 edges (avg confidence: 0.8)
+- 14728 nodes · 31483 edges · 638 communities (611 shown, 27 thin omitted)
+- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 2261 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9278b2cd`
+- Built from commit: `341555cf`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -643,11 +643,10 @@
 - [[_COMMUNITY_Community 631|Community 631]]
 - [[_COMMUNITY_Community 632|Community 632]]
 - [[_COMMUNITY_Community 633|Community 633]]
+- [[_COMMUNITY_Community 634|Community 634]]
 - [[_COMMUNITY_Community 635|Community 635]]
+- [[_COMMUNITY_Community 636|Community 636]]
 - [[_COMMUNITY_Community 640|Community 640]]
-- [[_COMMUNITY_Community 644|Community 644]]
-- [[_COMMUNITY_Community 649|Community 649]]
-- [[_COMMUNITY_Community 653|Community 653]]
 
 ## God Nodes (most connected - your core abstractions)
 1. `L10n` - 344 edges
@@ -679,15 +678,15 @@
 ## Hyperedges (group relationships)
 - **Generic polls data model (polls, items, votes scoped to homes)** — docs_pocketbase_readme_polls, docs_pocketbase_readme_poll_items, docs_pocketbase_readme_poll_votes, docs_pocketbase_readme_homes [EXTRACTED 1.00]
 
-## Communities (639 total, 31 thin omitted)
+## Communities (638 total, 27 thin omitted)
 
 ### Community 0 - "What-To-Watch Voting"
-Cohesion: 0.17
-Nodes (14): SparkleInFlight, SparkleStoreKit, StoreKitSparkleTransaction, AsyncStream, Bool, Int, PurchaseOutcome, Set (+6 more)
+Cohesion: 0.14
+Nodes (18): SparkleInFlight, SparkleProducts, SparkleStoreKit, StoreKitSparkleTransaction, AsyncStream, Bool, Int, PurchaseOutcome (+10 more)
 
 ### Community 1 - "Localization Strings"
-Cohesion: 0.06
-Nodes (37): AnyObject, Client, Combine, UUID, ContinuousClock, ConvexClientWithAuth, AnyCancellable, AnyPublisher (+29 more)
+Cohesion: 0.07
+Nodes (36): AnyObject, Client, UUID, ContinuousClock, ConvexClientWithAuth, AnyCancellable, AnyPublisher, async (+28 more)
 
 ### Community 2 - "Model Coding Keys"
 Cohesion: 0.13
@@ -698,20 +697,24 @@ Cohesion: 0.03
 Nodes (77): CodingKeys, ageDays, amount, area, assignedTo, authorID, blockedReason, body (+69 more)
 
 ### Community 4 - "Movie API (TMDb)"
-Cohesion: 0.14
-Nodes (14): AvatarCrop, AvatarCropSheet, CGFloat, CGRect, CGSize, Self, AccessibilityAdjustmentDirection, AvatarCrop (+6 more)
+Cohesion: 0.23
+Nodes (9): AvatarCropSheet, AccessibilityAdjustmentDirection, AvatarCrop, CGFloat, CGSize, CompressedPhoto, Gesture, UIImage (+1 more)
+
+### Community 5 - "Recipe Theming"
+Cohesion: 0.03
+Nodes (3): Int, LocalizedStringResource, Species
 
 ### Community 6 - "Movie List Model"
 Cohesion: 0.03
 Nodes (64): CodingKeys, amount, autoSplit, billID, budget, budgets, categories, category (+56 more)
 
 ### Community 7 - "Realtime Event Manager"
-Cohesion: 0.07
-Nodes (32): AuthProvider, ConvexClient, escaping, KeychainTokenStore, Bool, Box, CheckedContinuation, ClientAuthAdapter (+24 more)
+Cohesion: 0.19
+Nodes (7): Bool, ConvexAuthTokens, Date, Duration, TimeInterval, ConvexAppleAuthProvider, StoredSession
 
 ### Community 8 - "Movie UI Components"
-Cohesion: 0.04
-Nodes (4): L10n, Locale, LocalizedStringResource, String
+Cohesion: 0.03
+Nodes (4): L10n, Locale, String, StaticString
 
 ### Community 9 - "Polls Manager"
 Cohesion: 0.03
@@ -722,7 +725,7 @@ Cohesion: 0.06
 Nodes (44): How, Answer, CodingKeys, answered, closedAt, closesAt, grown, how (+36 more)
 
 ### Community 11 - "Movie Lists Manager"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (24): JarRow, Card, Current, JarRow, PretendRules, PretendState, Recent, Vote (+16 more)
 
 ### Community 12 - "Messages View"
@@ -734,8 +737,8 @@ Cohesion: 0.04
 Nodes (50): ID, bastilleDay, bonfireNight, canadaDay, carnival, childrensDayTR, christmas, dayOfTheDead (+42 more)
 
 ### Community 14 - "Home Tab ViewModel"
-Cohesion: 0.06
-Nodes (30): category, create, createFromRecipe, createMany, listByHome, remove, removeMany, setPurchased (+22 more)
+Cohesion: 0.10
+Nodes (29): Burst, Burst, CompanionScene, CrownCache, DecorLayer, Kind, hearts, ring (+21 more)
 
 ### Community 15 - "Home Creation & Tasks"
 Cohesion: 0.07
@@ -754,12 +757,12 @@ Cohesion: 0.05
 Nodes (44): PretendCommand, addPoints, ballot, celebrateAll, chore, clearAlbum, clearScene, clearSpot (+36 more)
 
 ### Community 19 - "Management Tab ViewModel"
-Cohesion: 0.12
-Nodes (12): EventDetailFeature, ShoppingFeature, ProStatus, ReducerOf, Duration, ReducerOf, DinnerOccasionTests, EventPlanTests (+4 more)
+Cohesion: 0.16
+Nodes (10): ShoppingFeature, Duration, ReducerOf, RecipeShoppingTests, ShoppingTests, Duration, ShoppingFeature, ShoppingItemID (+2 more)
 
 ### Community 20 - "Notes ViewModel"
 Cohesion: 0.08
-Nodes (32): appAppleId(), check(), Checked, describe(), failure(), isMisaddressed(), ROOTS, topUp (+24 more)
+Nodes (33): appAppleId(), check(), Checked, describe(), failure(), isMisaddressed(), ROOTS, topUp (+25 more)
 
 ### Community 21 - "Unit & UI Tests"
 Cohesion: 0.13
@@ -770,12 +773,12 @@ Cohesion: 0.10
 Nodes (31): AnyLayout, EventAlsoAddCard, CardFooter, CardJar, CardProgress, CardScene, CardTitle, CareButton (+23 more)
 
 ### Community 23 - "Messages Manager"
-Cohesion: 0.09
-Nodes (32): Access, buy, free, holiday, holidaySale, pack, reward, season (+24 more)
+Cohesion: 0.12
+Nodes (24): Access, buy, free, holiday, holidaySale, pack, reward, season (+16 more)
 
 ### Community 24 - "Home Tab Screen"
-Cohesion: 0.05
-Nodes (52): DependencyValues, SharedCopyClient, SharedCopyEngine, SharedCopyClient, SharedCopyOwner, SharedCopyRequest, SharedCopySummary, Planned (+44 more)
+Cohesion: 0.20
+Nodes (15): SharedCopyClient, SharedCopyEngine, Bool, Date, DeviceCalendarClient, HomeID, Int, Set (+7 more)
 
 ### Community 25 - "PocketBase Models"
 Cohesion: 0.09
@@ -786,24 +789,24 @@ Cohesion: 0.10
 Nodes (19): dependencies, @apple/app-store-server-library, @auth/core, convex, @convex-dev/auth, jose, description, devDependencies (+11 more)
 
 ### Community 27 - "Cooking Mode"
-Cohesion: 0.06
-Nodes (39): Ink, Random, SceneInk, GarlandStyle, crescents, flags, hearts, lanterns (+31 more)
+Cohesion: 0.16
+Nodes (13): ScenePainter, SceneSpace, Color, Double, CanopyAnchors, CGPoint, CGRect, Color (+5 more)
 
 ### Community 28 - "Poll Type Selection"
 Cohesion: 0.05
-Nodes (62): Bought, Changed, CompanionClient, Counted, Decided, DependencyValues, Dictionary, Graduated (+54 more)
+Nodes (74): Bought, BuyOutcome, bought, owned, priceChanged, short, unavailable, Changed (+66 more)
 
 ### Community 29 - "List & Difficulty Enums"
 Cohesion: 0.04
-Nodes (100): AreaCount, CategoryCount, Hashable, Identifiable, IssueEntryID, IssueEventLink, IssueTaskLink, AreaCount (+92 more)
+Nodes (96): AreaCount, CategoryCount, Identifiable, IssueEntryID, IssueEventLink, IssueTaskLink, AreaCount, CategoryCount (+88 more)
 
 ### Community 30 - "Movie List Detail"
-Cohesion: 0.04
-Nodes (49): addParts, assign, attachPhotos, byHome, comment, create, detachPhoto(), detail (+41 more)
+Cohesion: 0.05
+Nodes (32): addParts, assign, attachPhotos, byHome, comment, create, detail, EntryKind (+24 more)
 
 ### Community 31 - "Note Color Extensions"
-Cohesion: 0.12
-Nodes (29): Kind, generic, movie, recipe, Poll, PollDetail, PollItem, PollOutcome (+21 more)
+Cohesion: 0.20
+Nodes (15): Poll, PollVote, Status, active, closed, draft, Bool, Decoder (+7 more)
 
 ### Community 32 - "Community 32"
 Cohesion: 0.17
@@ -811,11 +814,11 @@ Nodes (22): HouseHealthRing, IssueArea, IssueCategory, IssuePhotoStrip, IssueSev
 
 ### Community 33 - "Community 33"
 Cohesion: 0.05
-Nodes (40): addItems, checkedRecipes(), cleanWeekdays(), collect(), create, detail, EventDoc, eventKind (+32 more)
+Nodes (37): addItems, cleanWeekdays(), collect(), create, detail, EventDoc, eventKind, EventNudge (+29 more)
 
 ### Community 34 - "Community 34"
 Cohesion: 0.07
-Nodes (29): CaptureKind, State, CalendarMirrorFeature, CalendarShareFeature, FirstRunStep, ModerationSessionFeature, CaptureFeature, CaptureOutcome (+21 more)
+Nodes (30): CaptureKind, State, CalendarMirrorFeature, CalendarShareFeature, FirstRunStep, ModerationSessionFeature, CaptureFeature, CaptureOutcome (+22 more)
 
 ### Community 35 - "Community 35"
 Cohesion: 0.17
@@ -826,8 +829,8 @@ Cohesion: 0.10
 Nodes (20): CodingKeys, content, conversationID, created, file, homeID, id, isGroupChat (+12 more)
 
 ### Community 37 - "Expense & Item Models"
-Cohesion: 0.08
-Nodes (47): Burst, Burst, CompanionScene, CrownCache, DecorLayer, Kind, hearts, ring (+39 more)
+Cohesion: 0.14
+Nodes (19): Moment, Pour, Wind, Ink, SceneInk, CrownCache, Date, CGAffineTransform (+11 more)
 
 ### Community 38 - "Premium Text Field"
 Cohesion: 0.08
@@ -838,40 +841,40 @@ Cohesion: 0.16
 Nodes (14): CompanionFinaleTests, Bool, Companion, CompanionClient, CompanionFeature, CompanionHouse, Date, Duration (+6 more)
 
 ### Community 40 - "Community 40"
-Cohesion: 0.06
-Nodes (33): addMonths(), billCycle, createBill, createExpense, Cycle, DueNudge, financeCategory, listBills (+25 more)
+Cohesion: 0.04
+Nodes (50): backfillClaims, backfillOne(), backfillPage(), Counts, ORDER, Table, tableValidator, addMonths() (+42 more)
 
 ### Community 41 - "App Services Core"
-Cohesion: 0.13
-Nodes (23): AnyCancellable, AnyPublisher, AppError, AsyncThrowingStream, AuthState, Bool, ConnectionSupervisor, ConvexAppleAuthProvider (+15 more)
+Cohesion: 0.05
+Nodes (58): ActivityCategoryCounts, ActivityPage, activityArgs(), DependencyValues, InboxClient, DependencyValues, NotificationPrefsClient, DependencyValues (+50 more)
 
 ### Community 42 - "PocketBase Polls Schema"
 Cohesion: 0.33
 Nodes (10): polls.candidates JSON (lightweight external IDs), PocketBase Generic Polls (REST, no realtime), Home membership access rules, homes collection (members relation), Migration path candidates JSON to poll_items, poll_items collection, poll_votes collection, Client polling without SSE/realtime (+2 more)
 
 ### Community 43 - "Chat Detail"
-Cohesion: 0.16
-Nodes (17): State, Action, CalendarDay, ConfirmationDialogState, DeviceCalendar, DeviceCalendarAccess, EventOccurrence, EventReminder (+9 more)
+Cohesion: 0.12
+Nodes (25): Seed, State, Action, Bool, CalendarDay, ConfirmationDialogState, Date, DeviceCalendar (+17 more)
 
 ### Community 44 - "Movie Search Row"
 Cohesion: 0.05
 Nodes (38): Action, addBillTapped, addBudgetTapped, addExpenseTapped, alert, billPaid, billRestored, billsUpdated (+30 more)
 
 ### Community 45 - "No-Homes Onboarding"
-Cohesion: 0.22
-Nodes (8): AppTheme, basic, cyberpunk, deepOcean, neonNight, retroWave, View, LocalizedStringResource
+Cohesion: 0.06
+Nodes (30): __growth, GrowthEntry, Clock, Copy, EN, film, FILMS, FRIDAY (+22 more)
 
 ### Community 46 - "Community 46"
-Cohesion: 0.04
-Nodes (52): calendarIn, clean(), cleanCalendars(), dropCalendarRows(), housemates, housemateShare, inRange, invalid() (+44 more)
+Cohesion: 0.09
+Nodes (24): calendarIn, clean(), cleanCalendars(), dropCalendarRows(), housemates, housemateShare, inRange, invalid() (+16 more)
 
 ### Community 47 - "New Message Group"
-Cohesion: 0.18
-Nodes (14): CaptureOutcome, State, Action, AlertState, Bool, CaptureKind, HomeID, IdentifiedArrayOf (+6 more)
+Cohesion: 0.09
+Nodes (23): CaptureFeature, CaptureOutcome, State, Action, AlertState, Bool, CaptureDate, CaptureDraft (+15 more)
 
 ### Community 48 - "Poll Input Sheets"
-Cohesion: 0.12
-Nodes (14): ChatFeature, MessagesFeature, NewConversationFeature, ProStatus, ReducerOf, Self, ProStatus, ReducerOf (+6 more)
+Cohesion: 0.14
+Nodes (11): MessagesFeature, NewConversationFeature, ProStatus, ReducerOf, Self, MessagesTests, ChatFeature, Conversation (+3 more)
 
 ### Community 49 - "Previous Polls"
 Cohesion: 0.05
@@ -890,20 +893,20 @@ Cohesion: 0.04
 Nodes (57): Action, alert, avatarRemoved, avatarSelected, avatarUpdated, avatarUpdateFailed, binding, blockedPeopleTapped (+49 more)
 
 ### Community 53 - "Note Creator"
-Cohesion: 0.04
-Nodes (32): AuthenticationServices, BackgroundTasks, CancelID, recipes, CancelID, events, members, ComposableArchitecture (+24 more)
+Cohesion: 0.02
+Nodes (111): Alert, BackgroundTasks, CancelID, recipes, Alert, CancelID, history, Delegate (+103 more)
 
 ### Community 54 - "Community 54"
 Cohesion: 0.23
 Nodes (7): ColoursFocus, Companion, Double, Int, Species, String, View
 
 ### Community 55 - "Swipe Deck"
-Cohesion: 0.06
-Nodes (41): Cane, Compound, PlantPainter, LeafInk, Marks, Path, PlantPainter, Leaf (+33 more)
+Cohesion: 0.13
+Nodes (20): LeafInk, Marks, Path, PlantPainter, LeafInk, points, Bool, Canopy (+12 more)
 
 ### Community 56 - "Home Selection View"
-Cohesion: 0.05
-Nodes (50): ActivityChart, Arc, ContributionDonut, ContributionLegend, ShareBar, Count, CancelID, badge (+42 more)
+Cohesion: 0.07
+Nodes (39): ActivityChart, Arc, ContributionDonut, ContributionLegend, ShareBar, Count, CodingKeys, cleaning (+31 more)
 
 ### Community 57 - "Switch Home Sheet"
 Cohesion: 0.05
@@ -914,8 +917,8 @@ Cohesion: 0.23
 Nodes (13): DependencyValues, DinnerDecision, MealsClient, async, AsyncThrowingStream, Cuisine, Error, EventID (+5 more)
 
 ### Community 59 - "Swipe Card"
-Cohesion: 0.12
-Nodes (20): AlertState, State, Swipe, Action, AlertState, Bool, CatalogQuery, Destination (+12 more)
+Cohesion: 0.14
+Nodes (18): State, Swipe, Action, AlertState, Bool, CatalogQuery, Destination, HomeID (+10 more)
 
 ### Community 60 - "Recipe Card"
 Cohesion: 0.07
@@ -934,24 +937,24 @@ Cohesion: 0.14
 Nodes (13): compilerOptions, allowJs, esModuleInterop, isolatedModules, lib, module, moduleResolution, noEmit (+5 more)
 
 ### Community 64 - "Community 64"
-Cohesion: 0.22
+Cohesion: 0.23
 Nodes (13): createRecipe(), DependencyValues, NewRecipe, RecipesClient, async, AsyncThrowingStream, Bool, Error (+5 more)
 
 ### Community 65 - "Community 65"
-Cohesion: 0.09
-Nodes (23): Delegate, acceptDinnerSuggestion, addChore, decideDinner, makeOccasion, notificationsEnabled, openCalendar, openContributions (+15 more)
+Cohesion: 0.11
+Nodes (22): CritterLook, PetMotion, Weights, CGPoint, CritterPlan, Double, RGB, SceneFrame (+14 more)
 
 ### Community 66 - "Loading Button"
-Cohesion: 0.09
-Nodes (23): Action, alert, delegate, detail, historyFailed, historyUpdated, rowTapped, task (+15 more)
+Cohesion: 0.29
+Nodes (9): State, Action, AlertState, EventDetailFeature, EventHistory, HomeID, IdentifiedArrayOf, User (+1 more)
 
 ### Community 67 - "Preset List Card"
 Cohesion: 0.06
 Nodes (23): HeroCard, HomeView, SuggestedDinnerCard, TaskRow, AnyTransition, Bill, Bool, Color (+15 more)
 
 ### Community 68 - "Search Results List"
-Cohesion: 0.05
-Nodes (43): FurEdge, CritterGeometry, CurlGeometry, FishStages, HeadGeometry, OwlStages, Path, PenguinGeometry (+35 more)
+Cohesion: 0.06
+Nodes (38): FurEdge, CritterGeometry, CurlGeometry, DuckGeometry, FishStages, HeadGeometry, Path, PenguinGeometry (+30 more)
 
 ### Community 69 - "Language Selection"
 Cohesion: 0.07
@@ -962,8 +965,8 @@ Cohesion: 0.07
 Nodes (29): Action, alert, binding, confirmed, deleteConfirmed, deleteFailed, deleteTapped, destination (+21 more)
 
 ### Community 71 - "Vibrant Module Card"
-Cohesion: 0.17
-Nodes (12): DependencyValues, IssuesClient, IssueBoard, async, AsyncThrowingStream, Error, HomeID, IssueDetail (+4 more)
+Cohesion: 0.12
+Nodes (21): AffectedCount, DependencyValues, IssueEdit, IssuesClient, ScheduledVisit, VisitBooking, IssueBoard, async (+13 more)
 
 ### Community 72 - "Chat Header"
 Cohesion: 0.14
@@ -974,24 +977,24 @@ Cohesion: 0.07
 Nodes (44): CastMember, CastMember, CodingKeys, created, genres, homeID, id, imdbID (+36 more)
 
 ### Community 74 - "Community 74"
-Cohesion: 0.08
-Nodes (28): PenguinStages, CritterLook, PenguinGrowth, PetMotion, Weights, CritterPlan, Path, CGPoint (+20 more)
+Cohesion: 0.21
+Nodes (10): PenguinGrowth, Bool, CGPoint, GraphicsContext, Path, RGB, CGSize, Double (+2 more)
 
 ### Community 75 - "Community 75"
-Cohesion: 0.13
-Nodes (13): SparkleAccount, SparkleSettlement, SparkleStoreError, notConfirmed, refused, unavailable, unverified, SparkleTransaction (+5 more)
+Cohesion: 0.19
+Nodes (8): SparkleAccount, SparkleSettlement, SparkleTransaction, TopUpOutcome, Int, String, TopUpOutcome, UUID
 
 ### Community 76 - "Custom List Row"
-Cohesion: 0.06
-Nodes (28): CustomStringConvertible, ExpressibleByStringLiteral, AppUpdatesTable, BillsTable, BudgetsTable, ConversationsTable, ConvexID, EventsTable (+20 more)
+Cohesion: 0.09
+Nodes (21): AppUpdatesTable, BillsTable, BudgetsTable, ConversationsTable, EventsTable, ExpensesTable, HomeActivityTable, HomesTable (+13 more)
 
 ### Community 77 - "Overlay Views"
-Cohesion: 0.17
+Cohesion: 0.16
 Nodes (9): AvatarPhoto, AvatarCrop, CGFloat, CompressedPhoto, Data, Int, UIImage, AvatarPhotoTests (+1 more)
 
 ### Community 78 - "Message Hashing"
-Cohesion: 0.10
-Nodes (16): ConfirmationDialogState, EventComposerFeature, RecipePickerFeature, CalendarCopyMode, ProStatus, ReducerOf, Self, CalendarFeatureTests (+8 more)
+Cohesion: 0.12
+Nodes (13): EventDetailFeature, ProStatus, ReducerOf, CalendarFeatureTests, DinnerOccasionTests, EventPlanTests, CalendarDay, CalendarFeature (+5 more)
 
 ### Community 79 - "Management Tab Screen"
 Cohesion: 0.08
@@ -1011,7 +1014,7 @@ Nodes (27): Action, addExpenseTapped, addItemTapped, alert, binding, bulkAddFini
 
 ### Community 83 - "Community 83"
 Cohesion: 0.06
-Nodes (40): compareVersions(), Alert, alertArgs, blockersOfUser, cachedJWT, correctTokenEnvironment, currentUserId, deliver() (+32 more)
+Nodes (41): compareVersions(), Alert, alertArgs, blockersOfUser, cachedJWT, correctTokenEnvironment, currentUserId, deliver() (+33 more)
 
 ### Community 84 - "Create Movie List"
 Cohesion: 0.11
@@ -1026,8 +1029,8 @@ Cohesion: 0.08
 Nodes (24): 10. Suggested cutover order, 10b. Troubleshooting: `InvalidAccountId` on sign‑in, 11. Gotchas checklist, 1. The mental-model shift (read this first), 2. Add the Convex Swift SDK, 3. Auth: replace `PocketBaseAuthManager`, 4. Replace `PocketBaseManager` with typed calls, 5. Models / DTOs (`PocketBaseModels.swift`) (+16 more)
 
 ### Community 87 - "Notes View"
-Cohesion: 0.13
-Nodes (19): AddItemField, DisclosureRow, EventComposerSheet, EventComposerToolbar, EventDetailSheet, RecapTile, RecipePickerSheet, Bool (+11 more)
+Cohesion: 0.12
+Nodes (20): AddItemField, DisclosureRow, EventComposerSheet, EventComposerToolbar, EventDetailSheet, RecapTile, RecipePickerSheet, Bool (+12 more)
 
 ### Community 88 - "Task Priority"
 Cohesion: 0.07
@@ -1038,16 +1041,16 @@ Cohesion: 0.13
 Nodes (20): HouseStatsButton, Key, OpenHouseStatsKey, SegmentFocus, SegmentSearchable, SegmentTask, SegmentToolbar, View (+12 more)
 
 ### Community 91 - "Community 91"
-Cohesion: 0.07
-Nodes (38): Body, perched, shelled, sitter, swimmer, waddler, CritterPlan, Ears (+30 more)
+Cohesion: 0.06
+Nodes (39): Body, perched, shelled, sitter, swimmer, waddler, CritterPlan, Ears (+31 more)
 
 ### Community 92 - "Community 92"
 Cohesion: 0.12
 Nodes (18): State, Action, AlertState, Bool, ConfirmationDialogState, EventOccurrence, EventPlan, ExpenseComposerFeature (+10 more)
 
 ### Community 93 - "Community 93"
-Cohesion: 0.11
-Nodes (22): Badge, Chip, IssueComposerSheet, IssueInlineError, IssueSheetToolbar, PartsSheet, StatusNoteSheet, VisitSheet (+14 more)
+Cohesion: 0.10
+Nodes (24): Badge, Chip, IssueComposerSheet, IssueInlineError, IssueSheetToolbar, PartsSheet, StatusNoteSheet, VisitSheet (+16 more)
 
 ### Community 94 - "Community 94"
 Cohesion: 0.08
@@ -1058,20 +1061,20 @@ Cohesion: 0.13
 Nodes (17): FinaleView, DecorPortrait, AnyView, Bool, CompanionFeature, HomeID, Species, SpeciesPortrait (+9 more)
 
 ### Community 96 - "Community 96"
-Cohesion: 0.07
-Nodes (26): CaptureParser, Decor, flags, item, SceneLayout, Spot, above, ground (+18 more)
+Cohesion: 0.20
+Nodes (7): Completion, Calendar, Completion, Date, Decoder, Mood, UserID
 
 ### Community 97 - "Community 97"
 Cohesion: 0.08
 Nodes (24): Action, alert, archiveTapped, binding, composeTapped, contributionsTapped, delegate, deleteFinishedFailed (+16 more)
 
 ### Community 98 - "Community 98"
-Cohesion: 0.25
-Nodes (11): IssueRow, IssuesView, RowBadge, SettledRow, Bool, HouseIssue, IssueID, Namespace (+3 more)
+Cohesion: 0.20
+Nodes (14): IssueRow, IssuesView, RowBadge, SettledRow, Bool, Color, HouseIssue, IssueID (+6 more)
 
 ### Community 99 - "Community 99"
-Cohesion: 0.08
-Nodes (21): NewTask, TaskEdit, Bool, ConvexEncodable, Date, HomeID, HouseTask, String (+13 more)
+Cohesion: 0.13
+Nodes (8): CaptureParserTests, Fixture, Calendar, CaptureDraft, Date, Int, String, User
 
 ### Community 100 - "Community 100"
 Cohesion: 0.33
@@ -1082,44 +1085,44 @@ Cohesion: 0.13
 Nodes (18): SectionHeader, AdminUpdateRow, InboxAdminView, InboxComposerSheet, LocalizedStringResource, String, AppUpdate, Binding (+10 more)
 
 ### Community 102 - "Community 102"
-Cohesion: 0.13
-Nodes (17): LivePhase, SegmentPhase, away, leaving, onScreen, Staged, StagedArrival, StagedBuild (+9 more)
+Cohesion: 0.16
+Nodes (13): FrameTick, Staged, StagedArrival, StagedBuild, View, AnyView, Bool, CADisplayLink (+5 more)
 
 ### Community 103 - "Community 103"
-Cohesion: 0.15
-Nodes (20): CGPoint, Color, Double, Gradient, GraphicsContext, Path, UInt32, CanopyAnchors (+12 more)
+Cohesion: 0.07
+Nodes (70): BarkMark, Cluster, Bool, Box, CGPoint, ClosedRange, Clump, Color (+62 more)
 
 ### Community 104 - "Community 104"
 Cohesion: 0.39
 Nodes (5): LoadingView, SkeletonList, CGFloat, Int, LocalizedStringResource
 
 ### Community 105 - "Community 105"
-Cohesion: 0.10
-Nodes (19): CalendarBackgroundSync, TaskBox, BGTask, Bool, Duration, AppDelegate, Any, Bool (+11 more)
+Cohesion: 0.13
+Nodes (14): CalendarBackgroundSync, TaskBox, BGTask, Bool, Duration, AppDelegate, Any, Bool (+6 more)
 
 ### Community 106 - "Community 106"
 Cohesion: 0.17
 Nodes (13): BowlGeometry, BowlGeometry, FishGeometry, WaterCache, FishGrowth, Double, Int, Path (+5 more)
 
 ### Community 107 - "Community 107"
-Cohesion: 0.06
-Nodes (48): AppleIdToken, { auth, signIn, signOut, store, isAuthenticated }, escapeHtml(), http, invitePage(), create, inviteFor(), preview (+40 more)
+Cohesion: 0.07
+Nodes (34): AppleIdToken, { auth, signIn, signOut, store, isAuthenticated }, detachPhoto(), appleSubject, avatarUploadUrl, byIds, callerId, deleteAccount (+26 more)
 
 ### Community 108 - "Community 108"
-Cohesion: 0.16
+Cohesion: 0.17
 Nodes (11): PhotoCompressor, ImageIO, Bool, CGFloat, CompressedPhoto, Data, UIImage, PhotoCompressorTests (+3 more)
 
 ### Community 109 - "Community 109"
-Cohesion: 0.05
-Nodes (64): Animatable, CoinFlight, Arc, CoinFlight, CoinFlightLayer, FlyingCoin, MakeUpBar, Paying (+56 more)
+Cohesion: 0.04
+Nodes (69): CoinFlight, Arc, CoinFlight, CoinFlightLayer, FlyingCoin, MakeUpBar, Paying, PurchaseCard (+61 more)
 
 ### Community 110 - "Community 110"
-Cohesion: 0.04
-Nodes (50): Action, appEnteredForeground, auth, authStatusChanged, currentUserChanged, deviceRegistered, deviceRegistrationFailed, deviceTokenReceived (+42 more)
+Cohesion: 0.07
+Nodes (29): Action, appEnteredForeground, auth, authStatusChanged, currentUserChanged, deviceRegistered, deviceRegistrationFailed, deviceTokenReceived (+21 more)
 
 ### Community 111 - "Community 111"
-Cohesion: 0.04
-Nodes (56): Counter, DayPart, Alarm, bill, issue, Alert, enableNotifications, Counter (+48 more)
+Cohesion: 0.08
+Nodes (26): Counter, DayPart, State, Loaded, Action, AlertState, ArraySlice, Bill (+18 more)
 
 ### Community 112 - "Community 112"
 Cohesion: 0.25
@@ -1130,60 +1133,60 @@ Cohesion: 0.15
 Nodes (15): LeafInk, Look, Path, PomegranatePainter, PomegranatePainter.Look, Canopy, CGPoint, Color (+7 more)
 
 ### Community 114 - "Community 114"
-Cohesion: 0.06
-Nodes (45): amModerator, block, blockedByMe, contentStillThere(), decision, deleteContent, detail, dismiss (+37 more)
+Cohesion: 0.05
+Nodes (44): amModerator, block, blockedByMe, contentStillThere(), decision, deleteContent, detail, dismiss (+36 more)
 
 ### Community 115 - "Community 115"
 Cohesion: 0.08
 Nodes (44): create, ensurePresetLists, get, join, leave, listMine, members, PRESET_LISTS (+36 more)
 
 ### Community 116 - "Community 116"
-Cohesion: 0.06
-Nodes (55): SharedItemDetailFeature, ImagePersistence, disk, session, ClosedRange, Int, InviteJoinFeature, IssuePageFeature (+47 more)
+Cohesion: 0.08
+Nodes (30): FrondShape, Frond, PlantPainter, Needles, PlantPainter, Wand, PlantPainter, Foliage (+22 more)
 
 ### Community 117 - "Community 117"
-Cohesion: 0.03
-Nodes (87): Art, critter, duckling, plant, sketch, tree, Coins, Colourway (+79 more)
+Cohesion: 0.05
+Nodes (40): Species, azalea, basil, bonsai, bunny, cactus, cherry, daisy (+32 more)
 
 ### Community 118 - "Community 118"
 Cohesion: 0.20
 Nodes (10): Backend notes, Commands, Conventions, graphify, Layout, Navigation, Nestie (the companion), NestZone (+2 more)
 
 ### Community 119 - "Community 119"
-Cohesion: 0.11
-Nodes (20): AlertState, MovieList.Kind, State, Action, AlertState, Bool, Color, Destination (+12 more)
+Cohesion: 0.13
+Nodes (18): MovieList.Kind, State, Action, AlertState, Bool, Color, Destination, HomeID (+10 more)
 
 ### Community 120 - "Community 120"
 Cohesion: 0.16
 Nodes (16): IssueEdit, State, Bool, Date, HomeID, HouseIssue, IdentifiedArrayOf, Int (+8 more)
 
 ### Community 121 - "Community 121"
-Cohesion: 0.15
-Nodes (9): AppFeature, HomeManagementFeature, ReducerOf, Self, ReducerOf, HomeManagementTests, SessionRestoreTests, AppFeature (+1 more)
+Cohesion: 0.16
+Nodes (6): HomeManagementFeature, ReducerOf, HomeManagementTests, SessionRestoreTests, AppFeature, Home
 
 ### Community 122 - "Community 122"
 Cohesion: 0.10
 Nodes (23): State, Action, AlertState, ConfirmationDialogState, ExpenseComposerFeature, HomeID, HouseIssue, IdentifiedArrayOf (+15 more)
 
 ### Community 123 - "Community 123"
-Cohesion: 0.07
-Nodes (33): PetPainter, PlantPainter, SpineArt, PomegranatePainter.Look, ScenePainter, ScenePainter, Color, Hanging (+25 more)
+Cohesion: 0.08
+Nodes (26): PetPainter, ScenePainter, ScenePainter, ScenePainter, ScenePainter, Color, String, Bool (+18 more)
 
 ### Community 124 - "Community 124"
-Cohesion: 0.08
-Nodes (35): PlantPainter, PlantPainter, Ring, Branch, PlantPainter, Frond, PlantPainter, DiscArt (+27 more)
+Cohesion: 0.09
+Nodes (29): PlantPainter, PlantPainter, Ring, Branch, PlantPainter, DiscArt, PlantPainter, PlantPainter (+21 more)
 
 ### Community 125 - "Community 125"
 Cohesion: 0.10
 Nodes (19): CurrentValueSubject, ConnectionSupervisorTests, Harness, MockManagedClient, AnyCancellable, AnyPublisher, async, AuthState (+11 more)
 
 ### Community 126 - "Community 126"
-Cohesion: 0.14
-Nodes (25): advanceFirstRun(), afterPaywall(), closeEverything(), open(), openEvent(), owner(), presentPaywall(), push() (+17 more)
+Cohesion: 0.15
+Nodes (24): advanceFirstRun(), afterPaywall(), closeEverything(), open(), openEvent(), owner(), presentPaywall(), push() (+16 more)
 
 ### Community 127 - "Community 127"
-Cohesion: 0.12
-Nodes (20): members, State, Action, AlertState, HomeID, IdentifiedArrayOf, Int, IssueArea (+12 more)
+Cohesion: 0.13
+Nodes (17): State, Action, AlertState, HomeID, IdentifiedArrayOf, Int, IssueArea, IssueCategory (+9 more)
 
 ### Community 128 - "Community 128"
 Cohesion: 0.13
@@ -1198,20 +1201,20 @@ Cohesion: 0.09
 Nodes (32): BillRow, BudgetCard, DayHeader, EventSpendRow, ExpenseRow, FinanceView, PayerRow, RepairSpendRow (+24 more)
 
 ### Community 131 - "Community 131"
-Cohesion: 0.02
-Nodes (179): album, announce(), announceArrived(), announceReady(), care, chooseSeed(), choreEntry(), closeIfEveryone() (+171 more)
+Cohesion: 0.03
+Nodes (148): album, announce(), announceArrived(), announceReady(), care, chooseSeed(), choreEntry(), closeIfEveryone() (+140 more)
 
 ### Community 132 - "Community 132"
 Cohesion: 0.09
-Nodes (30): AlbumView, CeremonyView, ChooseView, CompanionSheet, DecorateView, Petals, ScrollsAtAccessibilitySizes, SheetInk (+22 more)
+Nodes (28): AlbumView, CeremonyView, ChooseView, CompanionSheet, DecorateView, Petals, ScrollsAtAccessibilitySizes, SheetInk (+20 more)
 
 ### Community 133 - "Community 133"
 Cohesion: 0.24
 Nodes (8): SparkleStoreFeatureTests, CompanionFeature, Duration, SparkleStoreClient, TestClock, TestStoreOf, Void, SparkleStoreError
 
 ### Community 134 - "Community 134"
-Cohesion: 0.14
-Nodes (11): CompanionHouse, Exchange, ShopItem, decor, pack, species, SparklePack, Coins (+3 more)
+Cohesion: 0.16
+Nodes (11): Checkout, makeUp, pay, short, CompanionHouse, ShopItem, decor, pack (+3 more)
 
 ### Community 135 - "Community 135"
 Cohesion: 0.15
@@ -1231,19 +1234,19 @@ Nodes (45): Action, capture, capturedDismissed, capturedOpenTapped, closeForInvi
 
 ### Community 139 - "Community 139"
 Cohesion: 0.07
-Nodes (32): Backdrop, Control, GlassListLab, LabRow, LabSurface, Model, SpacingSample, SpacingSampleStack (+24 more)
+Nodes (35): Backdrop, Control, restingTilt(), GlassListLab, LabRow, LabSurface, Model, SpacingSample (+27 more)
 
 ### Community 140 - "Community 140"
 Cohesion: 0.06
-Nodes (52): ActivityCategoryCounts, ActivityPage, AppUpdate, CodingKeys, activity, activityFloor, activityReadAt, actor (+44 more)
+Nodes (31): CodingKeys, activity, activityFloor, activityReadAt, actor, actorName, body, cap (+23 more)
 
 ### Community 141 - "Community 141"
 Cohesion: 0.13
 Nodes (21): CodingKeys, canRestore, completedAt, email, id, kind, name, taskID (+13 more)
 
 ### Community 142 - "Community 142"
-Cohesion: 0.10
-Nodes (4): ReducerOf, Self, ProTests, PaywallFeature
+Cohesion: 0.09
+Nodes (6): Clock, Duration, ReducerOf, Self, ProTests, PaywallFeature
 
 ### Community 143 - "Community 143"
 Cohesion: 0.05
@@ -1254,8 +1257,8 @@ Cohesion: 0.12
 Nodes (16): Action, alert, binding, composeTapped, conversationsUpdated, conversationTapped, destination, failed (+8 more)
 
 ### Community 145 - "Community 145"
-Cohesion: 0.11
-Nodes (27): HomeInvite, InviteLimit, anyone, five, one, three, InviteLink, InvitePreview (+19 more)
+Cohesion: 0.07
+Nodes (42): CodingKeys, already, expiresAt, homeId, homeName, inviter, maxUses, memberCount (+34 more)
 
 ### Community 146 - "Community 146"
 Cohesion: 0.16
@@ -1266,12 +1269,12 @@ Cohesion: 0.11
 Nodes (19): MovieGenre, action, adventure, animation, comedy, crime, documentary, drama (+11 more)
 
 ### Community 148 - "Community 148"
-Cohesion: 0.14
-Nodes (14): CodingKeys, written, CodingKey, CodingKeys, issuesChange, messagesChange, notes, notesChange (+6 more)
+Cohesion: 0.09
+Nodes (22): CodingKeys, written, CodingKey, CodingKeys, latency, look, members, nextBuy (+14 more)
 
 ### Community 149 - "Community 149"
-Cohesion: 0.11
-Nodes (25): ScenePainter, ScenePainter, ScarfParts, WearArt, WearLook, CGPoint, CritterPlan, Double (+17 more)
+Cohesion: 0.17
+Nodes (18): ScenePainter, ScarfParts, WearArt, WearLook, CGPoint, Double, GraphicsContext, Double (+10 more)
 
 ### Community 150 - "State"
 Cohesion: 0.13
@@ -1282,44 +1285,44 @@ Cohesion: 0.14
 Nodes (25): billArgs(), DependencyValues, expenseArgs(), ExpenseShareArgs, ExpenseWeightArgs, FinanceClient, monthArgs(), Encodable (+17 more)
 
 ### Community 152 - "Community 152"
-Cohesion: 0.14
-Nodes (8): MovieNightFeature, PollHistoryFeature, PollKindFeature, PollSummaryFeature, ProStatus, ReducerOf, Self, MovieNightTests
+Cohesion: 0.12
+Nodes (10): AlertState, MovieNightFeature, PollHistoryFeature, PollKindFeature, PollSummaryFeature, PollID, ProStatus, ReducerOf (+2 more)
 
 ### Community 153 - "Community 153"
-Cohesion: 0.08
-Nodes (26): StoreDemo, DependencyValues, HomesClient, DependencyValues, UsersClient, Bool, Decimal, PlusPackage (+18 more)
+Cohesion: 0.10
+Nodes (20): StoreDemo, DependencyValues, HomesClient, Bool, Decimal, PlusPackage, ProFeature, SparklePack (+12 more)
 
 ### Community 154 - "Alert"
 Cohesion: 0.06
-Nodes (31): Action, allDayToggled, alsoAddToggled, attendeeToggled, binding, calendarsLoaded, connectCalendarsTapped, delegate (+23 more)
+Nodes (32): Action, allDayToggled, alsoAddToggled, attendeeToggled, binding, calendarsLoaded, connectCalendarsTapped, delegate (+24 more)
 
 ### Community 155 - "Community 155"
 Cohesion: 0.09
 Nodes (22): Bloom, Hang, LemonPainter, Hang, GraphicsContext, Double, GraphicsContext, Int (+14 more)
 
 ### Community 156 - "Community 156"
-Cohesion: 0.18
-Nodes (13): GlassList, GlassListRow, GlassListStyle, GlassRow, restingTilt(), View, Bool, CGFloat (+5 more)
+Cohesion: 0.22
+Nodes (10): GlassList, GlassListRow, GlassListStyle, GlassRow, View, Bool, CGFloat, Color (+2 more)
 
 ### Community 157 - "Community 157"
 Cohesion: 0.11
-Nodes (11): CustomizeFeature, AlertState, HomeFeature, ReducerOf, Self, Duration, ReducerOf, Self (+3 more)
+Nodes (15): AlertState, HomeFeature, Duration, ReducerOf, Self, Duration, ProStatus, ReducerOf (+7 more)
 
 ### Community 158 - "Community 158"
-Cohesion: 0.11
-Nodes (24): CalendarShareChoices, CalendarShareLevel, busy, details, off, CalendarShareRow, House, HousemateShare (+16 more)
+Cohesion: 0.17
+Nodes (18): CalendarShareKey, CalendarShareLevel, busy, details, off, CalendarShareRow, HousemateShare, SharedBusyItem (+10 more)
 
 ### Community 159 - "Community 159"
 Cohesion: 0.10
-Nodes (19): Drupe, OlivePainter, Bool, Double, GraphicsContext, Int, Path, Bool (+11 more)
+Nodes (20): Drupe, OlivePainter, Bool, Double, GraphicsContext, Int, Path, Bool (+12 more)
 
 ### Community 160 - "RecipeDetailFeature"
-Cohesion: 0.24
-Nodes (6): AvatarDirectory, AvatarEntry, String, URL, AvatarDirectoryTests, String
+Cohesion: 0.19
+Nodes (7): AvatarDirectory, AvatarEntry, String, URL, User, AvatarDirectoryTests, String
 
 ### Community 161 - "Community 161"
-Cohesion: 0.07
-Nodes (30): DependencyValues, MoviesClient, DependencyValues, ShoppingClient, AppError, cancelled, decoding, noHomeSelected (+22 more)
+Cohesion: 0.04
+Nodes (51): DependencyValues, MessagesClient, DependencyValues, MoviesClient, DependencyValues, NotesClient, DependencyValues, TasksClient (+43 more)
 
 ### Community 162 - "Community 162"
 Cohesion: 0.29
@@ -1327,15 +1330,15 @@ Nodes (7): Deprecations, Is it safe to remove yet?, Notes on what is already her
 
 ### Community 163 - "Community 163"
 Cohesion: 0.03
-Nodes (65): AvatarSource, camera, library, remove, view, CaseIterable, SpeciesPack, forestFriends (+57 more)
+Nodes (74): AvatarSource, camera, library, remove, view, CaseIterable, SpeciesPack, forestFriends (+66 more)
 
 ### Community 164 - "SettingsView"
-Cohesion: 0.06
-Nodes (37): Action, alert, askForNotificationsIfNeeded, billsUpdated, claimFailed, delegate, issueClaimed, issuesUpdated (+29 more)
+Cohesion: 0.07
+Nodes (27): Action, alert, askForNotificationsIfNeeded, billsUpdated, claimFailed, delegate, issueClaimed, issuesUpdated (+19 more)
 
 ### Community 165 - "HomeStats"
-Cohesion: 0.11
-Nodes (13): App, LaunchWarmup, Any, String, NestZoneApp, View, KeychainTokenStore, Lookup (+5 more)
+Cohesion: 0.20
+Nodes (9): Any, String, KeychainTokenStore, Lookup, absent, present, unreadable, PrimedLookup (+1 more)
 
 ### Community 166 - "Delegate"
 Cohesion: 0.15
@@ -1350,76 +1353,76 @@ Cohesion: 0.20
 Nodes (14): Holiday, MonthDay, DateInterval, Family, Bool, Calendar, Date, Decor (+6 more)
 
 ### Community 169 - "schema.ts"
-Cohesion: 0.14
-Nodes (22): Bark, Crop, CropKind, lemon, olive, pom, Crown, Flower (+14 more)
+Cohesion: 0.15
+Nodes (20): Bark, Crop, CropKind, lemon, olive, pom, Flower, FlowerKind (+12 more)
 
 ### Community 170 - "README.md"
-Cohesion: 0.05
-Nodes (78): BudgetID, Comparable, Bill, BillCycle, biweekly, monthly, once, quarterly (+70 more)
+Cohesion: 0.04
+Nodes (82): BudgetID, Hashable, Bill, BillCycle, biweekly, monthly, once, quarterly (+74 more)
 
 ### Community 171 - "State"
 Cohesion: 0.08
 Nodes (33): CompanionFeature, CompanionFeature.State, LabAction, command, latency, look, members, moment (+25 more)
 
 ### Community 172 - "HomeView"
-Cohesion: 0.16
-Nodes (18): Category, Category, cleaning, groceries, household, other, ShoppingItem, Bool (+10 more)
+Cohesion: 0.07
+Nodes (36): Category, Category, cleaning, groceries, household, other, CodingKeys, category (+28 more)
 
 ### Community 173 - "Action"
 Cohesion: 0.04
-Nodes (58): AuthHero, HaveBadge, Hop, LockBadge, Price, PriceTag, ShopStage, StageWell (+50 more)
+Nodes (58): AuthHero, picker, CurrencyPicker, LegacyReadabilityLab, ReadabilityLab, LabCompanionSection, LabModeSection, LabPresetsSection (+50 more)
 
 ### Community 174 - "MainFeature"
-Cohesion: 0.22
-Nodes (9): CanopyAnchors, Path, Pieces, Still, Tier, CGPoint, Color, Gradient (+1 more)
+Cohesion: 0.23
+Nodes (10): Crown, Path, Pieces, Shapes, Still, Tier, CGPoint, Color (+2 more)
 
 ### Community 175 - "Recipe"
-Cohesion: 0.06
-Nodes (40): assertParticipant(), create, listByHome, pin, rename, unpin, assertAuthor(), assertParticipant() (+32 more)
+Cohesion: 0.03
+Nodes (103): assertParticipant(), create, listByHome, pin, rename, unpin, ping, clear (+95 more)
 
 ### Community 176 - "SpendCategory"
 Cohesion: 0.24
 Nodes (7): EventHistorySheet, EventHistoryFeature, Color, EventHistory, LocalizedStringResource, StoreOf, String
 
 ### Community 177 - "Kind"
-Cohesion: 0.04
-Nodes (68): mayImport(), ping, accounts, activity, activityCategories, allUpdates, anyAdminId(), badge (+60 more)
+Cohesion: 0.05
+Nodes (38): mayImport(), accounts, activity, activityCategories, allUpdates, anyAdminId(), badge, cachedReleaseCheck (+30 more)
 
 ### Community 178 - "MainFeature"
-Cohesion: 0.13
-Nodes (11): FinanceTests, BillID, CalendarMonth, Duration, Expense, ExpenseComposerFeature, ExpenseID, FinanceFeature (+3 more)
+Cohesion: 0.12
+Nodes (12): FinanceTests, BillID, CalendarMonth, Expense, ExpenseComposerFeature, ExpenseID, FinanceFeature, FinanceSummary (+4 more)
 
 ### Community 179 - "KeyboardDismisser"
-Cohesion: 0.12
-Nodes (16): CodingKeys, cookTime, created, createdBy, difficulty, homeID, id, image (+8 more)
+Cohesion: 0.08
+Nodes (29): Difficulty, CodingKeys, cookTime, created, createdBy, difficulty, homeID, id (+21 more)
 
 ### Community 180 - "Action"
-Cohesion: 0.14
-Nodes (16): ActivityCategoryCounts, ActivityPage, activityArgs(), DependencyValues, InboxClient, InboxBadge, ActivityCategory, AppUpdate (+8 more)
+Cohesion: 0.10
+Nodes (33): deliverFirstRun(), deliverPendingTap(), endSession(), findMissingHomes(), forgetHomes(), listenForDeviceToken(), presentPendingInvite(), resetInviteClosing() (+25 more)
 
 ### Community 181 - "TaskEdit"
 Cohesion: 0.11
 Nodes (18): Action, alert, authorsResolved, binding, colorSelected, composeTapped, deleteFailed, deleteTapped (+10 more)
 
 ### Community 182 - "HomesClient"
-Cohesion: 0.13
-Nodes (14): Auth/JWKS tunnel fix (2026‑06‑19) — required for sign‑in to work, Auth replaced: Sign in with Apple only (2026‑09‑03), Cleanup done in the same pass (2026‑09‑10), Data cleanup + indexing (2026‑09‑03, deployed), Host move (2026‑09‑10): zeynepmakine → instance‑20260910‑1151, NestZone backend — Convex deploy & data‑import runbook, Not errors, despite looking like one, Notes (+6 more)
+Cohesion: 0.12
+Nodes (15): Auth/JWKS tunnel fix (2026‑06‑19) — required for sign‑in to work, Auth replaced: Sign in with Apple only (2026‑09‑03), Cleanup done in the same pass (2026‑09‑10), Data cleanup + indexing (2026‑09‑03, deployed), Host move (2026‑09‑10): zeynepmakine → instance‑20260910‑1151, NestZone backend — Convex deploy & data‑import runbook, Not errors, despite looking like one, Notes (+7 more)
 
 ### Community 183 - "ManageHomesFeature.swift"
 Cohesion: 0.09
 Nodes (30): Carrier, Coverage, Carrier, CodingKeys, carriedBy, coverage, enforced, expiresAt (+22 more)
 
 ### Community 184 - "State"
-Cohesion: 0.09
-Nodes (31): Limb, PadBatch, PadSpec, PlantPainter, Foliage, PlantPainter, Run, Foliage (+23 more)
+Cohesion: 0.13
+Nodes (23): Limb, PadBatch, PadSpec, PlantPainter, Foliage, MossArt, PlantPainter, Stem (+15 more)
 
 ### Community 185 - "FinanceFeature"
-Cohesion: 0.10
-Nodes (20): BindableAction, Action, areaTapped, assigneeTapped, binding, categoryTapped, delegate, failed (+12 more)
+Cohesion: 0.14
+Nodes (14): Action, areaTapped, assigneeTapped, binding, categoryTapped, delegate, failed, moreToggled (+6 more)
 
 ### Community 186 - "Community 186"
-Cohesion: 0.09
-Nodes (30): House, JarEntry, Card, Cards, CompanionPayload, Current, House, JarEntry (+22 more)
+Cohesion: 0.05
+Nodes (51): PushResult, Decodable, House, JarEntry, Card, Cards, CompanionPayload, Current (+43 more)
 
 ### Community 187 - ".send"
 Cohesion: 0.07
@@ -1430,56 +1433,56 @@ Cohesion: 0.15
 Nodes (18): Between, Seed, TreeArt, TreeCore, Bool, Canopy, Color, Double (+10 more)
 
 ### Community 189 - "Community 189"
-Cohesion: 0.18
-Nodes (11): CancelID, authState, currentUser, deviceRegistration, deviceToken, foreground, joinDeadline, purchasesIdentity (+3 more)
+Cohesion: 0.17
+Nodes (12): CancelID, authState, currentUser, deviceRegistration, deviceToken, foreground, joinDeadline, purchasesIdentity (+4 more)
 
 ### Community 190 - "State"
 Cohesion: 0.12
 Nodes (23): CreateMovieListFeature, MovieListFeature, AddMoviesSheet, CreateMovieListSheet, ListChip, ListRow, MovieInfoSheet, MovieListView (+15 more)
 
 ### Community 191 - "Delegate"
-Cohesion: 0.07
-Nodes (30): Action, AlertState, Bool, Destination, HouseholdKind, Alert, confirmSignOut, Delegate (+22 more)
+Cohesion: 0.11
+Nodes (19): Action, AlertState, Bool, Destination, HouseholdKind, Mode, firstRun, preview (+11 more)
 
 ### Community 192 - "Community 192"
-Cohesion: 0.11
-Nodes (18): Color, LocalizedStringResource, Alert, confirmDelete, confirmQuit, Delegate, decideDinner, openEvent (+10 more)
+Cohesion: 0.12
+Nodes (15): Color, LocalizedStringResource, Alert, confirmDelete, confirmQuit, Delegate, decideDinner, openEvent (+7 more)
 
 ### Community 193 - "ConfirmationDialogState"
 Cohesion: 0.13
 Nodes (15): SeedLook, acorn, bark, bulb, cone, cutting, dot, flat (+7 more)
 
 ### Community 194 - "CalendarView"
-Cohesion: 0.09
-Nodes (39): Arc, BalanceBars, Bill, Bill.Urgency, BillCycle, BudgetProgress.Health, BudgetRing, ConfettiBurst (+31 more)
+Cohesion: 0.07
+Nodes (47): Animatable, HouseJar, JarCanvas, Arc, BalanceBars, Bill, Bill.Urgency, BillCycle (+39 more)
 
 ### Community 195 - "Cuisine"
 Cohesion: 0.10
 Nodes (20): Action, alert, binding, cancelTapped, composer, delegate, deleteTapped, editTapped (+12 more)
 
 ### Community 196 - "Action"
-Cohesion: 0.15
-Nodes (9): CaptureFeature, CaptureDate, CaptureDraft, Date, Duration, Effect, EventKind, ReducerOf (+1 more)
+Cohesion: 0.12
+Nodes (16): CompanionHouse, CompanionMath, Mood, bright, content, dozing, thirsty, Bool (+8 more)
 
 ### Community 197 - "Community 197"
 Cohesion: 0.05
 Nodes (40): Action, alert, backgroundTapped, binding, blockFailed, blockSenderTapped, blockTapped, copyTapped (+32 more)
 
 ### Community 198 - "crons.ts"
-Cohesion: 0.08
-Nodes (27): StickyColor, blue, green, orange, pink, purple, red, yellow (+19 more)
+Cohesion: 0.06
+Nodes (37): StickyColor, blue, green, orange, pink, purple, red, yellow (+29 more)
 
 ### Community 199 - "ChoiceCard"
-Cohesion: 0.08
-Nodes (26): Action, alert, binding, contributionsUpdated, loadFailed, task, Alert, CancelID (+18 more)
+Cohesion: 0.21
+Nodes (11): CancelID, contributions, State, Action, AlertState, ContributionWindow, Effect, HomeContributions (+3 more)
 
 ### Community 200 - "NewShoppingItem"
-Cohesion: 0.10
-Nodes (26): DependencyValues, EventEdit, EventsClient, StockUpResult, async, AsyncThrowingStream, Bool, ConvexEncodable (+18 more)
+Cohesion: 0.12
+Nodes (16): DependencyValues, EventsClient, StockUpResult, async, AsyncThrowingStream, Double, Error, EventHistory (+8 more)
 
 ### Community 201 - "PhotoZoom"
-Cohesion: 0.10
-Nodes (17): AnyShapeStyle, StatTile, View, Bool, Color, Int, LocalizedStringResource, String (+9 more)
+Cohesion: 0.08
+Nodes (23): AnyShapeStyle, StatTile, ProPreview, Bool, Color, Int, LocalizedStringResource, String (+15 more)
 
 ### Community 202 - "CancelID"
 Cohesion: 0.24
@@ -1490,12 +1493,12 @@ Cohesion: 0.11
 Nodes (23): AuthGate, async, Bool, CheckedContinuation, Duration, Error, Int, Never (+15 more)
 
 ### Community 204 - "AuthFeature.swift"
-Cohesion: 0.12
-Nodes (17): BarkMark, Cluster, Bool, Box, Clump, Fallen, Fruit, Limb (+9 more)
+Cohesion: 0.13
+Nodes (21): escapeHtml(), http, invitePage(), inviteRoute(), create, inviteFor(), preview, publicUserValidator (+13 more)
 
 ### Community 205 - "Community 205"
-Cohesion: 0.08
-Nodes (25): CodingKeys, above, album, careDays, colour, current, ground, holidays (+17 more)
+Cohesion: 0.05
+Nodes (41): CodingKeys, above, album, careDays, colour, current, ground, holidays (+33 more)
 
 ### Community 206 - "CoreLogicTests"
 Cohesion: 0.17
@@ -1510,8 +1513,8 @@ Cohesion: 0.07
 Nodes (36): DependencyValues, Kind, monthly, yearly, PurchasesIdentity, RevenueCat.SubscriptionPeriod, RevenueCatConfig, PlusEntitlement (+28 more)
 
 ### Community 209 - "Urgency"
-Cohesion: 0.19
-Nodes (15): DayLabels, DayTimeline, Entry, EventRow, Key, Placed, AvatarStack, EventOccurrence (+7 more)
+Cohesion: 0.12
+Nodes (27): CountdownText, DayCell, DayLabels, DayTimeline, Entry, EventRow, Key, Placed (+19 more)
 
 ### Community 210 - "Delegate"
 Cohesion: 0.21
@@ -1526,15 +1529,15 @@ Cohesion: 0.15
 Nodes (12): Data model: what the seed decides (`build(seed, species)`), Direction A: Soft canopy, Drawing order and batching (one frame, `drawTree`), Growth, Measured draw calls (fill + stroke per frame, tree only), Mood mapping (exact), Motion model (prototype only; the app will use the GPU shader), Per-species parameters (+4 more)
 
 ### Community 213 - "SymbolBounceModifier"
-Cohesion: 0.14
-Nodes (15): CalendarView, RSVPTaps, AvatarStack, Bool, CalendarFeature, CGRect, EventOccurrence, Gesture (+7 more)
+Cohesion: 0.07
+Nodes (31): CalendarView, FaceZoom, FaceZoomTransition, PivotScale, RSVPTaps, SharedItemRow, Bool, SharedBusyItem (+23 more)
 
 ### Community 214 - "Delegate"
-Cohesion: 0.10
-Nodes (22): Action, AlertState, AppLanguage, AppTheme, BlockedPerson, Bool, CalendarCopyMode, Destination (+14 more)
+Cohesion: 0.11
+Nodes (21): Action, AlertState, AppLanguage, AppTheme, BlockedPerson, Bool, CalendarCopyMode, Destination (+13 more)
 
 ### Community 215 - "CancelID"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (6): CompanionTests, Calendar, Date, Holiday, Int, String
 
 ### Community 216 - "UndoToast"
@@ -1542,16 +1545,16 @@ Cohesion: 0.07
 Nodes (28): Action, deferredOpen, delegate, path, screen, segmentPicked, statsTapped, CancelID (+20 more)
 
 ### Community 217 - "IssueComposerFeature"
-Cohesion: 0.18
-Nodes (12): HolidayCache, Moment, Start, Bool, CalendarDay, Companion, CompanionHouse, Date (+4 more)
+Cohesion: 0.13
+Nodes (8): ConfirmationDialogState, EventComposerFeature, RecipePickerFeature, CalendarCopyMode, ProStatus, ReducerOf, Self, EventComposerTests
 
 ### Community 218 - "InboxAdminFeature"
-Cohesion: 0.02
-Nodes (110): Alert, State, AvatarSubject, Delegate, chose, deleted, saved, Alert (+102 more)
+Cohesion: 0.01
+Nodes (133): PreviewStart, firstWin, paywall, plus, tour, AvatarSubject, AuthStatus, authenticated (+125 more)
 
 ### Community 219 - "Community 219"
-Cohesion: 0.18
-Nodes (10): Duration, ProStatus, RecipeHandoffTests, HouseTask, Int, RouteStack, TaskList, TestClock (+2 more)
+Cohesion: 0.09
+Nodes (15): GarlandStyle, crescents, flags, hearts, lanterns, papel, shamrocks, PotStyle (+7 more)
 
 ### Community 220 - "CancelID"
 Cohesion: 0.16
@@ -1574,12 +1577,12 @@ Cohesion: 0.24
 Nodes (10): Action, AlertState, Bool, Destination, HomeID, IdentifiedArrayOf, Note, String (+2 more)
 
 ### Community 225 - ".alert"
-Cohesion: 0.11
-Nodes (26): Decor, DecorItem, DecorItem.Kind, Holiday.Family, Holiday.ID, Mood, OneLineUnlessAccessibility, Price (+18 more)
+Cohesion: 0.13
+Nodes (22): Decor, DecorItem, DecorItem.Kind, Holiday.Family, Holiday.ID, Mood, Price, ShopItem (+14 more)
 
 ### Community 226 - "HomeStats"
-Cohesion: 0.10
-Nodes (11): DinnerFeature, ReducerOf, Duration, ReducerOf, Self, DinnerTests, NowFeatureTests, RecipeShoppingTests (+3 more)
+Cohesion: 0.11
+Nodes (11): AlertState, DinnerFeature, ReducerOf, Self, Duration, ReducerOf, Self, DinnerTests (+3 more)
 
 ### Community 227 - "AppSettings.swift"
 Cohesion: 0.12
@@ -1599,7 +1602,7 @@ Nodes (24): AnswerBadge, AnswerButton, CardVote, Portrait, VoteCloses, VoteOpen,
 
 ### Community 231 - "StepDuration"
 Cohesion: 0.08
-Nodes (23): AuthClient, DependencyValues, APNSEnvironment, DependencyValues, DevicesClient, async, AsyncStream, AsyncThrowingStream (+15 more)
+Nodes (23): AppleCredential, AuthClient, DependencyValues, APNSEnvironment, DependencyValues, DevicesClient, async, AsyncStream (+15 more)
 
 ### Community 232 - "Community 232"
 Cohesion: 0.12
@@ -1614,12 +1617,12 @@ Cohesion: 0.24
 Nodes (7): ManageHomesSheet, ManageHomesFeature, Bool, Home, LocalizedStringResource, StoreOf, String
 
 ### Community 235 - "Community 235"
-Cohesion: 0.70
-Nodes (4): PhotoCompressionPlan, Bool, CGFloat, Int
+Cohesion: 0.31
+Nodes (5): PhotoCompressionPlan, CoreGraphics, Bool, CGFloat, Int
 
 ### Community 236 - "Scope"
-Cohesion: 0.13
-Nodes (19): HedgehogGeometry, Path, Row, SpineField, Blade, PlantPainter, Bool, CGPoint (+11 more)
+Cohesion: 0.11
+Nodes (23): HedgehogGeometry, Path, Row, SpineField, Blade, PlantPainter, Bool, CGPoint (+15 more)
 
 ### Community 237 - "AvatarSourceSheet"
 Cohesion: 0.24
@@ -1634,8 +1637,8 @@ Cohesion: 0.07
 Nodes (18): ManageHomesFeature, ProStatus, ReducerOf, Self, ReducerOf, Self, AccountDeletionTests, ManageHomesTests (+10 more)
 
 ### Community 240 - "PollCandidate"
-Cohesion: 0.07
-Nodes (42): Bloom, cactus, daisy, lavender, none, orchid, peony, pumpkin (+34 more)
+Cohesion: 0.06
+Nodes (47): Bloom, cactus, daisy, lavender, none, orchid, peony, pumpkin (+39 more)
 
 ### Community 241 - "Community 241"
 Cohesion: 0.29
@@ -1666,12 +1669,12 @@ Cohesion: 0.18
 Nodes (12): State, Action, AlertState, AppLanguage, AppUpdate, AppUpdateID, Bool, IdentifiedArrayOf (+4 more)
 
 ### Community 248 - "CancelID"
-Cohesion: 0.12
-Nodes (19): ActivitySection, State, Action, ActivityCategory, ActivityRun, ActivitySection, AlertState, AppUpdate (+11 more)
+Cohesion: 0.15
+Nodes (15): State, Action, ActivityCategory, ActivitySection, AlertState, AppUpdate, Bool, HomeID (+7 more)
 
 ### Community 249 - ".newestFirst"
-Cohesion: 0.08
-Nodes (28): DuckGeometry, DuckNeck, DuckStages, DuckGrowth, Path, Plumage, DuckNeck, weight (+20 more)
+Cohesion: 0.17
+Nodes (12): DuckNeck, DuckStages, DuckGrowth, DuckNeck, CritterPlan, Int, Path, CGSize (+4 more)
 
 ### Community 250 - "MovieList.Kind"
 Cohesion: 0.08
@@ -1691,11 +1694,11 @@ Nodes (12): HouseStatsGrid, HouseStatTile, events, issues, messages, notes, shop
 
 ### Community 255 - "HomeStats"
 Cohesion: 0.04
-Nodes (95): UserID, CurrencyTotal, String, LinkedExpense, LinkedItem, MenuRecipe, CalendarDay, CurrencyTotal (+87 more)
+Nodes (91): UserID, Codable, Graduate, CurrencyTotal, String, LinkedExpense, LinkedItem, MenuRecipe (+83 more)
 
 ### Community 256 - "CancelID"
 Cohesion: 0.09
-Nodes (21): LabelStyle, SettingsRowButtonStyle, SettingsRowLabelStyle, Tone, caution, destructive, regular, View (+13 more)
+Nodes (22): LabelStyle, SettingsRowButtonStyle, SettingsRowLabelStyle, Tone, caution, destructive, regular, View (+14 more)
 
 ### Community 257 - "TMDbImageWidth"
 Cohesion: 0.33
@@ -1714,36 +1717,36 @@ Cohesion: 0.11
 Nodes (19): CodingKeys, created, entityType, externalID, genre, homeID, id, isYes (+11 more)
 
 ### Community 261 - "IssuesFeature"
-Cohesion: 0.23
+Cohesion: 0.24
 Nodes (14): Blob, Blob, ClumpArt, CrownKey, Key, LeafArt, PomegranateCrown, Canopy (+6 more)
 
 ### Community 262 - "ArchiveRow"
-Cohesion: 0.13
-Nodes (12): Bloom, MagnoliaPainter, Double, GraphicsContext, Int, TreeCore, Canopy, Double (+4 more)
+Cohesion: 0.14
+Nodes (11): Bloom, MagnoliaPainter, Double, GraphicsContext, Int, TreeCore, Canopy, Double (+3 more)
 
 ### Community 263 - "Community 263"
-Cohesion: 0.20
-Nodes (16): BloomArt, BloomSpec, ClumpBloom, Key, Path, Shape, azalea, sakura (+8 more)
+Cohesion: 0.15
+Nodes (17): BloomArt, BloomSpec, ClumpBloom, Key, Path, Shape, azalea, sakura (+9 more)
 
 ### Community 264 - "String"
 Cohesion: 0.10
 Nodes (19): Alert, CalendarFeature.Destination.State, CancelID, events, ownShare, sharers, undo, Delegate (+11 more)
 
 ### Community 265 - "EventDetailFeature.swift"
-Cohesion: 0.11
-Nodes (19): Codable, HomeStats, Decoder, Int, Bool, Decoder, HomeID, LocalizedStringResource (+11 more)
+Cohesion: 0.14
+Nodes (15): Bool, Decoder, HomeID, LocalizedStringResource, DockMode, addOnly, always, automatic (+7 more)
 
 ### Community 266 - "KeychainTokenStore"
-Cohesion: 0.08
-Nodes (23): Action, alert, binding, createTapped, destination, homeSelected, homesFailed, homesUpdated (+15 more)
+Cohesion: 0.06
+Nodes (31): Action, alert, binding, createTapped, destination, homeSelected, homesFailed, homesUpdated (+23 more)
 
 ### Community 267 - "Section"
 Cohesion: 0.17
 Nodes (16): Bench, FakeNestieServer, AsyncStream, AsyncThrowingStream, CompanionClient, CompanionPayload, Date, Error (+8 more)
 
 ### Community 268 - "CancelID"
-Cohesion: 0.19
-Nodes (12): AppError, Buy, CompanionFeature, ShortNote, CompanionServed, AppError, BuyOutcome, Coins (+4 more)
+Cohesion: 0.09
+Nodes (23): Delegate, acceptDinnerSuggestion, addChore, decideDinner, makeOccasion, notificationsEnabled, openCalendar, openContributions (+15 more)
 
 ### Community 269 - ".userNotificationCenter"
 Cohesion: 0.14
@@ -1758,8 +1761,8 @@ Cohesion: 0.17
 Nodes (17): ComposeRecipeFeature, Binding, Int, LocalizedStringResource, Recipe, StoreOf, String, Void (+9 more)
 
 ### Community 272 - "l10n_tool.py"
-Cohesion: 0.10
-Nodes (26): BudgetEditorFeature, AmountField, BillComposerSheet, BudgetEditorSheet, ComposerToolbar, ExpenseComposerSheet, FinanceDestinations, InlineError (+18 more)
+Cohesion: 0.09
+Nodes (25): BudgetEditorFeature, AmountField, BillComposerSheet, BudgetEditorSheet, ComposerToolbar, ExpenseComposerSheet, FinanceDestinations, InlineError (+17 more)
 
 ### Community 273 - "AppLanguage"
 Cohesion: 0.16
@@ -1770,16 +1773,16 @@ Cohesion: 0.13
 Nodes (17): CancelID, create, notice, status, timer, InviteFeature, ShareItem, State (+9 more)
 
 ### Community 275 - "CancelID"
-Cohesion: 0.08
-Nodes (44): AmountReader, Anchor, CaptureAmount, CaptureConfidence, none, strong, weak, CaptureDate (+36 more)
+Cohesion: 0.07
+Nodes (53): AmountReader, Anchor, CaptureAmount, CaptureConfidence, none, strong, weak, CaptureDate (+45 more)
 
 ### Community 276 - "StatTile"
 Cohesion: 0.17
 Nodes (13): FamilyGroup, Filter, all, celebrating, family, HolidaysView, HolidayBoard, Bool (+5 more)
 
 ### Community 277 - "AppLanguage"
-Cohesion: 0.01
-Nodes (109): AvatarInitials, AvatarPickerFace, AvatarSourceRow, AvatarSourceSheet, AvatarViewerBar, CropCircleMask, BlockedPeopleFeature, CalendarAccessExplainer (+101 more)
+Cohesion: 0.02
+Nodes (99): AvatarInitials, AvatarPickerFace, AvatarSourceRow, AvatarSourceSheet, AvatarViewerBar, CropCircleMask, BlockedPeopleFeature, CalendarAccessExplainer (+91 more)
 
 ### Community 278 - "EventComposerFeature.swift"
 Cohesion: 0.06
@@ -1794,8 +1797,8 @@ Cohesion: 0.31
 Nodes (8): User, Bool, Decoder, HomeID, String, Timestamp, URL, UserID
 
 ### Community 282 - "GlanceClause"
-Cohesion: 0.07
-Nodes (43): CritterPainter, GraphicsContext, CritterLook, Bool, CGPoint, GraphicsContext, Path, RGB (+35 more)
+Cohesion: 0.08
+Nodes (38): CritterPainter, GraphicsContext, CritterLook, UInt32, RGB, CGPoint, Double, GraphicsContext (+30 more)
 
 ### Community 283 - "Chip"
 Cohesion: 0.50
@@ -1810,24 +1813,24 @@ Cohesion: 0.12
 Nodes (18): State, DinnerDecision, Action, AlertState, Bool, Cuisine, Date, DinnerCandidate (+10 more)
 
 ### Community 286 - "InboxFeature.swift"
-Cohesion: 0.50
-Nodes (4): CancelID, detail, polls, recipes
+Cohesion: 0.18
+Nodes (11): OwlStages, BirdGeometry, OwlGrowth, CritterPlan, Path, CGSize, CritterPlan, Double (+3 more)
 
 ### Community 287 - "Note"
 Cohesion: 0.14
 Nodes (18): CodingKeys, body, color, created, createdBy, homeID, id, image (+10 more)
 
 ### Community 288 - "PushRegistration"
-Cohesion: 0.27
-Nodes (7): CanopyPainter, Mood, RGB, Tones, CGColor, ClosedRange, Double
+Cohesion: 0.24
+Nodes (8): CanopyAnchors, CanopyPainter, Mood, RGB, Tones, CGColor, ClosedRange, Double
 
 ### Community 289 - "GarlandStyle"
 Cohesion: 0.09
 Nodes (20): Effect, ReducerOf, Self, Action, alert, delegate, flush, groupToggled (+12 more)
 
 ### Community 291 - "CancelID"
-Cohesion: 0.15
-Nodes (8): IssuesFeature, Bool, Duration, Effect, HouseIssue, ProStatus, ReducerOf, Self
+Cohesion: 0.22
+Nodes (6): IssuesFeature, Bool, Duration, ProStatus, ReducerOf, Self
 
 ### Community 292 - "Community 292"
 Cohesion: 0.10
@@ -1838,12 +1841,12 @@ Cohesion: 0.07
 Nodes (27): 10. Fruit in the foliage (round 2), 11. The cutaway (round 2), 12. What made the redraw cheap (round 2), 13. Plants (round A), 14. One engine, five more trees (round 3), 15. Plants (round B), 16. Decorations, scenes and things to wear (round 4), 17. Colourways (round 5) (+19 more)
 
 ### Community 294 - "UndoToast"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (14): AvatarPickerButton, Editing, Handover, AvatarSource, AvatarSubject, Bool, CGFloat, Data (+6 more)
 
 ### Community 295 - "DayPart"
-Cohesion: 0.17
-Nodes (13): CaptureKind, CaptureOutcome, CaptureView, CaptureAmount, Bool, CaptureDate, CaptureFeature, Color (+5 more)
+Cohesion: 0.09
+Nodes (24): CaptureKind, CaptureOutcome, CaptureView, CaptureAmount, layout, FlowLayout, Row, Layout (+16 more)
 
 ### Community 296 - "ChoiceCard"
 Cohesion: 0.27
@@ -1862,8 +1865,8 @@ Cohesion: 0.20
 Nodes (13): HostedSheetContent, PaywallHost, PaywallHosts, View, Binding, Bool, Content, Int (+5 more)
 
 ### Community 300 - "CatalogClient.swift"
-Cohesion: 0.07
-Nodes (40): AppView, CapturedToast, DockOffToast, HubModule, LaunchView, MainView, NowSheets, OfflineView (+32 more)
+Cohesion: 0.08
+Nodes (37): AppView, CapturedToast, DockOffToast, HubModule, LaunchView, MainView, NowSheets, OfflineView (+29 more)
 
 ### Community 301 - "PhotoCompressionPlan"
 Cohesion: 0.43
@@ -1882,8 +1885,8 @@ Cohesion: 0.29
 Nodes (5): ReducerOf, Self, TaskCompletion, TaskArchiveFeatureTests, TaskArchiveFeature
 
 ### Community 305 - "ClearTarget"
-Cohesion: 0.13
-Nodes (18): DeviceCalendarClient, DeviceCalendarStore, ObserverBox, EKEvent, EKRecurrenceRule, EKSource, EventKit, CGColor (+10 more)
+Cohesion: 0.15
+Nodes (16): DeviceCalendarClient, DeviceCalendarStore, EKEvent, EKRecurrenceRule, EKSource, EventKit, CGColor, Date (+8 more)
 
 ### Community 306 - "Delegate"
 Cohesion: 0.30
@@ -1906,20 +1909,20 @@ Cohesion: 0.29
 Nodes (9): GlassCard, GlassCardSurface, GlassGroup, Metrics, View, Bool, CGFloat, Color (+1 more)
 
 ### Community 311 - "Scope"
-Cohesion: 0.09
-Nodes (23): Action, AlertState, Bool, HomeID, Set, TaskArchive, TaskCompletion, TaskID (+15 more)
+Cohesion: 0.21
+Nodes (10): Action, AlertState, Bool, HomeID, Set, TaskArchive, TaskCompletion, TaskID (+2 more)
 
 ### Community 312 - "TaskArchive"
-Cohesion: 0.12
-Nodes (16): Kind, buy, care, chore, dinner, event, fix, graduation (+8 more)
+Cohesion: 0.16
+Nodes (14): Calendar, CalendarCopyChoices, Copy, House, Owner, SharedCopyMap, Bool, Date (+6 more)
 
 ### Community 313 - "Scope"
 Cohesion: 0.11
 Nodes (19): Route, calendar, calendarSettings, contributions, eventDetail, finance, issueDetail, issues (+11 more)
 
 ### Community 314 - ".alert"
-Cohesion: 0.09
-Nodes (20): picker, LabCompanionSection, LabHouseReader, LabSpeciesPicker, View, CompanionFeature, PretendState, StoreOf (+12 more)
+Cohesion: 0.18
+Nodes (11): LabHouseReader, LabSpeciesPicker, View, Binding, CompanionFeature, Content, Int, PretendState (+3 more)
 
 ### Community 315 - ".recordingAvatars"
 Cohesion: 0.13
@@ -1930,8 +1933,8 @@ Cohesion: 0.07
 Nodes (30): MessageBubble, ChatSearchBar, ChatView, ConversationRow, MessagesStack, MessagesView, NewConversationSheet, PinnedBar (+22 more)
 
 ### Community 317 - "Palette"
-Cohesion: 0.22
-Nodes (11): LeafBatch, LeafShape, Path, Spec, Bool, CGPoint, Double, GraphicsContext (+3 more)
+Cohesion: 0.09
+Nodes (31): Kind, broad, heart, leaflet, lobed, mint, monstera0, monstera1 (+23 more)
 
 ### Community 318 - "Sparkline"
 Cohesion: 0.33
@@ -1946,8 +1949,8 @@ Cohesion: 0.25
 Nodes (6): Events, FakeTransaction, SparkleSettlementTests, Bool, String, TopUpOutcome
 
 ### Community 321 - "DayPart"
-Cohesion: 0.12
-Nodes (21): CalendarMirrorClient, DependencyValues, MirrorRequest, MirrorSummary, Notification.Name, notification, AsyncStream, Bool (+13 more)
+Cohesion: 0.15
+Nodes (20): CalendarMirrorClient, DependencyValues, MirrorRequest, Notification.Name, notification, AsyncStream, Bool, CalendarCopyMode (+12 more)
 
 ### Community 322 - "ArchiveRow"
 Cohesion: 0.14
@@ -1975,7 +1978,7 @@ Nodes (5): client, data, dataDir, __dir, wipe
 
 ### Community 328 - "ComposeTaskFeature"
 Cohesion: 0.08
-Nodes (27): AnimatedNumber, AnyTransition, AppearModifier, ButtonStyle, DrawInModifier, DustEffect, DustTransition, Motion (+19 more)
+Nodes (28): AnimatedNumber, AnyTransition, AppearModifier, ButtonStyle, DrawInModifier, DustEffect, DustTransition, Motion (+20 more)
 
 ### Community 329 - ".alert"
 Cohesion: 0.25
@@ -1994,20 +1997,20 @@ Cohesion: 0.11
 Nodes (18): 10. Life stages (the mammal pets), 1. One light, from the sky, 2. Proportions per stage, 3. Eye construction, 4. Fur treatment, 5. Mood acting, 6. Idle motion budget, 7. Performance budget (+10 more)
 
 ### Community 333 - "AlertState"
-Cohesion: 0.34
-Nodes (8): Blossom, Fallen, Fruit, Grower, Limb, Spark, Ink, Int
+Cohesion: 0.29
+Nodes (9): Blossom, Fallen, Fruit, Grower, Limb, Spark, Ink, Int (+1 more)
 
 ### Community 334 - "Alert"
-Cohesion: 0.25
-Nodes (8): ASAuthorization, AuthView, AuthFeature, AppleCredential, String, Error, Result, StoreOf
+Cohesion: 0.17
+Nodes (16): DependencyValues, SharedCopyClient, SharedCopyOwner, SharedCopyRequest, SharedCopySummary, Bool, Date, DeviceCalendarClient (+8 more)
 
 ### Community 335 - "Alert"
 Cohesion: 0.13
 Nodes (17): PretendPreset, brokeJar, decoratedRooftopAtNight, finaleReady, growing, newHouse, readyTreeOnChristmasEve, thirstyPetAtNight (+9 more)
 
 ### Community 336 - "Community 336"
-Cohesion: 0.15
-Nodes (13): Alert, confirmEndRound, AlertState, Cuisine, Delegate, finished, MealPlan.Kind, Source (+5 more)
+Cohesion: 0.17
+Nodes (11): Alert, confirmEndRound, CancelID, detail, polls, recipes, Delegate, finished (+3 more)
 
 ### Community 337 - "Community 337"
 Cohesion: 0.40
@@ -2022,16 +2025,16 @@ Cohesion: 0.13
 Nodes (14): last_change(), main(), CompanionClient, DependencyValues, PretendHouseKey, PretendRoute, AppError, AsyncThrowingStream (+6 more)
 
 ### Community 340 - "Community 340"
-Cohesion: 0.50
-Nodes (4): CancelID, board, handoff, undo
+Cohesion: 0.25
+Nodes (7): CancelID, board, handoff, members, undo, User, UserID
 
 ### Community 341 - "Community 341"
 Cohesion: 0.32
 Nodes (4): ReducerOf, Self, AlertState, ComposeRecipeFeature
 
 ### Community 342 - "Community 342"
-Cohesion: 0.14
-Nodes (14): DependencyValues, PurchaseOutcome, added, cancelled, pending, preview, SparkleStoreClient, AsyncStream (+6 more)
+Cohesion: 0.10
+Nodes (20): Art, critter, duckling, plant, sketch, tree, Coins, Kind (+12 more)
 
 ### Community 343 - "Community 343"
 Cohesion: 0.60
@@ -2042,36 +2045,36 @@ Cohesion: 0.36
 Nodes (5): FrameMeter, CADisplayLink, CFTimeInterval, Int, UInt64
 
 ### Community 345 - "Community 345"
-Cohesion: 0.10
-Nodes (20): Kind, broad, heart, leaflet, lobed, mint, monstera0, monstera1 (+12 more)
+Cohesion: 0.19
+Nodes (13): Path, Plumage, weight, CGPoint, CGRect, CGSize, CritterPlan, Double (+5 more)
 
 ### Community 346 - "Community 346"
-Cohesion: 0.05
-Nodes (37): CatalogClient, DependencyValues, DependencyValues, NotesClient, DependencyValues, NotificationPrefsClient, DependencyValues, PollsClient (+29 more)
+Cohesion: 0.04
+Nodes (46): CatalogClient, DependencyValues, MovieDetails, DependencyValues, PollsClient, DependencyValues, DependencyValues, StatsClient (+38 more)
 
 ### Community 347 - "Community 347"
-Cohesion: 0.17
-Nodes (12): Binding, Fallback, IssueDetailView, Optional, Bool, HouseIssue, IssueDetailFeature, PhotosPickerItem (+4 more)
+Cohesion: 0.09
+Nodes (27): Hasher, Binding, Fallback, IssueDetailView, Optional, PlanRow, PlanState, active (+19 more)
 
 ### Community 348 - "Community 348"
 Cohesion: 0.20
 Nodes (10): Companion, DecorItem, Double, Int, Mood, SceneLayout, ScenePortrait, Species (+2 more)
 
 ### Community 349 - "Community 349"
-Cohesion: 0.13
-Nodes (22): HouseTask, Kind, cleaning, general, maintenance, shopping, Priority, high (+14 more)
+Cohesion: 0.17
+Nodes (12): Kind, cleaning, general, maintenance, shopping, Priority, high, low (+4 more)
 
 ### Community 350 - "Community 350"
 Cohesion: 0.19
 Nodes (15): Copy, MirrorPlanner, Bool, Calendar, Date, DeviceEventDraft, Double, EventOccurrence (+7 more)
 
 ### Community 352 - "Community 352"
-Cohesion: 0.15
-Nodes (15): Blossom, Canopy, Clump, Cut, Lobe, Bool, Clump, Fallen (+7 more)
+Cohesion: 0.16
+Nodes (14): Blossom, Canopy, Clump, Cut, Lobe, Bool, Clump, Fallen (+6 more)
 
 ### Community 353 - "Community 353"
-Cohesion: 0.40
-Nodes (4): InboxAdminFeature, InboxComposerFeature, ReducerOf, Self
+Cohesion: 0.18
+Nodes (10): Alert, confirmDelete, CancelID, updates, Delegate, saved, InboxAdminFeature, InboxComposerFeature (+2 more)
 
 ### Community 354 - "Community 354"
 Cohesion: 0.60
@@ -2090,24 +2093,24 @@ Cohesion: 0.15
 Nodes (13): CodingKeys, created, cuisine, date, event, homeID, id, kind (+5 more)
 
 ### Community 367 - "Community 367"
-Cohesion: 0.36
-Nodes (8): LeafShape, LeafVariegation, Bool, CGPoint, Double, Int, Path, PlantPlan
+Cohesion: 0.08
+Nodes (33): Kind, conifer, leafy, maple, PadArt, PadShape, LeafShape, LeafVariegation (+25 more)
 
 ### Community 368 - "Community 368"
 Cohesion: 0.09
 Nodes (20): ComposeTaskFeature, Strike, Strike, Content, TransitionPhase, Content, TransitionPhase, AnyTransition (+12 more)
 
 ### Community 369 - "Community 369"
-Cohesion: 0.22
-Nodes (10): FaceZoom, FaceZoomTransition, PivotScale, GeometryEffect, CGFloat, CGPoint, CGSize, Content (+2 more)
+Cohesion: 0.18
+Nodes (16): AddedCount, DependencyValues, NewShoppingItem, RecipeIngredients, ShoppingClient, async, AsyncThrowingStream, Double (+8 more)
 
 ### Community 370 - "Community 370"
 Cohesion: 0.16
 Nodes (12): DataScannerViewController, DataScannerViewControllerDelegate, Coordinator, QRScannerScreen, ScannerRepresentable, Context, Coordinator, LocalizedStringResource (+4 more)
 
 ### Community 371 - "Community 371"
-Cohesion: 0.12
-Nodes (20): CalendarMirrorFeature, Following, State, Bool, CalendarCopyMode, ClosedRange, Date, Double (+12 more)
+Cohesion: 0.08
+Nodes (31): Action, becameActive, calendarStoreChanged, occurrencesUpdated, overridesChanged, settingsChanged, syncDue, synced (+23 more)
 
 ### Community 372 - "Community 372"
 Cohesion: 0.19
@@ -2126,20 +2129,20 @@ Cohesion: 0.13
 Nodes (18): MessageMenuModel, EmojiGlyph, MessageBubble, MessageHandlers, AnyTransition, Bool, CGFloat, CGSize (+10 more)
 
 ### Community 377 - "Community 377"
-Cohesion: 0.11
-Nodes (18): Action, delegate, joined, joinFailed, joinTapped, notNowTapped, previewFailed, previewUpdated (+10 more)
+Cohesion: 0.09
+Nodes (21): Action, delegate, joined, joinFailed, joinTapped, notNowTapped, previewFailed, previewUpdated (+13 more)
 
 ### Community 378 - "Community 378"
-Cohesion: 0.12
-Nodes (18): CalendarGroup, Action, CalendarCopyMode, CalendarShareChoices, CalendarShareLevel, CalendarShareRow, ConfirmationDialogState, Date (+10 more)
+Cohesion: 0.11
+Nodes (19): CalendarGroup, Action, CalendarCopyMode, CalendarShareChoices, CalendarShareLevel, CalendarShareRow, ConfirmationDialogState, Date (+11 more)
 
 ### Community 379 - "Community 379"
 Cohesion: 0.20
 Nodes (9): LeafSpec, Path, Shape, glossy, lance, round, Double, Int (+1 more)
 
 ### Community 380 - "Community 380"
-Cohesion: 0.11
-Nodes (18): Color, LocalizedStringResource, ReducerOf, Self, Alert, confirmDelete, ComposeTaskFeature, Delegate (+10 more)
+Cohesion: 0.17
+Nodes (12): Color, LocalizedStringResource, Alert, confirmDelete, Delegate, openArchive, openContributions, Destination (+4 more)
 
 ### Community 381 - "Community 381"
 Cohesion: 0.14
@@ -2162,15 +2165,15 @@ Cohesion: 0.29
 Nodes (9): Crop, CGPoint, CGSize, Double, Int, Mood, Species, String (+1 more)
 
 ### Community 386 - "Community 386"
-Cohesion: 0.11
-Nodes (18): CodingKeys, category, created, createdBy, details, eventID, eventTitle, homeID (+10 more)
+Cohesion: 0.25
+Nodes (10): AppUpdate, translations, LocalizedUpdate, UpdateDraft, AppLanguage, AppUpdateID, Bool, Locale (+2 more)
 
 ### Community 387 - "Community 387"
-Cohesion: 0.07
-Nodes (26): BuyAttempt, Layout, State, HolidayCache, LabSlot, Moment, Action, AlertState (+18 more)
+Cohesion: 0.04
+Nodes (90): Ballot, Buy, BuyAttempt, Care, Alert, AppError, Ballot, Buy (+82 more)
 
 ### Community 388 - "Community 388"
-Cohesion: 0.20
+Cohesion: 0.21
 Nodes (11): Bool, CGFloat, Color, Content, Int, String, View, OnboardingEnter (+3 more)
 
 ### Community 389 - "Community 389"
@@ -2178,8 +2181,8 @@ Cohesion: 0.40
 Nodes (5): Destination, history, movieInfo, pickKind, summary
 
 ### Community 390 - "Community 390"
-Cohesion: 0.12
-Nodes (15): Action, alert, createTapped, delegate, destination, doneTapped, homeTapped, joinTapped (+7 more)
+Cohesion: 0.18
+Nodes (11): Action, alert, createTapped, delegate, destination, doneTapped, homeTapped, joinTapped (+3 more)
 
 ### Community 391 - "Community 391"
 Cohesion: 0.20
@@ -2198,24 +2201,24 @@ Cohesion: 0.13
 Nodes (15): DockSetting, AlertState, Bool, DinnerFeature, DockItem, DockSettings, Effect, EventComposerFeature (+7 more)
 
 ### Community 395 - "Community 395"
-Cohesion: 0.18
-Nodes (17): Outcome, State, Upload, Bool, CalendarShareChoices, Date, DeviceCalendar, Double (+9 more)
+Cohesion: 0.06
+Nodes (46): Action, becameActive, calendarsLoaded, finished, settingsChanged, stopped, storeChanged, sync (+38 more)
 
 ### Community 396 - "Community 396"
-Cohesion: 0.30
-Nodes (8): Kind, conifer, leafy, maple, PadArt, PadShape, Double, Path
+Cohesion: 0.11
+Nodes (18): BindableAction, Action, alert, binding, contributionsUpdated, loadFailed, task, Action (+10 more)
 
 ### Community 397 - "Community 397"
-Cohesion: 0.17
-Nodes (11): Alert, Delegate, openEvent, openIssue, Destination, composeBill, composeExpense, editBudget (+3 more)
+Cohesion: 0.08
+Nodes (23): Cane, Compound, PlantPainter, BloomField, PlantPainter, Leaf, PlantPainter, CGPoint (+15 more)
 
 ### Community 398 - "Community 398"
-Cohesion: 0.23
+Cohesion: 0.16
 Nodes (8): set, ModerationDirectory, Bool, HiddenItem, HomeID, Set, String, UserID
 
 ### Community 399 - "Community 399"
-Cohesion: 0.16
-Nodes (15): addItem, create, detail, isChatPoll(), listByHome, pollStatus, pollType, refuseCompanionVote() (+7 more)
+Cohesion: 0.05
+Nodes (43): crons, checkedRecipes(), addMovie, byHome, createList, listsByHome, listType, moviesInList (+35 more)
 
 ### Community 400 - "Community 400"
 Cohesion: 0.32
@@ -2238,23 +2241,23 @@ Cohesion: 0.16
 Nodes (17): CancelID, conversations, members, State, Action, AlertState, AvatarStack, Bool (+9 more)
 
 ### Community 406 - "Community 406"
-Cohesion: 0.25
-Nodes (7): PushRegistration, failed, none, pending, registered, Bool, String
+Cohesion: 0.27
+Nodes (11): ActivityCategoryCounts, ActivityPage, HomeActivity, InboxBadge, Row, ActivityCategory, ActivityID, Decoder (+3 more)
 
 ### Community 407 - "Community 407"
 Cohesion: 0.23
 Nodes (14): Conversation, Message, Bool, ConversationID, Decoder, HomeID, Kind, MessageID (+6 more)
 
 ### Community 408 - "Community 408"
-Cohesion: 0.11
-Nodes (18): Action, delegate, statsUpdated, task, tileTapped, upcomingUpdated, CancelID, events (+10 more)
+Cohesion: 0.33
+Nodes (6): State, EventOccurrence, HomeID, HomeStats, Int, ProStatus
 
 ### Community 409 - "Community 409"
 Cohesion: 0.19
 Nodes (11): ChoiceCard, HomeManagementView, HomeRow, HomeManagementFeature, Bool, Color, Home, LocalizedStringResource (+3 more)
 
 ### Community 410 - "Community 410"
-Cohesion: 0.12
+Cohesion: 0.14
 Nodes (17): DependencyValues, ModerationClient, queueArgs(), ReportAnswer, async, AsyncThrowingStream, BlockedPerson, Bool (+9 more)
 
 ### Community 411 - "Community 411"
@@ -2290,8 +2293,8 @@ Cohesion: 0.25
 Nodes (8): Action, binding, failed, finished, scanned, scanTapped, submitTapped, succeeded
 
 ### Community 419 - "Community 419"
-Cohesion: 0.18
-Nodes (14): DecodedImageCache, ImageLoader, Key, CGSize, Data, ImagePersistence, Int, Key (+6 more)
+Cohesion: 0.16
+Nodes (15): DecodedImageCache, ImageLoader, Key, CryptoKit, CGSize, Data, ImagePersistence, Int (+7 more)
 
 ### Community 420 - "Community 420"
 Cohesion: 0.13
@@ -2302,12 +2305,12 @@ Cohesion: 0.19
 Nodes (13): Finding, Subject, TreeAudit, TreeDebug, Canopy, CGPoint, Double, GraphicsContext (+5 more)
 
 ### Community 422 - "Community 422"
-Cohesion: 0.08
-Nodes (8): CurrencyPicker, Money, Decimal, Set, Bool, String, Void, FinanceLogicTests
+Cohesion: 0.33
+Nodes (4): CaptureFeatureTests, CaptureFeature, CaptureKind, DependencyValues
 
 ### Community 423 - "Community 423"
-Cohesion: 0.15
-Nodes (14): Mention, State, Action, BlockedPerson, Conversation, IdentifiedArrayOf, PinnedMessage, ReportFeature (+6 more)
+Cohesion: 0.11
+Nodes (23): Mention, Pending, State, Action, AlertState, BlockedPerson, Bool, Conversation (+15 more)
 
 ### Community 424 - "Community 424"
 Cohesion: 0.26
@@ -2318,12 +2321,12 @@ Cohesion: 0.14
 Nodes (14): Action, blockedUpdated, task, CancelID, blocked, hidden, ModerationSessionFeature, SharedKey (+6 more)
 
 ### Community 426 - "Community 426"
-Cohesion: 0.16
-Nodes (13): Account, CalendarShareKey, Account, calDAV, exchange, iCloud, local, other (+5 more)
+Cohesion: 0.26
+Nodes (10): PollDetail, PollItem, PollOutcome, Result, agreed, closest, nothing, Int (+2 more)
 
 ### Community 427 - "Community 427"
-Cohesion: 0.21
-Nodes (13): Difficulty, Difficulty, easy, hard, medium, Recipe, Decoder, HomeID (+5 more)
+Cohesion: 0.31
+Nodes (10): PlantPainter, SpineArt, Bool, CGPoint, Double, GraphicsContext, Int, Marks (+2 more)
 
 ### Community 428 - "Community 428"
 Cohesion: 0.26
@@ -2338,8 +2341,8 @@ Cohesion: 0.25
 Nodes (8): CancelID, album, grow, lab, moment, purchases, retry, served
 
 ### Community 431 - "Community 431"
-Cohesion: 0.12
-Nodes (16): DependencyValues, DeviceCalendarClient, DeviceCalendarError, calendarMissing, noAccess, noSource, AsyncStream, Date (+8 more)
+Cohesion: 0.17
+Nodes (12): DependencyValues, DeviceCalendarClient, AsyncStream, Date, DeviceCalendar, DeviceCalendarAccess, DeviceEvent, DeviceEventDraft (+4 more)
 
 ### Community 432 - "Community 432"
 Cohesion: 0.19
@@ -2354,28 +2357,28 @@ Cohesion: 0.13
 Nodes (13): Price, Bool, BuyOutcome, DecideOutcome, GraduateOutcome, Int, Place, Price (+5 more)
 
 ### Community 435 - "Community 435"
-Cohesion: 0.35
-Nodes (7): ScenePainter, CGRect, Double, GraphicsContext, RGB, UInt32, WearLook
+Cohesion: 0.18
+Nodes (9): CalendarCopyMode, everything, involvingMe, off, onlyMine, Bool, EventOccurrence, LocalizedStringResource (+1 more)
 
 ### Community 436 - "Community 436"
 Cohesion: 0.22
 Nodes (8): TurtleStages, TurtleGrowth, CritterPlan, Path, Double, GraphicsContext, Int, TurtleGeometry
 
 ### Community 437 - "Community 437"
-Cohesion: 0.17
-Nodes (15): InboxBell, InboxPanel, InboxPanelHost, View, ActivityID, ActivityRun, ActivitySection, Bool (+7 more)
+Cohesion: 0.22
+Nodes (12): InboxBell, InboxPanel, InboxPanelHost, View, ActivityID, Bool, Content, InboxFeature (+4 more)
 
 ### Community 438 - "Community 438"
-Cohesion: 0.13
-Nodes (13): ProFeature, archiveNow, calendar, customMovieLists, eventFromElsewhere, expenseFromElsewhere, finance, issues (+5 more)
+Cohesion: 0.19
+Nodes (10): CancelID, bills, events, issues, members, pinned, stats, tasks (+2 more)
 
 ### Community 439 - "Community 439"
 Cohesion: 0.22
 Nodes (12): Decor, LabDecorPicker, LabSceneSection, Spot, Art, Bool, CompanionFeature, Decor (+4 more)
 
 ### Community 440 - "Community 440"
-Cohesion: 0.14
-Nodes (14): CalendarShareClient, DependencyValues, AsyncThrowingStream, Bool, CalendarShareRow, Date, Error, HomeID (+6 more)
+Cohesion: 0.11
+Nodes (17): CalendarShareClient, DependencyValues, ReplaceAnswer, AsyncThrowingStream, Bool, CalendarShareRow, Date, Decoder (+9 more)
 
 ### Community 441 - "Community 441"
 Cohesion: 0.14
@@ -2402,35 +2405,35 @@ Cohesion: 0.19
 Nodes (13): Mention, PinIntent, pin, unpin, PinSettle, ReactionIntent, ReplyQuote, Message (+5 more)
 
 ### Community 447 - "Community 447"
-Cohesion: 0.14
-Nodes (14): CodingKeys, already, expiresAt, homeId, homeName, inviter, maxUses, memberCount (+6 more)
+Cohesion: 0.28
+Nodes (11): EventEdit, out, Bool, ConvexEncodable, Date, EventKind, EventReminder, RecipeID (+3 more)
 
 ### Community 448 - "Community 448"
-Cohesion: 0.50
-Nodes (4): PollCandidate, ConvexEncodable, Movie, String
+Cohesion: 0.22
+Nodes (6): ConvexClient, KeychainTokenStore, Box, Int, ClientBox, SignInActionResult
 
 ### Community 449 - "Community 449"
-Cohesion: 0.30
-Nodes (9): ImagePlaceholder, RemoteImage, Request, ContentMode, CGSize, ImagePersistence, UIImage, URL (+1 more)
+Cohesion: 0.15
+Nodes (13): Cuisine, american, chinese, indian, italian, japanese, korean, mediterranean (+5 more)
 
 ### Community 450 - "Community 450"
-Cohesion: 0.21
-Nodes (11): DinnerCandidate, Kind, cuisine, custom, recipe, Route, set, vote (+3 more)
+Cohesion: 0.17
+Nodes (15): Cuisine, DinnerCandidate, Kind, cuisine, custom, recipe, MealPlan.Kind, Source (+7 more)
 
 ### Community 451 - "Community 451"
-Cohesion: 0.19
-Nodes (12): CodingKeys, changelogVersion, checkedAt, minimumVersion, storeUrl, storeVersion, ReleaseCheck, Bool (+4 more)
+Cohesion: 0.18
+Nodes (13): CodingKeys, changelogVersion, checkedAt, minimumVersion, storeUrl, storeVersion, testFlightVersion, ReleaseCheck (+5 more)
 
 ### Community 452 - "Community 452"
 Cohesion: 0.29
 Nodes (7): CancelID, clock, events, meals, members, polls, stats
 
 ### Community 453 - "Community 453"
-Cohesion: 0.15
-Nodes (15): PlanRow, PlanState, active, done, empty, TimelineRow, Color, Double (+7 more)
+Cohesion: 0.23
+Nodes (4): AuthProvider, escaping, ClientAuthAdapter, ClientAuthAdapter
 
 ### Community 454 - "Community 454"
-Cohesion: 0.17
+Cohesion: 0.15
 Nodes (4): ReducerOf, Self, ProPurchaseTests, ProStatusFeature
 
 ### Community 456 - "Community 456"
@@ -2438,8 +2441,8 @@ Cohesion: 0.40
 Nodes (3): PlantPlan, Int, Species
 
 ### Community 457 - "Community 457"
-Cohesion: 0.28
-Nodes (10): DayCell, PlanRing, Bool, CGFloat, ClosedRange, Color, Double, EventKind (+2 more)
+Cohesion: 0.30
+Nodes (9): ImagePlaceholder, RemoteImage, Request, ContentMode, CGSize, ImagePersistence, UIImage, URL (+1 more)
 
 ### Community 458 - "Community 458"
 Cohesion: 0.43
@@ -2454,12 +2457,12 @@ Cohesion: 0.14
 Nodes (13): CodingKeys, birthday, colour, date, mood, region, LabLook, Bool (+5 more)
 
 ### Community 461 - "Community 461"
-Cohesion: 0.47
-Nodes (5): Calendar, MealDate, Calendar, Date, String
+Cohesion: 0.17
+Nodes (11): Alert, Delegate, openEvent, openIssue, Destination, composeBill, composeExpense, editBudget (+3 more)
 
 ### Community 462 - "Community 462"
-Cohesion: 0.22
-Nodes (9): CalendarLists, CurrencyDefaults, Shared<String?>, SharedKey, HomeID, Self, String, UserID (+1 more)
+Cohesion: 0.31
+Nodes (7): Planned, SharedCopyPlanner, Date, DeviceEventDraft, SharedBusyItem, SharedCopyRequest, String
 
 ### Community 463 - "Community 463"
 Cohesion: 0.33
@@ -2486,20 +2489,20 @@ Cohesion: 0.27
 Nodes (6): mutating(), Key, Value, SavedRecipeTests, RecipeID, RecipesFeature
 
 ### Community 469 - "Community 469"
-Cohesion: 0.18
-Nodes (10): Role, accent, accentFill, onAccent, secondary, tertiary, TextRole, View (+2 more)
+Cohesion: 0.10
+Nodes (19): LivePhase, SegmentPhase, away, leaving, onScreen, Role, accent, accentFill (+11 more)
 
 ### Community 470 - "Community 470"
-Cohesion: 0.19
-Nodes (11): Bool, CGFloat, Color, Int, LocalizedStringResource, OnboardingFace, String, DoneArt (+3 more)
+Cohesion: 0.10
+Nodes (17): Bool, CGFloat, Color, Int, LocalizedStringResource, OnboardingFace, String, Bool (+9 more)
 
 ### Community 471 - "Community 471"
 Cohesion: 0.15
 Nodes (12): Alert, CancelID, model, CaptureFeature.Composer.State, Composer, event, expense, problem (+4 more)
 
 ### Community 472 - "Community 472"
-Cohesion: 0.22
-Nodes (7): ReportDetailView, LocalizedStringResource, ReportDetail, ReportRow, StoreOf, String, ReportDetailFeature
+Cohesion: 0.42
+Nodes (9): NewTask, TaskEdit, Bool, ConvexEncodable, Date, HomeID, HouseTask, String (+1 more)
 
 ### Community 473 - "Community 473"
 Cohesion: 0.12
@@ -2510,80 +2513,80 @@ Cohesion: 0.31
 Nodes (7): CozyLayer, SleepCozy, CGSize, Double, GraphicsContext, String, UInt32
 
 ### Community 475 - "Community 475"
-Cohesion: 0.20
-Nodes (9): DependencyValues, AsyncThrowingStream, Error, HomeID, ProStatusPayload, Clock, Duration, ProClient (+1 more)
+Cohesion: 0.42
+Nodes (5): ScenePainter, CGPoint, DecorItem, Double, GraphicsContext
 
 ### Community 476 - "Community 476"
-Cohesion: 0.23
-Nodes (9): OnboardingGallery, FirstWinFeature, OnboardingFeature, PaywallFeature, StoreOf, String, ReducerOf, Self (+1 more)
+Cohesion: 0.16
+Nodes (12): OnboardingGallery, FirstWinFeature, OnboardingFeature, PaywallFeature, StoreOf, String, ReducerOf, Self (+4 more)
 
 ### Community 477 - "Community 477"
-Cohesion: 0.25
-Nodes (8): Action, becameActive, delegate, entitlementMoved, expiryReached, recheckUnfinished, statusUpdated, task
+Cohesion: 0.10
+Nodes (19): HomeID, ProStatus, Action, becameActive, delegate, entitlementMoved, expiryReached, recheckUnfinished (+11 more)
 
 ### Community 478 - "Community 478"
 Cohesion: 0.26
 Nodes (8): ActivityRun, HomeActivity, ActivityID, Bool, HomeActivity, Int, String, TimeInterval
 
 ### Community 479 - "Community 479"
-Cohesion: 0.08
-Nodes (30): LinkedEvent, MealPlanID, Cuisine, american, chinese, indian, italian, japanese (+22 more)
+Cohesion: 0.13
+Nodes (23): Calendar, LinkedEvent, MealPlanID, Kind, cook, order, LinkedEvent, MealDate (+15 more)
 
 ### Community 480 - "Community 480"
-Cohesion: 0.12
-Nodes (17): Alert, confirmLeave, Delegate, dismissRequested, switchRequested, Destination, create, join (+9 more)
+Cohesion: 0.29
+Nodes (8): State, Action, AlertState, Bool, Destination, Home, HomeID, IdentifiedArrayOf
 
 ### Community 481 - "Community 481"
-Cohesion: 0.17
-Nodes (12): DependencyValues, MessagesClient, async, AsyncThrowingStream, Conversation, ConversationID, Error, HomeID (+4 more)
+Cohesion: 0.31
+Nodes (5): CalendarShareChoices, House, HomeID, Set, Void
 
 ### Community 482 - "Community 482"
 Cohesion: 0.21
 Nodes (8): InboxFeature, Tab, activity, updates, Effect, LocalizedStringResource, ReducerOf, Self
 
 ### Community 483 - "Community 483"
-Cohesion: 0.24
-Nodes (8): Pending, AlertState, ConversationID, Effect, MessageID, String, UserID, ReplyQuote
+Cohesion: 0.11
+Nodes (14): Alert, confirmBlock, CancelID, messages, notice, ChatFeature, Delegate, renamed (+6 more)
 
 ### Community 484 - "Community 484"
 Cohesion: 0.25
 Nodes (6): LabSlot, Bool, CompanionLab, HomeID, Int, LabLook
 
 ### Community 485 - "Community 485"
-Cohesion: 0.12
-Nodes (9): CreateMovieListFeature, MovieInfoFeature, MovieListFeature, MoviesFeature, ProStatus, ReducerOf, Self, MovieHandoffTests (+1 more)
+Cohesion: 0.09
+Nodes (13): AlertState, CreateMovieListFeature, MovieInfoFeature, MovieListFeature, MoviesFeature, MovieListID, ProStatus, ReducerOf (+5 more)
 
 ### Community 486 - "Community 486"
-Cohesion: 0.32
-Nodes (8): Bool, Int, Recipe, String, Cache, Recipe, SampleRecipe, SampleRecipeLoader
+Cohesion: 0.29
+Nodes (10): HouseTask, Bool, Decoder, HomeID, IssueID, Kind, TaskID, Timestamp (+2 more)
 
 ### Community 487 - "Community 487"
 Cohesion: 0.15
 Nodes (13): Target, calendarSettings, contributions, decideDinner, event, issue, messages, module (+5 more)
 
 ### Community 488 - "Community 488"
-Cohesion: 0.29
-Nodes (6): ActivityRow, Bool, HomeActivity, Int, Text, Void
+Cohesion: 0.18
+Nodes (9): ActivityRow, Bool, HomeActivity, Int, Text, Void, ActivityRun, ActivitySection (+1 more)
 
 ### Community 489 - "Community 489"
-Cohesion: 0.08
-Nodes (26): CalendarCopyChoices, Action, becameActive, calendarStoreChanged, itemsUpdated, settingsChanged, syncDue, synced (+18 more)
+Cohesion: 0.13
+Nodes (16): CalendarCopyChoices, Following, SharedCopyFeature, State, Bool, Date, Effect, Following (+8 more)
 
 ### Community 490 - "Community 490"
-Cohesion: 0.22
-Nodes (7): BloomField, PlantPainter, CGPoint, Double, GraphicsContext, PlantPainter, PlantPlan
+Cohesion: 0.20
+Nodes (10): Action, becameActive, calendarStoreChanged, itemsUpdated, settingsChanged, syncDue, synced, syncEnded (+2 more)
 
 ### Community 491 - "Community 491"
-Cohesion: 0.18
-Nodes (11): Action, becameActive, calendarStoreChanged, occurrencesUpdated, overridesChanged, settingsChanged, syncDue, synced (+3 more)
+Cohesion: 0.33
+Nodes (5): ScenePainter, Double, GraphicsContext, Path, UInt32
 
 ### Community 492 - "Community 492"
 Cohesion: 0.33
 Nodes (4): CritterPlan, Double, Int, UInt32
 
 ### Community 493 - "Community 493"
-Cohesion: 0.40
-Nodes (7): Card, Purchase, Price, ShopItem, Species, Notice, ShortNote
+Cohesion: 0.24
+Nodes (6): CheckedContinuation, Never, Value, Void, AsyncSemaphore, Box
 
 ### Community 494 - "Community 494"
 Cohesion: 0.17
@@ -2622,19 +2625,19 @@ Cohesion: 0.15
 Nodes (13): ReportNotice, hidden, limited, notLoaded, thanks, State, Bool, Duration (+5 more)
 
 ### Community 503 - "Community 503"
-Cohesion: 0.31
-Nodes (4): Bool, Int, Message, MessageReaction
+Cohesion: 0.36
+Nodes (4): Exchange, SparklePack, Decimal, Int
 
 ### Community 504 - "Community 504"
-Cohesion: 0.29
-Nodes (9): Needles, PlantPainter, Wand, CGPoint, Double, GraphicsContext, Int, Marks (+1 more)
+Cohesion: 0.33
+Nodes (6): Action, delegate, statsUpdated, task, tileTapped, upcomingUpdated
 
 ### Community 505 - "Community 505"
 Cohesion: 0.29
 Nodes (7): Action, AlertState, Bool, NotificationPrefs, ProStatus, UNAuthorizationStatus, State
 
 ### Community 506 - "Community 506"
-Cohesion: 0.36
+Cohesion: 0.31
 Nodes (7): CompanionServed, Graduate, Bool, CompanionHouse, CompanionPayload, Completion, String
 
 ### Community 507 - "Community 507"
@@ -2658,40 +2661,40 @@ Cohesion: 0.17
 Nodes (12): TimeInterval, DockItem, add, dinner, dinnerSuggestion, dinnerUndecided, happening, movieRound (+4 more)
 
 ### Community 512 - "Community 512"
-Cohesion: 0.27
-Nodes (8): Bool, Color, HouseholdKind, String, Void, HouseholdGrid, HouseholdKind, HouseholdTile
+Cohesion: 0.36
+Nodes (6): Bool, HouseholdKind, String, Void, HouseholdGrid, HouseholdTile
 
 ### Community 513 - "Community 513"
 Cohesion: 0.22
 Nodes (9): CancelID, captured, closeForInvite, dockNotice, firstRunPlus, firstWin, paywallShown, presentSettings (+1 more)
 
 ### Community 514 - "Community 514"
-Cohesion: 0.18
-Nodes (10): BlockedComposerBar, ChatComposer, Bool, ChatFeature, Content, FocusState, StoreOf, String (+2 more)
+Cohesion: 0.22
+Nodes (8): SparklePackCard, Bool, CGRect, CompanionFeature, Int, SparklePack, String, Void
 
 ### Community 515 - "Community 515"
 Cohesion: 0.29
 Nodes (6): SharedItemSheet, Color, LocalizedStringResource, StoreOf, String, SharedItemDetailFeature
 
 ### Community 516 - "Community 516"
-Cohesion: 0.33
-Nodes (6): CancelID, customerInfo, expiry, listener, status, unfinished
+Cohesion: 0.22
+Nodes (8): Verdict, even, lopsided, tilted, Color, Double, LocalizedStringResource, String
 
 ### Community 517 - "Community 517"
-Cohesion: 0.25
-Nodes (8): DependencyValues, StatsClient, AsyncThrowingStream, ContributionWindow, Error, HomeContributions, HomeID, HomeStats
+Cohesion: 0.22
+Nodes (9): Action, alert, boardUpdated, delegate, deleteFailed, detail, loadFailed, membersUpdated (+1 more)
 
 ### Community 518 - "Community 518"
 Cohesion: 0.22
-Nodes (8): Alert, confirmLeave, CancelID, homes, Destination, create, join, HomeManagementFeature.Destination.State
+Nodes (9): Action, alert, archiveUpdated, deleteFailed, deleteTapped, loadFailed, restoreFailed, restoreTapped (+1 more)
 
 ### Community 519 - "Community 519"
 Cohesion: 0.17
 Nodes (11): Description (≤4000), Gizlilik, kısaca, Keywords (≤100, no spaces after commas), Kullanım Koşulları, kısaca, Legal page: Turkish summary, NestZone App Store copy: Turkish, Promotional text (≤170), Sparkle packs (name ≤35, description ≤55) (+3 more)
 
 ### Community 520 - "Community 520"
-Cohesion: 0.44
-Nodes (7): DeviceEvent, DeviceEventDraft, Bool, Date, Int, Recurrence, URL
+Cohesion: 0.11
+Nodes (25): Account, Account, calDAV, exchange, iCloud, local, other, DeviceCalendar (+17 more)
 
 ### Community 521 - "Community 521"
 Cohesion: 0.39
@@ -2706,16 +2709,16 @@ Cohesion: 0.43
 Nodes (5): AvatarStack, Member, CGFloat, Int, String
 
 ### Community 524 - "Community 524"
-Cohesion: 0.16
-Nodes (12): Animation, Bool, EditNameFeature, HomeID, LocalizedStringResource, ProStatus, SettingsFeature, StoreOf (+4 more)
+Cohesion: 0.08
+Nodes (22): ASAuthorization, AuthView, AuthenticationServices, AuthFeature, Error, Result, StoreOf, OnboardingFeature (+14 more)
 
 ### Community 525 - "Community 525"
-Cohesion: 0.17
-Nodes (11): Action, becameActive, calendarsLoaded, finished, settingsChanged, stopped, storeChanged, sync (+3 more)
+Cohesion: 0.36
+Nodes (5): AvatarCrop, CGFloat, CGRect, CGSize, Self
 
 ### Community 526 - "Community 526"
-Cohesion: 0.36
-Nodes (7): AffectedCount, IssueEdit, VisitBooking, ConvexEncodable, Date, Int, String
+Cohesion: 0.25
+Nodes (8): Action, alert, delegate, detail, historyFailed, historyUpdated, rowTapped, task
 
 ### Community 527 - "Community 527"
 Cohesion: 0.38
@@ -2730,8 +2733,8 @@ Cohesion: 0.32
 Nodes (7): PlantLayer, Bool, CGSize, GraphicsContext, PlantPlan, Self, TreeState
 
 ### Community 530 - "Community 530"
-Cohesion: 0.33
-Nodes (5): PomegranatePainter.Look, Canopy, CGPoint, Double, GraphicsContext
+Cohesion: 0.17
+Nodes (9): PomegranatePainter.Look, PomegranatePainter.Look, Hanging, Double, GraphicsContext, Canopy, CGPoint, Double (+1 more)
 
 ### Community 531 - "Community 531"
 Cohesion: 0.31
@@ -2743,27 +2746,27 @@ Nodes (5): ActivityView, Any, Context, UIActivityViewController, UIViewControlle
 
 ### Community 533 - "Community 533"
 Cohesion: 0.25
-Nodes (7): Alert, confirmDelete, CancelID, notes, Destination, compose, NotesFeature.Destination.State
+Nodes (8): Alarm, bill, issue, SetupStep, dinner, firstChore, invite, String
 
 ### Community 534 - "Community 534"
-Cohesion: 0.29
-Nodes (6): DecideOutcome, alone, chosen, closed, none, noVotes
+Cohesion: 0.39
+Nodes (3): Offline, PushTokenMemoryTests, PushTokenMemory
 
 ### Community 535 - "Community 535"
-Cohesion: 0.22
-Nodes (6): Bool, DeviceCalendar, Self, String, CalendarGroup, ConfirmationDialogState
+Cohesion: 0.28
+Nodes (4): Bool, Self, String, ConfirmationDialogState
 
 ### Community 536 - "Community 536"
-Cohesion: 0.08
-Nodes (27): NewShoppingItem, RecipeIngredients, Double, HomeID, RecipeID, ShoppingItem, String, Bool (+19 more)
+Cohesion: 0.14
+Nodes (14): Bool, Effect, HomeID, String, Action, addFailed, addTapped, binding (+6 more)
 
 ### Community 537 - "Community 537"
-Cohesion: 0.48
-Nodes (5): Seed, Date, EventKind, RecipeID, String
+Cohesion: 0.29
+Nodes (4): App, LaunchWarmup, NestZoneApp, View
 
 ### Community 538 - "Community 538"
-Cohesion: 0.18
-Nodes (8): Hasher, CalendarShareFeature, CalendarShareLevel, DeviceEvent, ReducerOf, Self, SharedItemUpload, TimeInterval
+Cohesion: 0.48
+Nodes (4): OneLineUnlessAccessibility, View, CGFloat, Content
 
 ### Community 539 - "Community 539"
 Cohesion: 0.25
@@ -2782,11 +2785,11 @@ Cohesion: 0.29
 Nodes (7): Standing, buy, free, freeToday, have, locked, sale
 
 ### Community 543 - "Community 543"
-Cohesion: 0.27
-Nodes (6): PetTiming, SceneTiming, Tally, String, Void, QuartzCore
+Cohesion: 0.17
+Nodes (9): PetTiming, SceneTiming, Tally, String, Void, String, Void, OSLog (+1 more)
 
 ### Community 544 - "Community 544"
-Cohesion: 0.29
+Cohesion: 0.33
 Nodes (3): MainFeature.State, CaptureKind, MainFeature
 
 ### Community 545 - "Community 545"
@@ -2794,48 +2797,48 @@ Cohesion: 0.43
 Nodes (5): MemberTint, Color, Double, LinearGradient, String
 
 ### Community 546 - "Community 546"
-Cohesion: 0.29
-Nodes (7): CardStep, about, bought, makeUp, notice, pay, short
+Cohesion: 0.38
+Nodes (3): Random, String, UInt32
 
 ### Community 547 - "Community 547"
 Cohesion: 0.25
 Nodes (8): Kind, audio, document, gif, image, system, text, video
 
 ### Community 548 - "Community 548"
-Cohesion: 0.29
-Nodes (6): ImageDiskCache, CryptoKit, CGFloat, String, UIImage, URL
+Cohesion: 0.38
+Nodes (5): ImageDiskCache, CGFloat, String, UIImage, URL
 
 ### Community 549 - "Community 549"
-Cohesion: 0.11
-Nodes (19): Action, delegate, hideTapped, noticeExpired, report, reportTapped, CancelID, notice (+11 more)
+Cohesion: 0.09
+Nodes (22): Action, delegate, hideTapped, noticeExpired, report, reportTapped, CancelID, notice (+14 more)
 
 ### Community 550 - "Community 550"
-Cohesion: 0.29
-Nodes (7): Kind, failed, retrying, unverified, waiting, PackNote, SparklePack
+Cohesion: 0.40
+Nodes (5): Kind, failed, retrying, unverified, waiting
 
 ### Community 551 - "Community 551"
-Cohesion: 0.08
-Nodes (25): Action, alert, boardUpdated, delegate, deleteFailed, detail, loadFailed, membersUpdated (+17 more)
+Cohesion: 0.27
+Nodes (9): State, Action, AlertState, HomeID, IdentifiedArrayOf, IssueDetailFeature, IssueID, User (+1 more)
 
 ### Community 552 - "Community 552"
 Cohesion: 0.27
 Nodes (7): CodingKeys, off, quiet, QuietHours, Int, NotificationGroup, String
 
 ### Community 553 - "Community 553"
-Cohesion: 0.42
-Nodes (7): HouseJar, JarCanvas, JarFill, Bool, CGFloat, Double, Int
+Cohesion: 0.33
+Nodes (4): CustomizeFeature, ReducerOf, Self, CustomizeTests
 
 ### Community 554 - "Community 554"
-Cohesion: 0.48
-Nodes (4): SparkleProducts, SparklePack, String, Product
+Cohesion: 0.43
+Nodes (4): ActivitySection, ActivityRun, Date, HomeActivity
 
 ### Community 555 - "Community 555"
 Cohesion: 0.46
 Nodes (4): PlusStyle, AppTheme, Color, EdgeInsets
 
 ### Community 556 - "Community 556"
-Cohesion: 0.31
-Nodes (7): layout, FlowLayout, Row, Layout, CGFloat, HorizontalAlignment, Int
+Cohesion: 0.43
+Nodes (4): Element, Error, Sendable, AsyncThrowingStream
 
 ### Community 557 - "Community 557"
 Cohesion: 0.38
@@ -2846,44 +2849,44 @@ Cohesion: 0.33
 Nodes (6): Action, alert, appleSignInFailed, appleSignInSucceeded, signInFailed, signInSucceeded
 
 ### Community 559 - "Community 559"
-Cohesion: 0.48
-Nodes (5): SharedItemRow, Bool, SharedBusyItem, String, Void
+Cohesion: 0.33
+Nodes (6): CancelID, badge, categories, feed, moderator, stall
 
 ### Community 560 - "Community 560"
-Cohesion: 0.22
-Nodes (9): Ballot, Buy, Care, Writes, Graduating, Holidays, Layout, TimeInterval (+1 more)
+Cohesion: 0.53
+Nodes (5): Bool, Int, String, Day, PlansArt
 
 ### Community 561 - "Community 561"
 Cohesion: 0.33
 Nodes (5): CalendarSettingsFeature, HousemateShare, StoreOf, String, CalendarSettingsView
 
 ### Community 562 - "Community 562"
-Cohesion: 0.33
-Nodes (6): LocalizedError, ConvexAuthError, noCachedSession, noTokens, rejectedByServer, unreachable
+Cohesion: 0.10
+Nodes (21): LocalizedError, AppError, Error, String, ConvexAuthError, noCachedSession, noTokens, rejectedByServer (+13 more)
 
 ### Community 563 - "Community 563"
 Cohesion: 0.27
 Nodes (6): members, IdentifiedArrayOf, Set, String, User, UserID
 
 ### Community 564 - "Community 564"
-Cohesion: 0.47
-Nodes (4): PhotoUpload, Data, Int, String
+Cohesion: 0.53
+Nodes (5): Int, LocalizedStringResource, String, Step, TrialTimeline
 
 ### Community 565 - "Community 565"
 Cohesion: 0.33
 Nodes (6): Delegate, deleted, deleteRequested, paid, saved, settled
 
 ### Community 566 - "Community 566"
-Cohesion: 0.11
-Nodes (17): Alert, CancelID, detail, Confirm, delete, remove, suspend, unsuspend (+9 more)
+Cohesion: 0.40
+Nodes (5): Confirm, delete, remove, suspend, unsuspend
 
 ### Community 567 - "Community 567"
 Cohesion: 0.24
 Nodes (10): Bool, Context, HomeID, Int, Message, PlusPackage, ProFeature, ProStatus (+2 more)
 
 ### Community 568 - "Community 568"
-Cohesion: 0.38
-Nodes (5): FrameTick, CADisplayLink, CheckedContinuation, Never, Void
+Cohesion: 0.33
+Nodes (5): Void, UNNotification, UNNotificationPresentationOptions, UNNotificationResponse, UNUserNotificationCenter
 
 ### Community 569 - "Community 569"
 Cohesion: 0.43
@@ -2905,9 +2908,9 @@ Nodes (6): Color, LocalizedStringResource, String, Void, Perk, PlusWelcomeView
 Cohesion: 0.40
 Nodes (4): IssueComposerFeature, ProStatus, ReducerOf, Self
 
-### Community 574 - "Community 574"
-Cohesion: 0.40
-Nodes (5): Pad, conifer, leafy, maple, none
+### Community 575 - "Community 575"
+Cohesion: 0.60
+Nodes (3): CustomizeView, CustomizeFeature, StoreOf
 
 ### Community 576 - "Community 576"
 Cohesion: 0.22
@@ -2918,8 +2921,8 @@ Cohesion: 0.47
 Nodes (4): CoreImage.CIFilterBuiltins, QRCodeView, CGImage, String
 
 ### Community 578 - "Community 578"
-Cohesion: 0.25
-Nodes (7): HouseTask, Kind, CancelID, members, tasks, undo, PendingRemoval
+Cohesion: 0.40
+Nodes (4): CancelID, members, tasks, undo
 
 ### Community 579 - "Community 579"
 Cohesion: 0.15
@@ -2946,20 +2949,20 @@ Cohesion: 0.40
 Nodes (4): State, Action, AlertState, BlockedPerson
 
 ### Community 586 - "Community 586"
-Cohesion: 0.33
-Nodes (6): DeviceCalendarAccess, denied, granted, notDetermined, restricted, writeOnly
+Cohesion: 0.40
+Nodes (5): DayPart, afternoon, evening, morning, night
 
 ### Community 587 - "Community 587"
-Cohesion: 0.33
-Nodes (6): Action, binding, delegate, failed, reasonSelected, submitTapped
+Cohesion: 0.50
+Nodes (3): ImagePersistence, disk, session
 
 ### Community 588 - "Community 588"
 Cohesion: 0.33
 Nodes (6): NotificationPrefs, Bool, Decoder, NotificationTopic, Set, QuietHours
 
 ### Community 589 - "Community 589"
-Cohesion: 0.48
-Nodes (4): CGRect, CGSize, ProposedViewSize, Subviews
+Cohesion: 0.50
+Nodes (3): HomeStats, Decoder, Int
 
 ### Community 590 - "Community 590"
 Cohesion: 0.50
@@ -2974,36 +2977,32 @@ Cohesion: 0.33
 Nodes (6): CancelID, addConfirmation, meals, saved, shopping, timer
 
 ### Community 593 - "Community 593"
-Cohesion: 0.60
-Nodes (3): String, URL, AvatarRollback
+Cohesion: 0.40
+Nodes (5): Delegate, closed, finished, homeReady, signedOut
 
 ### Community 595 - "Community 595"
-Cohesion: 0.40
-Nodes (5): PreviewStart, firstWin, paywall, plus, tour
+Cohesion: 0.50
+Nodes (3): State, Action, AlertState
 
 ### Community 596 - "Community 596"
-Cohesion: 0.40
-Nodes (5): Message, failed, nothingToRestore, notYetCredited, pending
+Cohesion: 0.50
+Nodes (4): Delegate, chose, deleted, saved
 
 ### Community 598 - "Community 598"
-Cohesion: 0.13
-Nodes (19): Ballot, BuyAttempt, Care, CompanionFeature.State, CompanionFlag, CompanionHouse, Graduating, Holidays (+11 more)
+Cohesion: 0.50
+Nodes (3): State, Bool, String
 
 ### Community 599 - "Community 599"
 Cohesion: 0.50
 Nodes (3): EventHistoryFeature, ReducerOf, Self
 
 ### Community 600 - "Community 600"
-Cohesion: 0.28
-Nodes (6): MonthGrid, Calendar, CalendarDay, CalendarMonth, CalendarDay, String
-
-### Community 601 - "Community 601"
-Cohesion: 0.50
-Nodes (4): String, Void, DependencyValues, PasteboardClient
+Cohesion: 0.26
+Nodes (8): MonthGrid, CalendarDay, Calendar, CalendarMonth, Self, Calendar, CalendarDay, CalendarMonth
 
 ### Community 602 - "Community 602"
-Cohesion: 0.33
-Nodes (6): BuyOutcome, bought, owned, priceChanged, short, unavailable
+Cohesion: 0.50
+Nodes (4): Kind, generic, movie, recipe
 
 ### Community 603 - "Community 603"
 Cohesion: 0.33
@@ -3022,40 +3021,44 @@ Cohesion: 0.33
 Nodes (5): Glossary, NestZone's voice, in every language, Rules for all languages, The test, The two that started this
 
 ### Community 607 - "Community 607"
-Cohesion: 0.40
-Nodes (5): UpdateCheck, checking, failed, idle, result
+Cohesion: 0.50
+Nodes (4): Dialog, keepCopies, removeCopies, removeHousemate
 
 ### Community 608 - "Community 608"
 Cohesion: 0.50
 Nodes (4): FirstRunStep, awaitingPlus, paywall, plusWelcome
 
-### Community 610 - "Community 610"
-Cohesion: 0.29
-Nodes (7): Trigger, foreground, launch, manual, retry, settings, storeChanged
+### Community 609 - "Community 609"
+Cohesion: 0.50
+Nodes (4): Alert, confirmBlockMember, confirmRemoveMember, confirmSignOut
 
 ### Community 611 - "Community 611"
-Cohesion: 0.50
-Nodes (3): ReplaceAnswer, Decoder, Int
+Cohesion: 0.67
+Nodes (3): CancelID, events, stats
 
 ### Community 612 - "Community 612"
-Cohesion: 0.50
-Nodes (4): ImportOutcome, already, closed, imported
+Cohesion: 0.67
+Nodes (3): Delegate, open, openMessages
 
 ### Community 613 - "Community 613"
 Cohesion: 0.50
 Nodes (4): run(), snap(), want(), shoot.sh script
 
+### Community 614 - "Community 614"
+Cohesion: 0.67
+Nodes (3): Destination, create, join
+
 ### Community 615 - "Community 615"
-Cohesion: 0.13
-Nodes (16): Error, Bool, CheckedContinuation, Duration, Never, Result, Sendable, T (+8 more)
+Cohesion: 0.20
+Nodes (13): Error, Bool, CheckedContinuation, Duration, Never, Result, Sendable, T (+5 more)
 
 ### Community 616 - "Community 616"
-Cohesion: 0.13
-Nodes (13): CodingKeys, latency, look, members, nextBuy, offline, pretend, CompanionLab (+5 more)
+Cohesion: 0.50
+Nodes (3): SharedKey, HomeID, Self
 
 ### Community 617 - "Community 617"
-Cohesion: 0.50
-Nodes (4): CancelID, debounce, retry, store
+Cohesion: 0.67
+Nodes (3): Delegate, forbidden, settled
 
 ### Community 618 - "Community 618"
 Cohesion: 0.40
@@ -3070,8 +3073,24 @@ Cohesion: 0.50
 Nodes (4): CancelID, copyReset, members, pushTokenCopyReset
 
 ### Community 622 - "Community 622"
-Cohesion: 0.18
-Nodes (10): Alert, CancelID, detail, notice, Confirm, delete, Delegate, deleteRequested (+2 more)
+Cohesion: 0.50
+Nodes (4): Delegate, deleteRequested, openEvent, openShoppingList
+
+### Community 623 - "Community 623"
+Cohesion: 0.67
+Nodes (3): CancelID, detail, polls
+
+### Community 624 - "Community 624"
+Cohesion: 0.50
+Nodes (3): IssuePageFeature, ReducerOf, Self
+
+### Community 627 - "Community 627"
+Cohesion: 0.50
+Nodes (3): NameAskFeature, ReducerOf, Self
+
+### Community 634 - "Community 634"
+Cohesion: 0.50
+Nodes (3): State, Bool, String
 
 ### Community 635 - "Community 635"
 Cohesion: 0.33
@@ -3081,33 +3100,25 @@ Nodes (6): CancelID, events, manual, overrides, store, sync
 Cohesion: 0.40
 Nodes (5): BarkMark, band, fibre, groove, none
 
-### Community 644 - "Community 644"
-Cohesion: 0.50
-Nodes (3): Color, LocalizedStringResource, Text
-
-### Community 649 - "Community 649"
-Cohesion: 0.50
-Nodes (4): StoredSession, absent, present, unreadable
-
 ## Knowledge Gaps
-- **5836 isolated node(s):** `shot.sh script`, `Recipe`, `XY`, `Clump`, `Limb` (+5831 more)
+- **5841 isolated node(s):** `shot.sh script`, `Recipe`, `XY`, `Clump`, `Limb` (+5836 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **31 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **27 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `SwiftUI` connect `AppLanguage` to `Community 512`, `Model Coding Keys`, `Community 515`, `Movie API (TMDb)`, `Community 514`, `Community 522`, `Community 523`, `Community 530`, `Community 532`, `Match & Poll Summary`, `PocketBase Models`, `Cooking Mode`, `Community 541`, `Community 543`, `Community 32`, `Community 35`, `Community 548`, `Expense & Item Models`, `Premium Text Field`, `Community 552`, `Community 553`, `Community 556`, `No-Homes Onboarding`, `Community 557`, `Community 559`, `Community 561`, `Recipe List View`, `Note Creator`, `Community 54`, `Swipe Deck`, `Home Selection View`, `Community 569`, `Community 570`, `Community 571`, `Community 572`, `Chat Messages List`, `Community 577`, `Preset List Card`, `Search Results List`, `Community 581`, `Community 584`, `Community 74`, `Overlay Views`, `Notes View`, `Community 90`, `Community 603`, `Community 93`, `Community 95`, `Community 98`, `Community 101`, `Community 102`, `Community 104`, `Community 106`, `Community 108`, `Community 109`, `Community 623`, `Community 113`, `Community 116`, `Community 123`, `Community 124`, `Community 129`, `Community 130`, `Community 132`, `Community 139`, `Community 140`, `Community 149`, `State`, `Community 155`, `Community 156`, `Community 159`, `Community 163`, `HomeStats`, `schema.ts`, `Action`, `SpendCategory`, `State`, `recipes.ts`, `State`, `Community 192`, `CalendarView`, `crons.ts`, `ChoiceCard`, `PhotoZoom`, `CancelID`, `Urgency`, `AvatarPickerFace`, `UndoToast`, `Community 221`, `.alert`, `Self`, `Community 234`, `Scope`, `AvatarSourceSheet`, `AvatarViewerBar`, `.newestFirst`, `PushRegistration`, `HomeStats`, `CancelID`, `HomesClient`, `HomeManagementFeature.swift`, `IssuesFeature`, `ArchiveRow`, `Community 263`, `String`, `StepDuration`, `l10n_tool.py`, `StatTile`, `UndoToast`, `DayPart`, `duck.js`, `State`, `CatalogClient.swift`, `Folds`, `ConvexAuthError`, `CancelID`, `scenario.sh`, `Scope`, `.alert`, `.recordingAvatars`, `IssueDetailFeature`, `Palette`, `Standing`, `.send`, `shot.sh`, `render.sh`, `ComposeTaskFeature`, `CancelID`, `Community 338`, `Community 347`, `Community 365`, `Community 367`, `Community 368`, `Community 369`, `Community 370`, `Community 375`, `Community 376`, `Community 379`, `Community 380`, `Community 385`, `Community 388`, `Community 391`, `Community 396`, `Community 397`, `Community 409`, `Community 411`, `Community 413`, `Community 415`, `Community 419`, `Community 420`, `Community 421`, `Community 422`, `Community 424`, `Community 426`, `Community 429`, `Community 433`, `Community 435`, `Community 436`, `Community 437`, `Community 439`, `Community 445`, `Community 449`, `Community 459`, `Community 462`, `Community 466`, `Community 469`, `Community 470`, `Community 472`, `Community 474`, `Community 476`, `Community 488`, `Community 490`, `Community 497`, `Community 498`, `Community 504`, `Community 510`?**
-  _High betweenness centrality (0.117) - this node is a cross-community bridge._
-- **Why does `ComposableArchitecture` connect `Note Creator` to `Community 514`, `Community 515`, `Community 517`, `Community 518`, `Community 521`, `Community 533`, `Match & Poll Summary`, `Home Tab Screen`, `PocketBase Models`, `Community 536`, `Poll Type Selection`, `Community 35`, `Community 549`, `Premium Text Field`, `Community 551`, `Community 561`, `Recipe List View`, `Community 566`, `Community 571`, `Chat Messages List`, `Loading Button`, `Preset List Card`, `Community 584`, `Community 598`, `Notes View`, `Community 601`, `Community 93`, `Community 98`, `Community 109`, `Community 622`, `Community 111`, `Community 126`, `Community 130`, `Community 132`, `Community 146`, `SectionHeader`, `Community 153`, `HomeStats`, `State`, `Action`, `SpendCategory`, `ManageHomesFeature.swift`, `State`, `Delegate`, `Community 192`, `ChoiceCard`, `CoreLogicTests`, `PollsClient`, `UndoToast`, `InboxAdminFeature`, `Community 221`, `Self`, `Community 234`, `PushRegistration`, `CancelID`, `String`, `StepDuration`, `l10n_tool.py`, `Chip`, `StatTile`, `AppLanguage`, `EventComposerFeature.swift`, `DayPart`, `State`, `CatalogClient.swift`, `Folds`, `ClearTarget`, `CancelID`, `Scope`, `.alert`, `.recordingAvatars`, `IssueDetailFeature`, `Standing`, `DayPart`, `render.sh`, `CancelID`, `Community 336`, `Community 338`, `Community 339`, `Community 342`, `Community 347`, `Community 365`, `Community 368`, `Community 369`, `Community 373`, `Community 377`, `Community 380`, `Community 397`, `Community 408`, `Community 409`, `Community 411`, `Community 422`, `Community 425`, `Community 429`, `Community 431`, `Community 437`, `Community 439`, `Community 442`, `Community 445`, `Community 462`, `Community 466`, `Community 471`, `Community 472`, `Community 475`, `Community 476`, `Community 480`, `Community 498`?**
-  _High betweenness centrality (0.082) - this node is a cross-community bridge._
-- **Why does `Foundation` connect `Note Creator` to `Community 517`, `Community 518`, `Realtime Event Manager`, `Community 521`, `DTO Coding Keys`, `Movie Lists Manager`, `Community 533`, `Messages Manager`, `Home Tab Screen`, `Community 536`, `Poll Type Selection`, `List & Difficulty Enums`, `Note Color Extensions`, `Community 549`, `Community 551`, `Community 552`, `App Services Core`, `Community 564`, `Community 566`, `Home Selection View`, `Community 571`, `Loading Button`, `Community 580`, `Message Input`, `Community 75`, `Custom List Row`, `Community 593`, `Community 598`, `Community 91`, `Community 615`, `Community 620`, `Community 622`, `Community 111`, `Community 623`, `Community 116`, `Community 117`, `Community 126`, `Community 137`, `Community 140`, `Community 141`, `Community 145`, `Community 146`, `SectionHeader`, `Community 153`, `Community 158`, `Community 161`, `Community 163`, `HomeStats`, `README.md`, `State`, `HomeView`, `ManageHomesFeature.swift`, `Community 186`, `Delegate`, `Community 192`, `ChoiceCard`, `StatTile`, `CoreLogicTests`, `PollsClient`, `Delegate`, `InboxAdminFeature`, `StepDuration`, `Community 232`, `PollCandidate`, `MovieList.Kind`, `BillCycle`, `HomeStats`, `String`, `EventDetailFeature.swift`, `AppLanguage`, `Chip`, `CancelID`, `EventComposerFeature.swift`, `Note`, `ChoiceCard`, `ClearTarget`, `Scope`, `DayPart`, `.send`, `render.sh`, `IssueComposerFeature`, `Alert`, `Community 336`, `Community 339`, `Community 342`, `Community 349`, `Community 350`, `Community 377`, `Community 380`, `Community 382`, `Community 383`, `Community 390`, `Community 393`, `Community 397`, `Community 403`, `Community 404`, `Community 406`, `Community 407`, `Community 408`, `Community 425`, `Community 426`, `Community 427`, `Community 428`, `Community 431`, `Community 432`, `Community 438`, `Community 446`, `Community 456`, `Community 460`, `Community 464`, `Community 471`, `Community 473`, `Community 475`, `Community 478`, `Community 479`, `Community 480`, `Community 486`, `Community 492`, `Community 495`, `Community 506`, `Community 507`, `Community 509`?**
-  _High betweenness centrality (0.080) - this node is a cross-community bridge._
+- **Why does `SwiftUI` connect `AppLanguage` to `Community 512`, `Model Coding Keys`, `Community 515`, `Movie API (TMDb)`, `Community 514`, `Community 520`, `Community 522`, `Community 523`, `Community 524`, `Home Tab ViewModel`, `Community 530`, `Community 532`, `Match & Poll Summary`, `PocketBase Models`, `Community 537`, `Community 541`, `Community 543`, `Community 32`, `Community 35`, `Expense & Item Models`, `Premium Text Field`, `Community 552`, `Community 557`, `Community 560`, `Community 561`, `Recipe List View`, `Community 564`, `Note Creator`, `Community 54`, `Swipe Deck`, `Home Selection View`, `Community 569`, `Community 570`, `Community 571`, `Community 572`, `Chat Messages List`, `Community 575`, `Community 65`, `Community 577`, `Preset List Card`, `Search Results List`, `Community 581`, `Community 584`, `Community 74`, `Overlay Views`, `Notes View`, `Community 90`, `Community 603`, `Community 93`, `Community 95`, `Community 98`, `Community 101`, `Community 102`, `Community 103`, `Community 104`, `Community 106`, `Community 108`, `Community 109`, `Community 113`, `Community 116`, `Community 123`, `Community 124`, `Community 129`, `Community 130`, `Community 132`, `Community 139`, `Community 149`, `State`, `Community 155`, `Community 156`, `Community 159`, `Community 163`, `schema.ts`, `Action`, `SpendCategory`, `State`, `recipes.ts`, `State`, `Community 192`, `CalendarView`, `crons.ts`, `PhotoZoom`, `CancelID`, `Urgency`, `AvatarPickerFace`, `SymbolBounceModifier`, `UndoToast`, `Community 219`, `Community 221`, `.alert`, `Self`, `Community 234`, `Scope`, `AvatarSourceSheet`, `AvatarViewerBar`, `.newestFirst`, `PushRegistration`, `HomeStats`, `CancelID`, `HomesClient`, `HomeManagementFeature.swift`, `IssuesFeature`, `ArchiveRow`, `Community 263`, `String`, `StepDuration`, `StatTile`, `InboxFeature.swift`, `UndoToast`, `DayPart`, `duck.js`, `State`, `CatalogClient.swift`, `Folds`, `ConvexAuthError`, `CancelID`, `scenario.sh`, `.alert`, `.recordingAvatars`, `IssueDetailFeature`, `Palette`, `Standing`, `.send`, `shot.sh`, `render.sh`, `ComposeTaskFeature`, `CancelID`, `Community 338`, `Community 345`, `Community 347`, `Community 365`, `Community 367`, `Community 368`, `Community 370`, `Community 375`, `Community 376`, `Community 379`, `Community 380`, `Community 385`, `Community 388`, `Community 391`, `Community 397`, `Community 406`, `Community 409`, `Community 411`, `Community 413`, `Community 415`, `Community 419`, `Community 420`, `Community 421`, `Community 424`, `Community 427`, `Community 429`, `Community 433`, `Community 436`, `Community 437`, `Community 439`, `Community 445`, `Community 457`, `Community 459`, `Community 461`, `Community 466`, `Community 469`, `Community 470`, `Community 474`, `Community 475`, `Community 476`, `Community 488`, `Community 491`, `Community 497`, `Community 498`, `Community 510`?**
+  _High betweenness centrality (0.121) - this node is a cross-community bridge._
+- **Why does `Foundation` connect `Note Creator` to `What-To-Watch Voting`, `Community 520`, `Community 521`, `DTO Coding Keys`, `Movie Lists Manager`, `Messages Manager`, `Home Tab Screen`, `Poll Type Selection`, `List & Difficulty Enums`, `Community 549`, `Community 552`, `App Services Core`, `Community 556`, `Community 562`, `Home Selection View`, `Community 571`, `Community 574`, `Community 64`, `Community 580`, `Vibrant Module Card`, `Message Input`, `Community 75`, `Community 587`, `Community 589`, `Custom List Row`, `Community 594`, `Community 91`, `Community 615`, `Community 620`, `Community 126`, `Community 137`, `Community 141`, `Community 145`, `Community 146`, `SectionHeader`, `Community 153`, `Community 158`, `Community 161`, `Community 163`, `HomeStats`, `README.md`, `State`, `HomeView`, `KeyboardDismisser`, `Action`, `ManageHomesFeature.swift`, `Community 186`, `Community 192`, `StatTile`, `PollsClient`, `Delegate`, `InboxAdminFeature`, `StepDuration`, `Community 232`, `Community 235`, `PollCandidate`, `MovieList.Kind`, `BillCycle`, `HomeStats`, `Community 263`, `String`, `EventDetailFeature.swift`, `KeychainTokenStore`, `AppLanguage`, `Chip`, `CancelID`, `EventComposerFeature.swift`, `Note`, `ChoiceCard`, `ClearTarget`, `TaskArchive`, `DayPart`, `.send`, `render.sh`, `IssueComposerFeature`, `Alert`, `Alert`, `Community 336`, `Community 339`, `Community 342`, `Community 346`, `Community 349`, `Community 350`, `Community 353`, `Community 367`, `Community 369`, `Community 377`, `Community 380`, `Community 382`, `Community 383`, `Community 387`, `Community 393`, `Community 395`, `Community 403`, `Community 404`, `Community 406`, `Community 407`, `Community 410`, `Community 425`, `Community 426`, `Community 428`, `Community 431`, `Community 432`, `Community 435`, `Community 446`, `Community 456`, `Community 460`, `Community 461`, `Community 462`, `Community 464`, `Community 471`, `Community 473`, `Community 477`, `Community 478`, `Community 479`, `Community 483`, `Community 492`, `Community 495`, `Community 506`, `Community 507`, `Community 509`?**
+  _High betweenness centrality (0.085) - this node is a cross-community bridge._
+- **Why does `ComposableArchitecture` connect `Note Creator` to `What-To-Watch Voting`, `Community 515`, `Community 521`, `Community 524`, `Match & Poll Summary`, `Home Tab Screen`, `PocketBase Models`, `Community 537`, `Poll Type Selection`, `Community 35`, `Community 549`, `Premium Text Field`, `Community 561`, `Recipe List View`, `Community 571`, `Chat Messages List`, `Community 575`, `Community 64`, `Preset List Card`, `Vibrant Module Card`, `Community 584`, `Community 594`, `Notes View`, `Community 93`, `Community 98`, `Community 109`, `Community 126`, `Community 130`, `Community 132`, `Community 146`, `SectionHeader`, `Community 153`, `State`, `Action`, `SpendCategory`, `Action`, `ManageHomesFeature.swift`, `State`, `Community 192`, `PollsClient`, `SymbolBounceModifier`, `UndoToast`, `InboxAdminFeature`, `Community 221`, `Self`, `Community 234`, `PushRegistration`, `CancelID`, `String`, `KeychainTokenStore`, `StepDuration`, `Chip`, `StatTile`, `AppLanguage`, `EventComposerFeature.swift`, `DayPart`, `State`, `CatalogClient.swift`, `Folds`, `ClearTarget`, `CancelID`, `.alert`, `.recordingAvatars`, `IssueDetailFeature`, `Standing`, `DayPart`, `render.sh`, `CancelID`, `Alert`, `Community 336`, `Community 338`, `Community 339`, `Community 346`, `Community 347`, `Community 353`, `Community 365`, `Community 367`, `Community 368`, `Community 369`, `Community 373`, `Community 377`, `Community 380`, `Community 387`, `Community 395`, `Community 409`, `Community 410`, `Community 411`, `Community 425`, `Community 429`, `Community 431`, `Community 437`, `Community 439`, `Community 442`, `Community 445`, `Community 461`, `Community 466`, `Community 471`, `Community 476`, `Community 477`, `Community 483`, `Community 498`?**
+  _High betweenness centrality (0.084) - this node is a cross-community bridge._
 - **What connects `shot.sh script`, `Recipe`, `XY` to the rest of the system?**
-  _5842 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _5847 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `What-To-Watch Voting` be split into smaller, more focused modules?**
+  _Cohesion score 0.13793103448275862 - nodes in this community are weakly interconnected._
 - **Should `Localization Strings` be split into smaller, more focused modules?**
-  _Cohesion score 0.06358543417366946 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06611813106082869 - nodes in this community are weakly interconnected._
 - **Should `Model Coding Keys` be split into smaller, more focused modules?**
   _Cohesion score 0.1310344827586207 - nodes in this community are weakly interconnected._
-- **Should `Confetti & Realtime Models` be split into smaller, more focused modules?**
-  _Cohesion score 0.025974025974025976 - nodes in this community are weakly interconnected._
