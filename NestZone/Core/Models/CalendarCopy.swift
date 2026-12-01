@@ -2,7 +2,7 @@ import Foundation
 
 /// Whose shared calendar this phone copies into its own calendar app, per
 /// house. A person is on or off; the name travels with the choice so the
-/// engine can title the calendar ("NestZone · Zeynep") without a members read.
+/// engine can title the calendar ("NestZone · Maya") without a members read.
 ///
 /// Per device and off by default: it is this phone's calendar app that gets
 /// the copy, and the sharer has to have said yes on their side first.

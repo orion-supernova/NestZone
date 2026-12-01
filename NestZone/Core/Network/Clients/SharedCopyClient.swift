@@ -2,7 +2,7 @@ import ComposableArchitecture
 import Foundation
 
 /// A housemate's shared calendar, copied into a calendar of its own on the
-/// person's phone ("NestZone · Zeynep"), so it can be hidden with one tap in
+/// person's phone ("NestZone · Maya"), so it can be hidden with one tap in
 /// any calendar app.
 ///
 /// The housemate decides first (`allow_copy` on their share, read off every

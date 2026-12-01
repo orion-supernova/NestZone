@@ -586,7 +586,7 @@ told, and be glad they were?*
   Turkish is written as Turkish, not translated off the English. A suffix on
   a handle or name goes the way the person says it out loud, which is not
   always what vowel harmony on the spelling gives:
-  `@goksu.ozahishali'ya`, not `'ye`. When a tester reports what got fixed,
+  `Mike'a`, not `Mike'ye`. When a tester reports what got fixed,
   thank them by handle in the entry.
 
 ```bash

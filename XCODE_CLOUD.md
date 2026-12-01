@@ -9,15 +9,17 @@ This file is the one-time setup, and how to tell whether it worked.
 
 ## Where things stand
 
-Xcode Cloud is already provisioned for this app. Xcode's local database has a
-product whose id matches `NestZone.xcodeproj/xcshareddata/xcodecloud/manifest.json`,
-and a workflow named **Default**. Two things are true about it:
+The workflow named **Default** is on, watches `stage`, and builds every release
+for TestFlight. The setup below is how it was done, kept for the day it has to
+be done again.
 
-- it is **disabled** (`isEnabled: 0`), and
-- it has **never run** (zero builds).
+Two things worth knowing:
 
-So this is not "set Xcode Cloud up from nothing". It is: point the existing
-workflow at the right branch, take the test action off it, and switch it on.
+- **A push can be missed.** If no build has appeared a few minutes after a
+  release, start one by hand (Xcode → Product → Xcode Cloud, or App Store
+  Connect). Check first: a hand-started build beside the automatic one makes two.
+- **To move `stage` without building**, put `[ci skip]` in the message of the
+  last commit you push. A release never carries it.
 
 ## The setup, once
 
@@ -128,8 +130,7 @@ defaults write com.apple.dt.Xcode IDESkipMacroFingerprintValidation -bool YES
 
 ### Finally
 
-**Enable the workflow.** It is currently off, which is why the manifest has
-been sitting in the repo without a single build ever having run.
+**Enable the workflow.** Saving the edits does not switch it on.
 
 ## Did it work?
 

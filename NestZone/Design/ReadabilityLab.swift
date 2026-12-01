@@ -28,7 +28,7 @@ struct ReadabilityLab: View {
                 section("Needs you") {
                     GlassList {
                         row("Internet is 3 days late", "Due Friday · shared with 3 people", badge: ("Overdue", Palette.danger))
-                        row("Put the bins out", "Tonight · Zeynep", badge: ("Chore", Palette.statTasks))
+                        row("Put the bins out", "Tonight · Maya", badge: ("Chore", Palette.statTasks))
                     }
                 }
                 section("Up next") {
@@ -115,7 +115,7 @@ struct ReadabilityLab: View {
             ForEach([Palette.paperYellow, Palette.paperRed, Palette.paperPurple, Palette.paperBlue], id: \.self) { paper in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: "Milk, eggs").font(.system(.subheadline, design: .rounded, weight: .medium)).foregroundStyle(Palette.paperInk)
-                    Text(verbatim: "— Zeynep").font(.system(.caption, design: .rounded, weight: .medium)).foregroundStyle(Palette.paperInkSecondary)
+                    Text(verbatim: "— Maya").font(.system(.caption, design: .rounded, weight: .medium)).foregroundStyle(Palette.paperInkSecondary)
                     Text(verbatim: "2 min ago").font(.system(.caption2, design: .rounded)).foregroundStyle(Palette.paperInkTertiary)
                 }
                 .padding(8)
@@ -207,7 +207,7 @@ struct LegacyReadabilityLab: View {
                     GlassEffectContainer(spacing: 15) {
                         VStack(spacing: 8) {
                             row("Internet is 3 days late", "Due Friday · shared with 3 people", "Overdue", .red)
-                            row("Put the bins out", "Tonight · Zeynep", "Chore", Palette.statTasks)
+                            row("Put the bins out", "Tonight · Maya", "Chore", Palette.statTasks)
                         }
                     }
                 }

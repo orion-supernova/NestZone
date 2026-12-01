@@ -24,3 +24,8 @@ build/
 # Python bytecode from the Docs tools.
 __pycache__/
 *.pyc
+
+# graphify files that hold local paths and run costs.
+graphify-out/.graphify_python
+graphify-out/.graphify_root
+graphify-out/cost.json
