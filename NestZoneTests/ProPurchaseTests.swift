@@ -65,6 +65,7 @@ struct ProPurchaseTests {
         } withDependencies: {
             $0.purchases.settleUnfinished = { _ in looks.withValue { $0 += 1 } }
             $0.pro.refresh = { ProRefreshResult(active: false) }
+            $0.date = .constant(Date(timeIntervalSince1970: 1_800_000_000))
         }
         store.exhaustivity = .off
 
@@ -160,6 +161,8 @@ struct ProPurchaseTests {
             MainFeature()
         } withDependencies: {
             $0.continuousClock = clock
+            // The drawn paywall's first task asks the store what it can sell.
+            $0.purchases.isAvailable = { false }
         }
         store.exhaustivity = .off
 

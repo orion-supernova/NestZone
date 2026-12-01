@@ -50,6 +50,7 @@ struct CompanionServerTests {
             CompanionFeature()
         } withDependencies: {
             $0.companion = client
+            $0.date = .constant(Self.now)
             $0.continuousClock = clock
             $0.uuid = .incrementing
         }
@@ -1186,12 +1187,14 @@ struct CompanionServerTests {
     func lenientRows() throws {
         let json = #"""
         {"catalogVersion":"x","graduateAt":64,"house":null,"current":null,
-         "recent":[{"kind":"hug","at":1000,"userId":null},{"kind":"chore","at":2000,"userId":"u"},{"nope":1}],
+         "recent":[{"kind":"hug","at":1000,"userId":null},{"kind":"chore","at":2000,"userId":"u"},"junk",{"nope":1}],
          "jar":[{"id":"j","kind":"gift","leaves":1,"sparkles":0,"item":null,"userId":null,"at":3}]}
         """#
         let payload = try JSONDecoder().decode(CompanionPayload.self, from: Data(json.utf8))
         #expect(!payload.isUnreadable)
-        #expect(payload.recent.map(\.kind) == [.other, .chore])
+        // What is not a row at all is dropped; a row with nothing readable in it
+        // degrades to something the house did, rather than losing the list.
+        #expect(payload.recent.map(\.kind) == [.other, .chore, .other])
         #expect(payload.jar.map(\.kind) == [.other])
         let cards = try JSONDecoder().decode(
             CompanionPayload.Cards.self,

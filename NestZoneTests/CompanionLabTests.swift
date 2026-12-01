@@ -46,6 +46,11 @@ struct CompanionLabTests {
             CompanionHost()
         } withDependencies: {
             $0.companion = tripwire(calls)
+            // The real purchase watcher is part of the live side too.
+            $0.sparkleStore.credits = { _, _ in
+                calls.withValue { $0.append("sparkleStore.credits") }
+                return AsyncStream { $0.finish() }
+            }
             $0.pretendHouse = server
             $0.continuousClock = TestClock()
             $0.uuid = .incrementing

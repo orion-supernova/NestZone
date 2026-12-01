@@ -221,13 +221,16 @@ struct HomeFeatureTests {
         // a push at once, which left the back button leading somewhere the
         // person had never been.
         #expect(store.state.selectedTab == .today)
-        guard case .calendar(let calendar) = store.state.today.path.last else {
-            Issue.record("expected the calendar to be pushed")
+        // As its own page, so Back is Today rather than a month of a calendar
+        // nobody opened.
+        guard case .eventDetail(let page) = store.state.today.path.last else {
+            Issue.record("expected the event's page to be pushed")
             return
         }
-        // Opened on the event's own day, so the grid behind the sheet is showing
-        // what was tapped rather than today.
-        #expect(calendar.selectedDay == CalendarDay(start))
+        #expect(store.state.today.path.count == 1)
+        // The thing that was tapped, drawn at once, on its own day.
+        #expect(page.detail?.occurrence == occurrence)
+        #expect(page.day == CalendarDay(start))
     }
 
     @Test("A newcomer is asked about notifications once, and only once")
@@ -304,7 +307,7 @@ struct HomeFeatureTests {
         }
         await store.send(.loadFailed(.cancelled)) {
             // Every section stops waiting, not just the one that failed.
-            $0.loaded = [.stats, .tasks, .upcoming, .members, .bills, .issues]
+            $0.loaded = [.stats, .tasks, .upcoming, .members, .bills, .issues, .notes]
         }
         #expect(store.state.alert == nil)
     }
@@ -702,6 +705,7 @@ struct TasksFeatureTests {
         #expect(store.state.today.path.isEmpty)
 
         await store.send(.lists(.segments(.element(id: .tasks, action: .screen(.tasks(.delegate(.openArchive)))))))
+        await store.receive(\.lists.delegate)
 
         #expect(store.state.lists.path.count == 1)
         guard case let .taskArchive(archive) = store.state.lists.path.last else {
@@ -2217,6 +2221,8 @@ struct SessionRestoreTests {
             AppFeature()
         } withDependencies: {
             $0.auth.restoreSession = { .transientFailure }
+            // Ending a session forgets the purchases identity.
+            $0.purchases.logOut = {}
         }
 
         await store.send(.sessionRestoreFinished(.transientFailure)) {
@@ -2231,7 +2237,11 @@ struct SessionRestoreTests {
 
     @Test("No stored session really does mean signed out")
     func noSessionShowsSignIn() async {
-        let store = TestStore(initialState: AppFeature.State()) { AppFeature() }
+        let store = TestStore(initialState: AppFeature.State()) {
+            AppFeature()
+        } withDependencies: {
+            $0.purchases.logOut = {}
+        }
 
         await store.send(.sessionRestoreFinished(.noSession)) {
             $0.isRestoringSession = false
@@ -2309,6 +2319,14 @@ struct SessionRestoreTests {
         #expect(store.state.screen == .main)
     }
 
+    /// What ending a session cleans off the phone: the purchases identity and
+    /// the calendar copies.
+    private static func stubSessionCleanup(_ dependencies: inout DependencyValues) {
+        dependencies.purchases.logOut = {}
+        dependencies.calendarMirror.removeAll = { _, _, _ in 0 }
+        dependencies.sharedCopy.removeAll = { _, _ in 0 }
+    }
+
     private func provisional(_ home: Home) -> AppFeature.State {
         var state = AppFeature.State()
         state.homeGate.homes = [home]
@@ -2334,6 +2352,7 @@ struct SessionRestoreTests {
             $0.continuousClock = clock
             $0.auth.signOut = { token in handed.withValue { $0.append(token) } }
             $0.auth.endOptimisticLaunch = { ended.withValue { $0 += 1 } }
+            Self.stubSessionCleanup(&$0)
         }
         store.exhaustivity = .off
 
@@ -2366,6 +2385,7 @@ struct SessionRestoreTests {
             $0.auth.currentUser = { .never }
             $0.homes.mine = { .never }
             $0.push.authorizationStatus = { .notDetermined }
+            Self.stubSessionCleanup(&$0)
         }
         store.exhaustivity = .off
 
@@ -2389,7 +2409,11 @@ struct SessionRestoreTests {
         state.main = MainFeature.State(homeID: home.id, home: home, user: nil)
         state.isProvisional = true
 
-        let store = TestStore(initialState: state) { AppFeature() }
+        let store = TestStore(initialState: state) {
+            AppFeature()
+        } withDependencies: {
+            Self.stubSessionCleanup(&$0)
+        }
         store.exhaustivity = .off
 
         // The SDK's own `.unauthenticated` is not the answer.
@@ -2519,6 +2543,9 @@ struct PushRegistrationTests {
         } withDependencies: {
             $0.devices.register = { _, _ in }
             $0.continuousClock = ImmediateClock()
+            // A live home list is also when copies for left houses are looked for.
+            $0.calendarMirror.knownHomes = { [] }
+            $0.sharedCopy.knownHomes = { [] }
         }
         store.exhaustivity = .off
 
@@ -2546,6 +2573,9 @@ struct PushRegistrationTests {
         } withDependencies: {
             $0.devices.register = { _, _ in }
             $0.continuousClock = ImmediateClock()
+            // A live home list is also when copies for left houses are looked for.
+            $0.calendarMirror.knownHomes = { [] }
+            $0.sharedCopy.knownHomes = { [] }
         }
         store.exhaustivity = .off
 
@@ -2892,9 +2922,9 @@ struct TabNavigationTests {
         }
         #expect(TabGroup.allCases.allSatisfy { !$0.modules.isEmpty })
         let state = Self.main()
-        #expect(state.lists.segments.ids.elements == [.tasks, .shopping, .notes])
+        #expect(state.lists.segments.ids.elements == [.tasks, .shopping])
         #expect(state.plans.segments.ids.elements == [.calendar, .recipes, .movies])
-        #expect(state.house.segments.ids.elements == [.finance, .maintenance])
+        #expect(state.house.segments.ids.elements == [.notes, .finance, .maintenance])
     }
 
     @Test("A module is a tab switch to its segment, back to the root")
@@ -2919,10 +2949,12 @@ struct TabNavigationTests {
 
         await store.send(.home(.delegate(.openIssue("i1"))))
         #expect(store.state.selectedTab == .today)
-        guard case .issues = store.state.today.path.last else {
+        // The problem's own page, not a second whole Problems screen.
+        guard case let .issueDetail(page) = store.state.today.path.last else {
             Issue.record("expected the problem on Today's stack")
             return
         }
+        #expect(page.issueID == IssueID("i1"))
 
         // Asking again does not stack a second copy.
         await store.send(.home(.delegate(.openIssue("i1"))))
@@ -2949,8 +2981,8 @@ struct TabNavigationTests {
         #expect(TabSegments.parse("") == [.lists: .tasks, .plans: .calendar, .house: .finance])
         // A module in the wrong slot, a name a later build retired, and a
         // second choice for the same group: each lands where it belongs or is
-        // skipped.
-        #expect(TabSegments.parse("movies,gone,notes,shopping") == [.lists: .notes, .plans: .movies, .house: .finance])
+        // skipped. Notes was a Lists segment once; it is read as House's now.
+        #expect(TabSegments.parse("movies,gone,notes,shopping,tasks,finance") == [.lists: .shopping, .plans: .movies, .house: .notes])
     }
 
     @Test("A request from Messages opens on the tab that owns its subject")
@@ -3024,20 +3056,30 @@ struct RecipeHandoffTests {
         let clock = TestClock()
         let state = Self.stackWithRecipesOpen()
         let id = state.path.ids[0]
+        let handedOff = LockIsolated(false)
 
-        let store = TestStore(initialState: state) { RouteStack() } withDependencies: {
+        let store = TestStore(initialState: state) {
+            CombineReducers {
+                RouteStack()
+                Reduce<RouteStack.State, RouteStack.Action> { _, action in
+                    if case .deferredOpen = action { handedOff.setValue(true) }
+                    return .none
+                }
+            }
+        } withDependencies: {
             $0.continuousClock = clock
         }
-        store.exhaustivity = .off(showSkippedAssertions: false)
 
         await store.send(.path(.element(id: id, action: .recipes(.delegate(.openShoppingList)))))
         // Dismissing and moving the stack together is what left the recipe on
         // screen while the state said "shopping", so nothing may happen yet.
-        await store.skipReceivedActions()
+        await clock.advance(by: RouteStack.unwind - .milliseconds(1))
+        #expect(!handedOff.value)
 
-        await clock.advance(by: .milliseconds(350))
+        await clock.advance(by: .milliseconds(1))
         await store.receive(\.deferredOpen)
         await store.receive(\.delegate)
+        #expect(handedOff.value)
     }
 
     @Test("Going somewhere else mid-unwind wins over the deferred hand-off")
@@ -3052,12 +3094,14 @@ struct RecipeHandoffTests {
         store.exhaustivity = .off(showSkippedAssertions: false)
 
         await store.send(.path(.element(id: id, action: .recipes(.delegate(.openShoppingList)))))
-        await store.send(.path(.push(id: StackElementID(integerLiteral: 99), state: .movies(MoviesFeature.State(homeID: "h1")))))
+        await store.send(.path(.push(id: StackElementID(integerLiteral: 1), state: .movies(MoviesFeature.State(homeID: "h1")))))
 
         await clock.advance(by: .milliseconds(350))
         await store.receive(\.deferredOpen)
         // The person went to Movies; the list must not pull them away.
         #expect(store.state.path.count == 2)
+        // And nothing was asked of the tab bar.
+        await store.finish()
     }
 }
 
@@ -4750,6 +4794,7 @@ struct CalendarFeatureTests {
         await store.send(.occurrencesUpdated(windowID, events)) {
             $0.isLoading = false
             $0.hasLoadedOnce = true
+            $0.sawEvents = true
             $0.occurrences = IdentifiedArray(uniqueElements: events)
             $0.dayIndex = Self.index(for: events)
         }
@@ -4855,6 +4900,7 @@ struct CalendarFeatureTests {
         await store.send(.occurrencesUpdated(windowID, events)) {
             $0.isLoading = false
             $0.hasLoadedOnce = true
+            $0.sawEvents = true
             $0.occurrences = IdentifiedArray(uniqueElements: events)
             $0.dayIndex = Self.index(for: events)
         }
@@ -4897,6 +4943,7 @@ struct CalendarFeatureTests {
         await store.send(.occurrencesUpdated(windowID, weekly)) {
             $0.isLoading = false
             $0.hasLoadedOnce = true
+            $0.sawEvents = true
             $0.occurrences = IdentifiedArray(uniqueElements: weekly)
             $0.dayIndex = Self.index(for: weekly)
         }
@@ -4924,6 +4971,7 @@ struct CalendarFeatureTests {
         await store.send(.occurrencesUpdated(windowID, events)) {
             $0.isLoading = false
             $0.hasLoadedOnce = true
+            $0.sawEvents = true
             $0.occurrences = IdentifiedArray(uniqueElements: events)
             $0.dayIndex = Self.index(for: events)
         }
@@ -4967,6 +5015,7 @@ struct CalendarFeatureTests {
         await store.send(.occurrencesUpdated(windowID, weekly)) {
             $0.isLoading = false
             $0.hasLoadedOnce = true
+            $0.sawEvents = true
             $0.occurrences = IdentifiedArray(uniqueElements: weekly)
             $0.dayIndex = Self.index(for: weekly)
         }
@@ -5002,6 +5051,7 @@ struct CalendarFeatureTests {
         await store.send(.occurrencesUpdated(windowID, events)) {
             $0.isLoading = false
             $0.hasLoadedOnce = true
+            $0.sawEvents = true
             $0.occurrences = IdentifiedArray(uniqueElements: events)
             $0.dayIndex = Self.index(for: events)
         }
@@ -5038,6 +5088,7 @@ struct CalendarFeatureTests {
         await store.send(.occurrencesUpdated(windowID, events)) {
             $0.isLoading = false
             $0.hasLoadedOnce = true
+            $0.sawEvents = true
             $0.occurrences = IdentifiedArray(uniqueElements: events)
             $0.dayIndex = Self.index(for: events)
         }
@@ -5065,12 +5116,16 @@ struct CalendarFeatureTests {
             $0.events.inRange = { _, _, _ in
                 AsyncThrowingStream { $0.finish() }
             }
+            // The new month also asks for housemates' shared calendars. That
+            // read is retried for as long as the screen is up, so it never ends.
+            $0.calendarShare.inRange = { _, _, _, _ in .never }
         }
         let events = Self.sample()
         let windowID = store.state.windowID
         await store.send(.occurrencesUpdated(windowID, events)) {
             $0.isLoading = false
             $0.hasLoadedOnce = true
+            $0.sawEvents = true
             $0.occurrences = IdentifiedArray(uniqueElements: events)
             $0.dayIndex = Self.index(for: events)
         }
@@ -5085,6 +5140,9 @@ struct CalendarFeatureTests {
             $0.dayIndex = [:]
             $0.selectedDay = CalendarDay(year: next.year, month: next.month, day: 1)
         }
+        // The shared-calendar read is still running, as intended.
+        store.exhaustivity = .off(showSkippedAssertions: false)
+        await store.skipInFlightEffects()
     }
 
     @Test("Month and week share a window, so switching between them re-subscribes to nothing")
@@ -5095,6 +5153,7 @@ struct CalendarFeatureTests {
         await store.send(.occurrencesUpdated(windowID, events)) {
             $0.isLoading = false
             $0.hasLoadedOnce = true
+            $0.sawEvents = true
             $0.occurrences = IdentifiedArray(uniqueElements: events)
             $0.dayIndex = Self.index(for: events)
         }
@@ -5490,7 +5549,7 @@ struct EventComposerTests {
         #expect(written.value.count == 1)
         let (_, scope, at, edit) = written.value[0]
         #expect(scope == .occurrence)
-        #expect(at == start)
+        #expect(at == occurrence.start)
         // The detached copy is one date now, by definition.
         #expect(edit.recurrence == .some(nil))
     }
@@ -5809,8 +5868,13 @@ struct DinnerOccasionTests {
     }
 
     @Test("An event with a menu can become that day's dinner")
-    func eventBecomesDinner() async {
-        let start = Date().addingTimeInterval(3 * 24 * 3600)
+    func eventBecomesDinner() async throws {
+        // Early evening, whatever the time is now: four hours from a start late
+        // in the day crosses midnight, and a two-day event is nobody's dinner.
+        let start = try #require(Calendar.current.date(
+            bySettingHour: 18, minute: 0, second: 0,
+            of: Date().addingTimeInterval(3 * 24 * 3600)
+        ))
         let occurrence = EventOccurrence(
             eventID: "e1",
             homeID: "h1",
@@ -5839,8 +5903,9 @@ struct DinnerOccasionTests {
         await store.receive(\.dinnerPlanned)
 
         #expect(planned.value.count == 1)
-        #expect(planned.value[0].eventID == "e1")
-        #expect(planned.value[0].date == MealDate.key(start))
+        let decision = try #require(planned.value.first)
+        #expect(decision.eventID == "e1")
+        #expect(decision.date == MealDate.key(start))
         #expect(store.state.didPlanDinner)
     }
 
@@ -5869,7 +5934,9 @@ struct TodayLayoutTests {
     @Test("A stored layout keeps its order and fills in anything it never mentioned")
     func layoutParsing() {
         let layout = TodayLayout(raw: "tasks,-tonight,+stats,gone,tasks")
-        #expect(layout.order.prefix(3) == [.tasks, .tonight, .stats])
+        // What was stored keeps its order; what it predates is put in after the
+        // section the default has before it (Needs you has none, so it leads).
+        #expect(layout.order == [.needsYou, .pinnedNote, .tasks, .upNext, .movieNight, .tonight, .stats])
         #expect(layout.visibility(of: .tonight) == .off)
         #expect(layout.visibility(of: .stats) == .always)
         #expect(layout.visibility(of: .tasks) == .automatic)
@@ -6081,6 +6148,7 @@ struct SettingsAvatarTests {
     @Test("A second change cannot be started on top of one still in flight")
     func oneChangeAtATime() async {
         let attempts = LockIsolated(0)
+        let gate = Gate<String>()
         let store = TestStore(
             initialState: SettingsFeature.State(homeID: "h1", user: Self.me)
         ) {
@@ -6088,15 +6156,19 @@ struct SettingsAvatarTests {
         } withDependencies: {
             $0.users.uploadAvatar = { _ in
                 attempts.withValue { $0 += 1 }
-                return "storage-new"
+                return try await gate.wait()
             }
             $0.users.setAvatar = { Self.photographed($0) }
         }
-        store.exhaustivity = .off(showSkippedAssertions: false)
 
-        await store.send(.avatarSelected(.stub("a")))
+        await store.send(.avatarSelected(.stub("a"))) { $0.isUpdatingAvatar = true }
+        // The first is still uploading: this one changes nothing and starts nothing.
         await store.send(.avatarSelected(.stub("b")))
-        await store.receive(\.avatarUpdated)
+        gate.release("storage-new")
+        await store.receive(\.avatarUpdated) {
+            $0.isUpdatingAvatar = false
+            $0.user = Self.photographed("storage-new")
+        }
         #expect(attempts.value == 1)
     }
 
