@@ -5,6 +5,7 @@
 #   ./deploy.sh                 # backend, changelog, version, merge to stage, push
 #   ./deploy.sh --backend       # backend + changelog only, no release
 #   ./deploy.sh --bump patch    # 1.9.0 -> 1.9.1 first, then the lot
+#   ./deploy.sh --stack         # another TestFlight build of the version being built up
 #   ./deploy.sh --local         # archive and upload from this Mac instead
 #   ./deploy.sh --dry-run       # say what would happen, touch nothing
 #
@@ -66,6 +67,11 @@ DO_RELEASE=1
 BUILD_WHERE="cloud"
 DRY_RUN=0
 BUMP=""
+# A TestFlight build of a version that is still being built up (owner's rule,
+# 2026-12-01: updates stack under the next minor, 2.1.0, so the update sheet
+# does not fill with tiny versions). Same version, next build number, and its
+# changelog entry may still be a draft. Never submitted for review as it is.
+STACK=0
 
 # Set on the way in so the trap can put things back.
 STARTING_BRANCH=""
@@ -112,6 +118,7 @@ while [[ $# -gt 0 ]]; do
     --cloud)     BUILD_WHERE="cloud" ;;
     --dry-run)   DRY_RUN=1 ;;
     --bump)      BUMP="${2:-}"; shift ;;
+    --stack)     STACK=1 ;;
     -h|--help)   sed -n '2,45p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *)           die "Unknown option: $1 (try --help)" ;;
   esac
@@ -209,7 +216,9 @@ if [[ $DO_RELEASE == 1 ]]; then
   git -C "$ROOT" fetch -q origin "$RELEASE_BRANCH" 2>/dev/null || true
   RELEASED="$(git -C "$ROOT" show "origin/$RELEASE_BRANCH:NestZone.xcodeproj/project.pbxproj" 2>/dev/null \
     | grep -m1 -E 'MARKETING_VERSION = ' | sed -E 's/.*MARKETING_VERSION = ([^;]+);.*/\1/' | tr -d ' ')"
-  if [[ -n "$RELEASED" && "$RELEASED" == "$VERSION" ]]; then
+  if [[ $STACK == 1 ]]; then
+    info "stacking: another build of $VERSION, for TestFlight only (not for review)"
+  elif [[ -n "$RELEASED" && "$RELEASED" == "$VERSION" ]]; then
     die "Version $VERSION already went out in a build. Every build gets its own version: run ./deploy.sh --bump patch (and add its changelog entry)."
   fi
 fi
@@ -225,9 +234,9 @@ step "Changelog"
 CHANGELOG="$BACKEND/changelog.json"
 [[ -f "$CHANGELOG" ]] || die "No $CHANGELOG."
 
-python3 - "$CHANGELOG" "$VERSION" <<'PY' || die "Fix backend/changelog.json, then run again."
+python3 - "$CHANGELOG" "$VERSION" "$STACK" <<'PY' || die "Fix backend/changelog.json, then run again."
 import json, sys
-path, version = sys.argv[1], sys.argv[2]
+path, version, stack = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
 try:
     doc = json.load(open(path, encoding="utf-8"))
 except json.JSONDecodeError as e:
@@ -249,7 +258,8 @@ for e in live:
         print(f"    Entry {e.get('slug', '?')} is missing: {', '.join(missing)}")
         sys.exit(1)
 
-matching = [e for e in live if e.get("version") == version]
+# A stacked build ships notes that stay drafts until the version is released.
+matching = [e for e in (entries if stack else live) if e.get("version") == version]
 if not matching:
     print(f"    No published changelog entry for version {version}.")
     print("")

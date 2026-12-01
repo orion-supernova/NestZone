@@ -12,6 +12,9 @@ import SwiftUI
 public struct CalendarView: View {
     @Bindable var store: StoreOf<CalendarFeature>
 
+    /// What the calendar passes are doing right now; a pull stays down until
+    /// they are done.
+    @Shared(.calendarSyncActive) private var syncActive
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var daySelection
@@ -111,6 +114,19 @@ public struct CalendarView: View {
             }
         }
         .animation(Motion.spring, value: store.pendingDeletion)
+        // Pull down: your own calendars and the house's are read and sent
+        // again, the same as "Sync now" in Settings. What this screen draws
+        // follows the server on its own, so this is only for the phone's half.
+        .refreshable {
+            store.send(.refreshPulled)
+            // Let the passes start before asking whether they are running.
+            try? await Task.sleep(for: .milliseconds(700))
+            var waited = 0
+            while !syncActive.isEmpty, waited < 40 {
+                try? await Task.sleep(for: .milliseconds(500))
+                waited += 1
+            }
+        }
         .task { await store.send(.task).finish() }
         // Settings changes whose calendars are drawn while this screen waits
         // underneath it.
