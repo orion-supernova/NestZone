@@ -55,6 +55,29 @@ export function pickTestFlightVersion(
   return newest;
 }
 
+export type VersionsPayload = {
+  data?: { attributes?: { versionString?: string } }[];
+};
+
+/**
+ * Never offer anything newer than a version that is with App Review. A
+ * reviewer's install carries a sandbox receipt, so the app takes it for a
+ * TestFlight one; a newer build would put "update from TestFlight" in front of
+ * them.
+ */
+export function capToReview(
+  testFlight: string | null,
+  inReview: VersionsPayload,
+  compare: (a: string, b: string) => number,
+): string | null {
+  let capped = testFlight;
+  for (const item of inReview.data ?? []) {
+    const version = item.attributes?.versionString;
+    if (version && capped !== null && compare(capped, version) > 0) capped = version;
+  }
+  return capped;
+}
+
 /**
  * `undefined` when the key is not configured, `null` when testers have no
  * build. Throws when App Store Connect cannot
@@ -86,12 +109,26 @@ export async function fetchTestFlightVersion(
     limit: "30",
     include: "preReleaseVersion,buildBetaDetail",
   });
-  const ask = async () => {
-    const response = await fetch(`https://api.appstoreconnect.apple.com/v1/builds?${query}`, {
+  const get = async (path: string) => {
+    const response = await fetch(`https://api.appstoreconnect.apple.com${path}`, {
       headers: { authorization: `Bearer ${jwt}` },
     });
     if (!response.ok) throw new Error(`App Store Connect answered ${response.status}`);
-    return pickTestFlightVersion(await response.json(), compare);
+    return await response.json();
+  };
+  const reviewQuery = new URLSearchParams({
+    "filter[platform]": "IOS",
+    // Rejected too: a reviewer can open that build again from Resolution Center.
+    "filter[appStoreState]": "WAITING_FOR_REVIEW,IN_REVIEW,REJECTED,METADATA_REJECTED",
+  });
+  const ask = async () => {
+    // Both or neither: without the review answer the newest build is not safe
+    // to name, so the caller keeps its last one.
+    const [builds, inReview] = await Promise.all([
+      get(`/v1/builds?${query}`),
+      get(`/v1/apps/${appId}/appStoreVersions?${reviewQuery}`),
+    ]);
+    return capToReview(pickTestFlightVersion(builds, compare), inReview, compare);
   };
   // The phone is waiting on this for the App Store's answer and a forced
   // update too, so Apple does not get long.

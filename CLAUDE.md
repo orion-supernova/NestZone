@@ -866,9 +866,11 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
 # lookup knows nothing about TestFlight, so a TestFlight install sends
 # `testFlight: true` to inbox:latestRelease and the server asks App Store
 # Connect for the newest build internal testers have (there are no external
-# testers). Cached 15 minutes. The key is a **Developer**-role team key
-# (nothing writes with it); never put an Admin or App Manager key on the
-# server. Unset: no TestFlight version is reported.
+# testers), capped at any version that is waiting for, in or rejected by Review
+# (a reviewer's sandbox receipt looks like TestFlight). Cached 15 minutes.
+# The key is a **Developer**-role team key (nothing writes with it); never put
+# an Admin or App Manager key on the server. Unset: no TestFlight version is
+# reported.
 #   npx convex env set ASC_API_KEY_ID    <10-char key id>
 #   npx convex env set ASC_API_ISSUER_ID <issuer uuid>
 #   npx convex env set -- ASC_API_KEY_P8 "$(cat AuthKey_XXXXXXXXXX.p8)"
