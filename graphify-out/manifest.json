@@ -140,8 +140,8 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1796154042.1499467,
-    "ast_hash": "fcf602a70f70169795f524acf4d34213",
+    "mtime": 1796158640.2611954,
+    "ast_hash": "b7a520f0d771340b1879b3ecac67a70c",
     "semantic_hash": ""
   },
   "Docs/Convex-Migration/Backend-Deploy-Runbook.md": {
@@ -170,7 +170,7 @@
     "semantic_hash": ""
   },
   "NestZone/App/AppFeature.swift": {
-    "mtime": 1796131529.912667,
+    "mtime": 1796156568.5492837,
     "ast_hash": "ecff4160e41c9de3e9350e4aa936b3e4",
     "semantic_hash": ""
   },
@@ -320,7 +320,7 @@
     "semantic_hash": ""
   },
   "NestZone/Core/Network/ConvexAppleAuthProvider.swift": {
-    "mtime": 1796128639.3370342,
+    "mtime": 1796156568.5587757,
     "ast_hash": "eba9e31340cf764c36ff652631d55f58",
     "semantic_hash": ""
   },
@@ -460,7 +460,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Hub/ShoppingFeature.swift": {
-    "mtime": 1796154097.4361963,
+    "mtime": 1796156568.5658584,
     "ast_hash": "8410c7400518ef07b2f2968c3d7d485f",
     "semantic_hash": ""
   },
@@ -560,8 +560,8 @@
     "semantic_hash": ""
   },
   "NestZoneTests/FeatureTests.swift": {
-    "mtime": 1796126488.1830816,
-    "ast_hash": "af049a5df12dbae3d4d86e5f0569d8ea",
+    "mtime": 1796158586.797333,
+    "ast_hash": "e4ef17aaa5bbe1ba0df44d190b3b2528",
     "semantic_hash": ""
   },
   "NestZoneUITests/LaunchUITests.swift": {
@@ -755,13 +755,13 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Calendar/CalendarFeature.swift": {
-    "mtime": 1795806043.0791817,
-    "ast_hash": "eae1075f9b656ef75410b54be55033df",
+    "mtime": 1796158570.0815291,
+    "ast_hash": "be47bcbb7cc1d7b9198290abe807eca4",
     "semantic_hash": ""
   },
   "NestZone/Features/Calendar/CalendarView.swift": {
-    "mtime": 1795806043.0797596,
-    "ast_hash": "4c26988c16694d267582f7d83234b1e3",
+    "mtime": 1796158570.0846126,
+    "ast_hash": "0e12d3576806f057d00a3a5eba2bf457",
     "semantic_hash": ""
   },
   "NestZone/Features/Calendar/EventComposerFeature.swift": {
@@ -1075,8 +1075,8 @@
     "semantic_hash": ""
   },
   "backend/changelog.json": {
-    "mtime": 1796131548.7350538,
-    "ast_hash": "4241fd9c57254f832a6086c528ddb155",
+    "mtime": 1796158622.3864498,
+    "ast_hash": "0f79e6d66f45f88a05ab6e2d7ca12db6",
     "semantic_hash": ""
   },
   "backend/convex/inbox.ts": {
@@ -1090,8 +1090,8 @@
     "semantic_hash": ""
   },
   "deploy.sh": {
-    "mtime": 1795988122.8983238,
-    "ast_hash": "9aa5d2129eb6ce480b86ef72fb38e8b8",
+    "mtime": 1796158598.6219141,
+    "ast_hash": "c4308921cb5d4ee6e9d644884fe1d216",
     "semantic_hash": ""
   },
   "backend/DEPRECATIONS.md": {
@@ -1125,8 +1125,8 @@
     "semantic_hash": ""
   },
   "NestZone/App/Route.swift": {
-    "mtime": 1795799335.8872538,
-    "ast_hash": "a779600c63a6c506c08945209dd78617",
+    "mtime": 1796158570.0824997,
+    "ast_hash": "2ab03e48f714c7e80ca00f9fd39fcee9",
     "semantic_hash": ""
   },
   "NestZone/Features/Customize/CustomizeFeature.swift": {
@@ -1180,7 +1180,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Capture/CaptureParser.swift": {
-    "mtime": 1796154032.9646893,
+    "mtime": 1796156568.563109,
     "ast_hash": "19ddd47c0974836d53df13f9c457972b",
     "semantic_hash": ""
   },
@@ -7595,13 +7595,13 @@
     "semantic_hash": ""
   },
   "Docs/Launch/index.html": {
-    "mtime": 1796156166.5174522,
-    "ast_hash": "ff8c4a209ba41967984b187cc4b97ee2",
+    "mtime": 1796158640.4062667,
+    "ast_hash": "94298e7eedeea5f705d6de9f082e2ed7",
     "semantic_hash": ""
   },
   "Docs/index.html": {
-    "mtime": 1796156171.7398138,
-    "ast_hash": "52e693c143c93d2a71d0b4682678f306",
+    "mtime": 1796158643.3556075,
+    "ast_hash": "7f378fc6189334298e2d5249a2f95c68",
     "semantic_hash": ""
   },
   "NestZone/App/StoreDemo.swift": {
@@ -7620,7 +7620,7 @@
     "semantic_hash": ""
   },
   "NestZone/Core/Models/CalendarShare.swift": {
-    "mtime": 1796131529.9106019,
+    "mtime": 1796156568.553775,
     "ast_hash": "9d6fb3c43af1fb4d349e058157634a8d",
     "semantic_hash": ""
   },
@@ -7670,7 +7670,7 @@
     "semantic_hash": ""
   },
   "NestZone/Core/Network/Clients/DeviceCalendarClient+Live.swift": {
-    "mtime": 1796130121.8248994,
+    "mtime": 1796156568.554695,
     "ast_hash": "79a589272e1e0558c648b37fceec4f10",
     "semantic_hash": ""
   },
@@ -7680,7 +7680,7 @@
     "semantic_hash": ""
   },
   "NestZone/Core/Network/Clients/MirrorPlanner.swift": {
-    "mtime": 1796154042.1490066,
+    "mtime": 1796156568.5556276,
     "ast_hash": "9e3cb09c1dd4c67a0ad250c6378e074e",
     "semantic_hash": ""
   },
@@ -7725,7 +7725,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Calendar/Mirror/CalendarShareFeature.swift": {
-    "mtime": 1796131529.9136252,
+    "mtime": 1796156568.5614433,
     "ast_hash": "81aa3ff00b862c210ac1c49fe523af00",
     "semantic_hash": ""
   },
@@ -7770,7 +7770,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Messages/ChatFeature.swift": {
-    "mtime": 1796154032.9624574,
+    "mtime": 1796156568.5702188,
     "ast_hash": "0c07a451b70b8e872e17e5c5cefd5168",
     "semantic_hash": ""
   },
@@ -7890,8 +7890,8 @@
     "semantic_hash": ""
   },
   "backend/convex/calendarShare.ts": {
-    "mtime": 1795799335.8950164,
-    "ast_hash": "265b0c661c69a05c517a8e0f4a166837",
+    "mtime": 1796158209.6855943,
+    "ast_hash": "bbee574ab2945aed0e45a9b80a4bef34",
     "semantic_hash": ""
   },
   "backend/convex/demo.ts": {
@@ -9115,7 +9115,7 @@
     "semantic_hash": ""
   },
   "NestZone/Core/Network/ConnectionSupervisor.swift": {
-    "mtime": 1796128639.3363967,
+    "mtime": 1796156568.5569088,
     "ast_hash": "d9df782d47ad6bcca584c3ba0649fa27",
     "semantic_hash": ""
   },
@@ -9275,17 +9275,17 @@
     "semantic_hash": ""
   },
   "NestZone/Core/Network/ConvexClientKeeper.swift": {
-    "mtime": 1796128629.956862,
+    "mtime": 1796156568.5602386,
     "ast_hash": "9fbc28ec84fe20159f516dd5a7b3bd5d",
     "semantic_hash": ""
   },
   "NestZoneTests/CalendarShareRestoreTests.swift": {
-    "mtime": 1796131529.9144747,
+    "mtime": 1796156568.5709233,
     "ast_hash": "617c118788af04f42b6cf99f0d127393",
     "semantic_hash": ""
   },
   "NestZoneTests/ConvexClientReleaseTests.swift": {
-    "mtime": 1796129929.3679433,
+    "mtime": 1796156568.5715437,
     "ast_hash": "79fcbdb11a285908d0ac3fa19d2f1d9a",
     "semantic_hash": ""
   }
