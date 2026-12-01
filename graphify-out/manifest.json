@@ -565,8 +565,8 @@
     "semantic_hash": ""
   },
   "NestZoneTests/FeatureTests.swift": {
-    "mtime": 1796067414.7353208,
-    "ast_hash": "0c40b51630ecb32cb3bed337d01cb605",
+    "mtime": 1796125286.0343041,
+    "ast_hash": "af049a5df12dbae3d4d86e5f0569d8ea",
     "semantic_hash": ""
   },
   "NestZoneUITests/LaunchUITests.swift": {
@@ -1850,8 +1850,8 @@
     "semantic_hash": ""
   },
   "NestZoneTests/CompanionServerTests.swift": {
-    "mtime": 1795114033.6919775,
-    "ast_hash": "3ab33e62d653480db134df1150839b53",
+    "mtime": 1796124408.230329,
+    "ast_hash": "ee9d636de4b23b7574cef90a15f66007",
     "semantic_hash": ""
   },
   "NestZoneTests/PushTokenMemoryTests.swift": {
@@ -1890,8 +1890,8 @@
     "semantic_hash": ""
   },
   "NestZoneTests/SparkleStoreTests.swift": {
-    "mtime": 1795114033.6957858,
-    "ast_hash": "09f86716b1d1a2ce48a5fa8f42ed056c",
+    "mtime": 1796124408.2309666,
+    "ast_hash": "dc3b787bfc8cc4efbd659495a0bb4e10",
     "semantic_hash": ""
   },
   "backend/convex/jar.ts": {
@@ -4465,8 +4465,8 @@
     "semantic_hash": ""
   },
   "NestZoneTests/CompanionFinaleTests.swift": {
-    "mtime": 1795114033.6913502,
-    "ast_hash": "8de185bdbaccbb8c940125b21e6f1a1e",
+    "mtime": 1796124408.23067,
+    "ast_hash": "7a6390db5767745d5db1576ddcf628a7",
     "semantic_hash": ""
   },
   "Docs/Companion/art/colours/index.html": {
@@ -6560,8 +6560,8 @@
     "semantic_hash": ""
   },
   "NestZoneTests/CompanionLabTests.swift": {
-    "mtime": 1795114033.691637,
-    "ast_hash": "53607f89a8b89e49a9cb859ef7f536af",
+    "mtime": 1796124408.230798,
+    "ast_hash": "650d45868954edb0c7149a96b495e494",
     "semantic_hash": ""
   },
   "backend/convex/_generated/api.d.ts": {
@@ -7565,18 +7565,18 @@
     "semantic_hash": ""
   },
   "NestZoneTests/AccountDeletionTests.swift": {
-    "mtime": 1795114033.690108,
-    "ast_hash": "c1296d8818c22d6573c46dd1e04e822c",
+    "mtime": 1796124408.2299175,
+    "ast_hash": "00e9082f72ef9b386769744e5a724faa",
     "semantic_hash": ""
   },
   "NestZoneTests/ProPurchaseTests.swift": {
-    "mtime": 1795114033.6948793,
-    "ast_hash": "fe7f7b0e810d1997f531db37d6225bf2",
+    "mtime": 1796124408.2312255,
+    "ast_hash": "53c3cc74de0dcc91d255ae0687e87dec",
     "semantic_hash": ""
   },
   "NestZoneTests/ProTests.swift": {
-    "mtime": 1795114033.6951988,
-    "ast_hash": "408c896e9b2ce94079551e686c1e6c77",
+    "mtime": 1796124408.2310681,
+    "ast_hash": "5f4689b1bd1e349005df71b17679d88e",
     "semantic_hash": ""
   },
   "backend/convex/lib/membership.ts": {
@@ -7600,13 +7600,13 @@
     "semantic_hash": ""
   },
   "Docs/Launch/index.html": {
-    "mtime": 1796072917.1257007,
-    "ast_hash": "28380447ca18c720cdeb99c6b327407d",
+    "mtime": 1796125511.0804296,
+    "ast_hash": "a57c34ee92ff14df031462f1a9cbf253",
     "semantic_hash": ""
   },
   "Docs/index.html": {
-    "mtime": 1795457282.9222298,
-    "ast_hash": "abbbd9b4adc0fa96e9821a9d66456a52",
+    "mtime": 1796125512.8990982,
+    "ast_hash": "e72c6a1db9a052ec048082993f8ef69f",
     "semantic_hash": ""
   },
   "NestZone/App/StoreDemo.swift": {
