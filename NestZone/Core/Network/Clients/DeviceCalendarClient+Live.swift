@@ -106,6 +106,10 @@ actor DeviceCalendarStore {
 
     func shareableCalendars() -> [DeviceCalendar] {
         guard Self.access() == .granted else { return [] }
+        // Google and Exchange changes are fetched, not pushed, and iOS may not
+        // have asked for a while. Ask now; anything new arrives as
+        // `EKEventStoreChanged`, which runs another pass.
+        store.refreshSourcesIfNecessary()
         let ownCalendarIDs = ownCalendarIDs
         return store.calendars(for: .event)
             .filter { $0.type != .birthday && !ownCalendarIDs.contains($0.calendarIdentifier) }

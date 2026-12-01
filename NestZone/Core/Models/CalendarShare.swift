@@ -337,6 +337,20 @@ public struct CalendarShareChoices: Codable, Equatable, Sendable {
 
     public func house(_ homeID: HomeID) -> House { houses[homeID.rawValue] ?? House() }
 
+    /// What outlives a session: houses still owed a "forget this". Without it,
+    /// an Off that had not reached the server goes with the sign-out, and the
+    /// next sign-in would take the share up again (`CalendarShareFeature`).
+    public var keptAtSignOut: String {
+        var kept = CalendarShareChoices()
+        for (id, house) in houses where house.stopAll || !house.stopKeys.isEmpty {
+            var pending = House()
+            pending.stopAll = house.stopAll
+            pending.stopKeys = house.stopKeys
+            kept.houses[id] = pending
+        }
+        return kept.houses.isEmpty ? "" : kept.raw
+    }
+
     public mutating func update(_ homeID: HomeID, _ change: (inout House) -> Void) {
         var house = house(homeID)
         change(&house)

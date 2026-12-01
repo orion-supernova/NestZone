@@ -56,6 +56,40 @@
   ],
   "entries": [
     {
+      "slug": "2.0.6-fixes",
+      "version": "2.0.6",
+      "kind": "fix",
+      "title": "Fixes and improvements",
+      "body": "No more crashes when you come back to NestZone, and your shared calendar keeps up again.",
+      "highlights": [
+        "Fixed NestZone crashing after it had been in the background for a bit",
+        "Fixed your shared calendar getting stuck on old plans after signing in again",
+        "Improved how quickly changes from Google and work calendars show up"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Düzeltmeler ve iyileştirmeler",
+          "body": "NestZone'a dönünce çökmesi bitti, paylaştığın takvim de yine güncel.",
+          "highlights": [
+            "Biraz arka planda kalınca uygulamanın çökmesi düzeldi",
+            "Tekrar giriş yapınca paylaşılan takvimin eski planlarda takılı kalması düzeldi",
+            "Google ve iş takvimindeki değişiklikler artık daha çabuk geliyor"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Fixar och förbättringar",
+          "body": "Inga fler krascher när du kommer tillbaka till NestZone, och din delade kalender hänger med igen.",
+          "highlights": [
+            "Fixat att NestZone kraschade efter en stund i bakgrunden",
+            "Fixat att den delade kalendern fastnade på gamla planer efter ny inloggning",
+            "Ändringar från Google- och jobbkalendrar dyker upp snabbare"
+          ]
+        }
+      ]
+    },
+    {
       "slug": "2.0.5-fixes",
       "version": "2.0.5",
       "kind": "fix",

@@ -917,7 +917,8 @@ public struct AppFeature: Sendable {
             $copyReminders.withLock { $0 = false }
             $lastSynced.withLock { $0 = 0 }
             $people.withLock { $0 = "" }
-            $shareChoices.withLock { $0 = "" }
+            // An Off still on its way to the server is kept.
+            $shareChoices.withLock { $0 = CalendarShareChoices.decode($0).keptAtSignOut }
             calendarCleanup = .run { [calendarMirror, sharedCopy, deviceCalendar] _ in
                 _ = await calendarMirror.removeAll(deviceCalendar, nil, true)
                 _ = await sharedCopy.removeAll(deviceCalendar, nil)

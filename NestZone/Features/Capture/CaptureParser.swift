@@ -1501,7 +1501,7 @@ struct Scorer {
             .sorted { lhs, rhs in
                 lhs.score != rhs.score
                     ? lhs.score > rhs.score
-                    : Self.tieBreak.firstIndex(of: lhs.kind)! < Self.tieBreak.firstIndex(of: rhs.kind)!
+                    : (Self.tieBreak.firstIndex(of: lhs.kind) ?? .max) < (Self.tieBreak.firstIndex(of: rhs.kind) ?? .max)
             }
         guard let top = ranked.first, top.score > 0 else { return (nil, .none) }
         let runnerUp = ranked.dropFirst().first?.score ?? 0

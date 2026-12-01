@@ -763,9 +763,7 @@ public struct ChatFeature: Sendable {
 
             case let .renameFinished(conversation):
                 state.conversation = conversation
-                state.title = conversation.title?.isEmpty == false
-                    ? conversation.title!
-                    : state.title
+                if let title = conversation.title, !title.isEmpty { state.title = title }
                 return .send(.delegate(.renamed(conversation)))
 
             case let .renameFailed(error):

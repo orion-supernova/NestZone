@@ -229,6 +229,14 @@ each tab on the segment you name, to measure a first build of any of them.
     (`authState` → `.unauthenticated`): nothing else would announce it.
   - `restoreSession` on an already-authenticated client only tops the token up;
     logging a live client in again would publish `.unauthenticated` on failure.
+  - **Never let a client go without `ConvexClientKeeper`.** The SDK's Rust
+    object owns the runtime its callbacks run on, and the auth bridge holds it
+    too, so a signed-in client dropped the plain way is freed from inside that
+    runtime, Rust panics and the app crashes (2.0.4 and 2.0.5, on the way back
+    from the background). Every `ConvexClient` made anywhere is `hold`-ed at
+    birth and freed on the keeper's queue once nothing else refers to it.
+    `ConvexClientReleaseTests` reproduces the crash with
+    `TEST_RUNNER_REPRO_UNPROTECTED=1`; run it after any SDK update.
   - Auth state is the supervisor's forwarded `authState`, not a client's.
     Deadlines, all through `Deadline.run` (an unstructured race, because the
     Rust futures ignore cancellation and a task group would wait for them):
@@ -730,6 +738,14 @@ makes fixing a typo in an old note free.
   - A tap is felt once. A control that gives its own haptic when the tap
     lands uses `.pressableQuiet`, not `.pressable`, and `Chip` already ticks
     on its own taps, so a screen never adds a tick around one.
+- **No `try!`, no `as!`, and no `!` on anything that comes from data.** A
+  crash is the worst answer to a surprise. Only a literal that cannot be wrong
+  (`URL(string: "https://…")!`) may be forced, and a dictionary lookup, an
+  `index(of:)` or an optional field never. The crash in 2.0.4 and 2.0.5 was a
+  `try!` in the Convex SDK's generated code, which is why
+  `ConvexClientKeeper` exists: for code we cannot edit, keep it from running in
+  the one place it fails. (The Nestie art code still force-unwraps pose
+  lookups; those are listed in Up next.)
 - **Colours** are `static let` constants in `Palette`. Never build a `Color` or
   gradient inside a `body`.
 - **Glass goes on things that float** — cards, controls, bars. Never on a
@@ -1188,6 +1204,13 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   person's push for "mentioned you" through `notifyUsers`' `variant`, never a
   second push, and the feed keeps one row. React and pin are Plus writes;
   unpin and every read stay open.
+- **A share outlives the phone's memory of it.** The choices are app storage,
+  cleared when a session ends (an Off not yet sent is kept,
+  `keptAtSignOut`), while `calendar_shares` stays. A phone with no record for
+  a house reads `calendarShare:mine` once and takes the share up again, only
+  when it has every calendar listed (another phone's keys differ). The share
+  pass asks iOS to refresh remote calendars first: Google and Exchange are
+  fetched, not pushed.
 - **A person's own calendars reach the house as times, not events**
   (`calendarShare.ts`, lib/calendarShare.ts; plan in Docs/Calendar/sharing.html).
   `calendar_shares` is one row per person and home (which calendars, by an
