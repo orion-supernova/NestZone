@@ -1216,8 +1216,9 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   `calendar_shares` is one row per person and home (which calendars, by an
   opaque key the phone hashes, each `busy` or `details`); `shared_busy` holds
   the uploaded window. `replace` swaps one calendar's window in one
-  transaction and the server strips title and location for `busy`, whatever
-  the phone sent. Uploads are Plus (`calendar`); `stop`, `mine` and `inRange`
+  transaction (an item that ended earlier today is kept, one that ended more
+  than a day ago is not) and the server strips title and location for `busy`,
+  whatever the phone sent. Uploads are Plus (`calendar`); `stop`, `mine` and `inRange`
   never refuse. `inRange` joins on the owner's live share row, so turning a
   calendar off or to busy hides it at once while the scheduled cleanup
   catches up. Departure, account deletion and the house purge delete them; a

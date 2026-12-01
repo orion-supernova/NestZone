@@ -333,7 +333,10 @@ export const replace = mutation({
     }
     const now = Date.now();
     // A window as wide as the widest the person can pick, and a day of grace.
-    const from = args.from;
+    // It starts no earlier than a day ago: today's meetings that are over stay
+    // (the person's own day, and a housemate's, reads as it happened), and the
+    // sweep drops them a day after they end.
+    const from = Math.max(args.from, now - DAY_MS);
     const to = Math.min(args.to, Math.max(from, now) + (MAX_WINDOW_DAYS + 1) * DAY_MS);
     if (from >= to) throw invalid("The window is empty");
 
@@ -383,7 +386,6 @@ export const replace = mutation({
           Number.isFinite(i.startsAt) &&
           Number.isFinite(i.endsAt) &&
           i.endsAt > i.startsAt &&
-          i.endsAt > now &&
           i.endsAt > from &&
           i.startsAt < to,
       )
