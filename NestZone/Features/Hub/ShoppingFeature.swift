@@ -6,6 +6,18 @@ import Foundation
 public struct ShoppingFeature: Sendable {
     @ObservableState
     public struct State: Equatable {
+        /// Groups the items that have an id, in the order they came. An item
+        /// without one is left out rather than assumed to have one.
+        static func grouped<ID: Hashable>(
+            _ items: some Sequence<ShoppingItem>, by id: (ShoppingItem) -> ID?
+        ) -> [ID: [ShoppingItem]] {
+            var out: [ID: [ShoppingItem]] = [:]
+            for item in items {
+                if let key = id(item) { out[key, default: []].append(item) }
+            }
+            return out
+        }
+
         public var homeID: HomeID
         public var items: IdentifiedArrayOf<ShoppingItem> = []
         public var isLoading = true
@@ -91,7 +103,7 @@ public struct ShoppingFeature: Sendable {
         /// denormalised onto the row for that reason.
         public var eventGroups: [(eventID: EventID, title: String, items: [ShoppingItem])] {
             let sourced = items.filter { !$0.isPurchased && $0.eventID != nil }
-            return Dictionary(grouping: sourced) { $0.eventID! }
+            return Self.grouped(sourced) { $0.eventID }
                 .map { id, group in
                     (
                         eventID: id,
@@ -121,7 +133,7 @@ public struct ShoppingFeature: Sendable {
             let sourced = items.filter {
                 !$0.isPurchased && $0.issueID != nil && $0.eventID == nil
             }
-            return Dictionary(grouping: sourced) { $0.issueID! }
+            return Self.grouped(sourced) { $0.issueID }
                 .map { id, group in
                     (
                         issueID: id,
@@ -146,7 +158,7 @@ public struct ShoppingFeature: Sendable {
             let sourced = items.filter {
                 !$0.isPurchased && $0.recipeID != nil && $0.eventID == nil && $0.issueID == nil
             }
-            let byRecipe = Dictionary(grouping: sourced) { $0.recipeID! }
+            let byRecipe = Self.grouped(sourced) { $0.recipeID }
             return byRecipe
                 .map { id, group in
                     (

@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import Foundation
+import os
 
 /// Keeps what the person shares of their own calendars current in the house,
 /// for as long as the tab bar is up.
@@ -12,6 +13,10 @@ import Foundation
 /// after the last change, and never more than once in five minutes for a
 /// calendar whose settings have not moved). A phone only syncs while NestZone
 /// runs, and Settings says so.
+///
+/// The choices are the phone's, and a session that ends clears them, but the
+/// server keeps the share. A phone with no record for the house asks the server
+/// once and takes the share up again, so it never sits there going stale.
 ///
 /// Three rules decide what leaves the phone:
 /// - only the calendars the person picked, at the level they picked: at Busy
@@ -85,6 +90,8 @@ public struct CalendarShareFeature: Sendable {
         case sync(Trigger)
         case calendarsLoaded([DeviceCalendar], Trigger)
         case finished(Outcome)
+        /// The server's share for this house, and every calendar on this phone.
+        case restored(CalendarShareRow, [String])
         case stopped(HomeID, Set<String>, all: Bool)
 
         public enum Trigger: Equatable, Sendable {
@@ -104,7 +111,9 @@ public struct CalendarShareFeature: Sendable {
         }
     }
 
-    private enum CancelID { case store, debounce, retry }
+    private enum CancelID { case store, debounce, retry, restore }
+
+    private static let log = Logger(subsystem: "com.walhallaa.NestZone", category: "CalendarShare")
 
     /// Between two uploads of one calendar whose settings did not change.
     static let interval: TimeInterval = 5 * 60
@@ -127,6 +136,7 @@ public struct CalendarShareFeature: Sendable {
             case .task:
                 return .merge(
                     .send(.sync(.launch)),
+                    restore(state),
                     .run { send in
                         for await _ in deviceCalendar.changes() { await send(.storeChanged) }
                     }
@@ -182,6 +192,28 @@ public struct CalendarShareFeature: Sendable {
                     await send(.calendarsLoaded(await deviceCalendar.shareableCalendars(), trigger))
                 }
 
+            case let .restored(row, known):
+                let homeID = state.homeID
+                var restored = false
+                state.$choicesRaw.withLock { raw in
+                    var choices = CalendarShareChoices.decode(raw)
+                    // The person decided something while we were asking.
+                    guard choices.houses[homeID.rawValue] == nil else { return }
+                    choices.update(homeID) { house in
+                        house.isOn = true
+                        house.levels = Dictionary(
+                            row.calendars.map { ($0.key, $0.level) }, uniquingKeysWith: { first, _ in first }
+                        )
+                        house.known = Set(known)
+                        house.allowCopy = row.allowCopy
+                    }
+                    raw = choices.raw
+                    restored = true
+                }
+                guard restored else { return .none }
+                Self.log.notice("took up the house's share of \(row.calendars.count, privacy: .public) calendar(s) again")
+                return .send(.sync(.settings))
+
             case let .stopped(homeID, keys, all):
                 guard homeID == state.homeID else { return .none }
                 state.$choicesRaw.withLock { raw in
@@ -199,6 +231,9 @@ public struct CalendarShareFeature: Sendable {
 
             case let .calendarsLoaded(calendars, trigger):
                 guard state.pro.isLoaded, state.pro.isPro, !state.isBlocked else {
+                    let plus = state.pro
+                    let blocked = state.isBlocked
+                    Self.log.info("nothing sent: Plus loaded \(plus.isLoaded, privacy: .public), Plus \(plus.isPro, privacy: .public), refused \(blocked, privacy: .public)")
                     state.isSyncing = false
                     return finishedAgain(&state)
                 }
@@ -295,8 +330,10 @@ public struct CalendarShareFeature: Sendable {
                             }
                             do {
                                 _ = try await replace(homeID, calendar.key, from, to, items, entries, weeks, allowCopy)
+                                Self.log.info("sent \(items.count, privacy: .public) item(s)")
                                 result.uploads[calendar.key] = .init(at: current, stamp: stamp, digest: digest, count: items.count)
                             } catch let error as AppError {
+                                Self.log.error("upload failed: \(error.diagnostic, privacy: .public)")
                                 if case .proRequired = error {
                                     // Not Plus after all: stop quietly.
                                     result.blocked = true
@@ -308,6 +345,7 @@ public struct CalendarShareFeature: Sendable {
                         }
                         result.completed = !result.blocked && result.uploads.count >= wanted.count
                     } catch let error as AppError {
+                        Self.log.error("pass failed: \(error.diagnostic, privacy: .public)")
                         if case .proRequired = error { result.blocked = true }
                     } catch {}
                     await send(.finished(result))
@@ -348,6 +386,27 @@ public struct CalendarShareFeature: Sendable {
         let trigger: Action.Trigger = state.againManual ? .manual : .settings
         state.againManual = false
         return .send(.sync(trigger))
+    }
+
+    // MARK: Taking a share up again
+
+    /// Only for a house this phone has no record of, and only when every
+    /// calendar the server lists is on this phone: another phone's share has
+    /// keys this one doesn't, and sending a partial list would take them away.
+    private func restore(_ state: State) -> Effect<Action> {
+        let homeID = state.homeID
+        guard state.choices.houses[homeID.rawValue] == nil else { return .none }
+        return .run { send in
+            guard deviceCalendar.access() == .granted else { return }
+            for try await row in calendarShare.mine(homeID) {
+                guard let row, !row.calendars.isEmpty else { return }
+                let here = await deviceCalendar.shareableCalendars().map(\.key)
+                guard Set(row.calendars.map(\.key)).isSubset(of: here) else { return }
+                await send(.restored(row, here))
+                return
+            }
+        } catch: { _, _ in }
+        .cancellable(id: CancelID.restore, cancelInFlight: true)
     }
 
     // MARK: Server calls

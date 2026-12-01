@@ -103,12 +103,13 @@ enum MirrorPlanner {
         // first line, where every calendar app makes it tappable. A meeting
         // with no place also gets it as its location: Calendar shows a Join
         // button for a call link there.
-        let link = occurrence.url?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let hasLink = link?.isEmpty == false
+        let link = occurrence.url?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .nonEmpty
         let ownNotes = occurrence.notes?.isEmpty == false ? occurrence.notes : nil
-        let notes = hasLink ? [link!, ownNotes].compactMap { $0 }.joined(separator: "\n\n") : ownNotes
+        let notes = link.map { [$0, ownNotes].compactMap { $0 }.joined(separator: "\n\n") } ?? ownNotes
         var location = occurrence.location?.isEmpty == false ? occurrence.location : nil
-        if location == nil, hasLink, occurrence.kind == .meeting { location = link }
+        if location == nil, let link, occurrence.kind == .meeting { location = link }
         return DeviceEventDraft(
             title: occurrence.title,
             location: location,
@@ -299,4 +300,10 @@ enum MirrorPlanner {
         }
         return out
     }
+}
+
+private extension String {
+    /// `nil` for an empty string, so "has a value" and "has one that says
+    /// something" are one question.
+    var nonEmpty: String? { isEmpty ? nil : self }
 }

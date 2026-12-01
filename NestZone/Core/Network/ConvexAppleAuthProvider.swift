@@ -99,6 +99,7 @@ public final class ConvexAppleAuthProvider: AuthProvider, @unchecked Sendable {
         lock.withLock {
             if let existing = _actionClient { return existing }
             let fresh = ConvexClient(deploymentUrl: deploymentUrl)
+            ConvexClientKeeper.shared.hold(fresh)
             _actionClient = fresh
             return fresh
         }
@@ -385,6 +386,7 @@ public final class ConvexAppleAuthProvider: AuthProvider, @unchecked Sendable {
     /// Drops the action client so the next auth call opens a fresh websocket.
     public func resetTransport() {
         lock.withLock { _actionClient = nil }
+        ConvexClientKeeper.shared.sweepSoon()
     }
 
     /// Whether a silent restore is even worth attempting.

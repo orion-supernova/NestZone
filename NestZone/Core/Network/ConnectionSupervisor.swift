@@ -35,6 +35,8 @@ final class LiveManagedClient: ManagedConvexClient, @unchecked Sendable {
     init(deploymentURL: String, provider: ConvexAppleAuthProvider) {
         let adapter = provider.makeClientAdapter()
         let client = ConvexClientWithAuth(deploymentUrl: deploymentURL, authProvider: adapter)
+        // Held from birth: see `ConvexClientKeeper`.
+        ConvexClientKeeper.shared.hold(client)
         self.adapter = adapter
         self.rawClient = client
         let subject = socketSubject
@@ -42,6 +44,12 @@ final class LiveManagedClient: ManagedConvexClient, @unchecked Sendable {
             let connected = if case .connected = state { true } else { false }
             subject.send(connected)
         }
+    }
+
+    /// However it is let go (retired, or a replacement that never signed in),
+    /// its Rust half is freed by the keeper once nothing else refers to it.
+    deinit {
+        ConvexClientKeeper.shared.sweepSoon()
     }
 
     var authStatePublisher: AnyPublisher<AuthState<ConvexAuthTokens>, Never> {
