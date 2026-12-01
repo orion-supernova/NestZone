@@ -3,8 +3,8 @@
 # Run once on the server:   sudo bash add-invite-host.sh
 #
 # Only /j/<token> and Apple's association file go to the HTTP-actions origin;
-# everything else on the name stays a 404. The tunnel restarts, so NestZone and
-# CoupleZone are away for a few seconds. The old config is kept beside it and
+# everything else on the name stays a 404. The tunnel restarts, so everything it
+# serves is away for a few seconds. The old config is kept beside it and
 # put back if the tunnel does not come up. Running it twice changes nothing.
 set -euo pipefail
 

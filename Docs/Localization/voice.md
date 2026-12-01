@@ -37,7 +37,7 @@ Grammatical is the floor, not the goal. "Free while it lasts" and
 - **Punctuation:** the typographic ellipsis `…`, curly quotes in prose,
   `·` as the separator the app already uses.
 - **Names with suffixes (Turkish):** suffix by how the name is said, not by
-  the spelling (`Micke'ye`, `@goksu.ozahishali'ya`). Where a placeholder takes
+  the spelling (`Mike'a`, not `Mike'ye`). Where a placeholder takes
   a suffix and the name is unknown, rebuild the sentence so it needs none.
 
 ## Glossary

@@ -56,7 +56,8 @@ struct AccountDeletionTests {
     func removesMember() async {
         let removed = LockIsolated<[String]>([])
         var state = SettingsFeature.State(homeID: "h1", user: User(id: "me", name: "Ada"))
-        state.members = [User(id: "me", name: "Ada"), User(id: "u2", name: "Bea")]
+        let bea = User(id: "u2", name: "Bea")
+        state.members = [User(id: "me", name: "Ada"), bea]
         let store = TestStore(initialState: state) {
             SettingsFeature()
         } withDependencies: {
@@ -65,7 +66,10 @@ struct AccountDeletionTests {
             }
         }
 
+        // Asked first.
+        await store.send(.removeMemberTapped(bea)) { $0.alert = .confirmRemoveMember(bea) }
         await store.send(.alert(.presented(.confirmRemoveMember("u2")))) {
+            $0.alert = nil
             $0.removingMember = "u2"
             $0.members.remove(id: "u2")
         }
@@ -84,7 +88,9 @@ struct AccountDeletionTests {
             $0.homes.removeMember = { _, _ in throw AppError.offline }
         }
 
+        await store.send(.removeMemberTapped(bea)) { $0.alert = .confirmRemoveMember(bea) }
         await store.send(.alert(.presented(.confirmRemoveMember("u2")))) {
+            $0.alert = nil
             $0.removingMember = "u2"
             $0.members.remove(id: "u2")
         }
@@ -98,8 +104,12 @@ struct AccountDeletionTests {
     @Test("You cannot remove yourself from the members list")
     func cannotRemoveSelf() async {
         var state = SettingsFeature.State(homeID: "h1", user: User(id: "me", name: "Ada"))
-        state.members = [User(id: "me", name: "Ada")]
+        let me = User(id: "me", name: "Ada")
+        state.members = [me]
+        // Even with a confirmation naming yourself on screen, nothing happens:
+        // the alert closes, you stay, and nothing is written.
+        state.alert = .confirmRemoveMember(me)
         let store = TestStore(initialState: state) { SettingsFeature() }
-        await store.send(.alert(.presented(.confirmRemoveMember("me"))))
+        await store.send(.alert(.presented(.confirmRemoveMember("me")))) { $0.alert = nil }
     }
 }

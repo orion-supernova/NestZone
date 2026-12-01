@@ -177,7 +177,10 @@ struct ProTests {
     func eventRoutesToPaywall() async {
         @Shared(.pro) var pro: ProStatus
         $pro.withLock { $0.isPro = false }
-        let store = TestStore(initialState: MainFeature.State(homeID: "h1")) { MainFeature() }
+        let store = TestStore(initialState: MainFeature.State(homeID: "h1")) { MainFeature() } withDependencies: {
+            // The paywall's own deadline for being drawn.
+            $0.continuousClock = TestClock()
+        }
         store.exhaustivity = .off
 
         await store.send(.today(.delegate(.open(.event("e1", CalendarDay(Date()))))))
@@ -206,12 +209,14 @@ struct ProTests {
             homeID: "h1", segments: [.plans: .calendar, .house: .finance]
         )) { MainFeature() } withDependencies: {
             $0.purchases.settleUnfinished = { _ in }
+            $0.date = .constant(Date(timeIntervalSince1970: 1_800_000_000))
         }
         store.exhaustivity = .off
 
         await store.send(.proStatus(.statusUpdated(ProStatusPayload(pro: false))))
         #expect(store.state.plans.selected == .recipes)
-        #expect(store.state.house.selected == .maintenance)
+        // Money and Problems are both Plus, so House opens on Notes.
+        #expect(store.state.house.selected == .notes)
         // What each tab was left on is the person's, not the opening's.
         #expect(TabSegments.stored == remembered)
     }
@@ -238,7 +243,9 @@ struct ProTests {
     func issueRoutesToPaywall() async {
         @Shared(.pro) var pro: ProStatus
         $pro.withLock { $0.isPro = false }
-        let store = TestStore(initialState: MainFeature.State(homeID: "h1")) { MainFeature() }
+        let store = TestStore(initialState: MainFeature.State(homeID: "h1")) { MainFeature() } withDependencies: {
+            $0.continuousClock = TestClock()
+        }
         store.exhaustivity = .off
 
         await store.send(.today(.delegate(.open(.issue("i1")))))

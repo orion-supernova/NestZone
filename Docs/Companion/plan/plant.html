@@ -519,7 +519,7 @@ function placeIn(zone,item){
 }
 
 // ---------- events: a chore ticked anywhere in the house sends a drop to the plant
-const WHO=['Deniz','Ece','Mert','Zeynep'], WHAT=['Dishes','Laundry','Trash out','Watered the ferns','Hoovered'];
+const WHO=['Deniz','Ece','Mert','Maya'], WHAT=['Dishes','Laundry','Trash out','Watered the ferns','Hoovered'];
 function chore(){
   const W=cv.clientWidth,H=cv.clientHeight,c=P.canopy||{x:W/2,y:H-120},left=Math.random()<.5,x0=left?28:W-28,y0=34;
   parts.push({k:'tag',x:x0,y:y0+18,t:0,life:1.8,text:`${WHO[Math.random()*4|0]} · ${WHAT[Math.random()*5|0]}`,left});

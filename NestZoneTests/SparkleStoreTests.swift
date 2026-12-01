@@ -284,6 +284,8 @@ struct SparkleStoreFeatureTests {
         client.purchase = { _, _, _ in .added(300) }
         let store = store(client: client, clock: clock) {
             $0.pending = .init(item: .decor(.bow), priceOverride: .sparkles(200))
+            // The first push would otherwise tell the server where the house is.
+            $0.placeTold = true
         }
         await store.send(.packTapped(Self.pack))
         await store.receive(\.packBought)

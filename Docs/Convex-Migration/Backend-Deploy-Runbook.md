@@ -1,5 +1,9 @@
 # NestZone backend — Convex deploy & data‑import runbook
 
+> This repository is public. Server addresses, SSH keys, host and tunnel ids and
+> anything else that identifies a machine are kept outside it, in the owner's
+> private ops notes. Keep it that way.
+
 > ✅ **DONE (2026‑06‑18).** Schema + auth + all domain functions are deployed to the
 > remote self‑hosted Convex, and all **924 records were imported and verified**
 > (relations remapped to real Convex ids; bidirectional integrity confirmed). The
@@ -10,7 +14,7 @@
 Status of the **remote** self‑hosted Convex migration and how it was done.
 
 - **Deployment (cloud) URL:** `https://nestzone-convex-api.walhallaa.com`
-- **Dashboard:** `https://nestzone-convex-dashboard.walhallaa.com`
+- **Dashboard:** its own hostname, listed in the private ops notes.
 - **Backend project (in the repo):** `backend/`. Run all `npx convex` commands from there; creds load from `backend/.env.local`.
 - **Source data:** PocketBase `data.db` → exported to `backend/data/*.jsonl` (924 records, secrets excluded)
 
@@ -80,24 +84,19 @@ the Cloudflare tunnel routed the API hostname **only to the cloud origin (port 3
 backend could not verify its own tokens.
 
 **Fix (no container restart / DNS / redeploy):** added a **path‑based ingress rule** to
-`/etc/cloudflared/config.yml` so only `/.well-known/*` goes to `:3211`:
+the tunnel config so only `/.well-known/*` goes to the site origin:
 ```yaml
 ingress:
-  - hostname: nestzone-convex-api.walhallaa.com
+  - hostname: <api-hostname>
     path: /\.well-known/.*
-    service: http://127.0.0.1:3211     # site origin (HTTP actions) → serves JWKS
-  - hostname: nestzone-convex-api.walhallaa.com
-    service: http://127.0.0.1:3210     # cloud origin (sync/API) → everything else
-  - hostname: nestzone-convex-dashboard.walhallaa.com
-    service: http://127.0.0.1:6791
-  - hostname: nestzone-pocketbase-dashboard.walhallaa.com
-    service: http://127.0.0.1:8090
+    service: http://127.0.0.1:<site-port>   # HTTP actions → serves JWKS
+  - hostname: <api-hostname>
+    service: http://127.0.0.1:<api-port>    # sync/API → everything else
   - service: http_status:404
 ```
-Then `sudo systemctl restart cloudflared-nestzone.service`. Verified publicly:
-`/.well-known/jwks.json` and `/.well-known/openid-configuration` → **200**; `issuer` and
-`jwks_uri` match the token's `iss`. Backup of the prior config:
-`/etc/cloudflared/config.yml.bak.pre-wellknown` (restore + restart to roll back).
+Then restart the tunnel service. Verified publicly: `/.well-known/jwks.json` and
+`/.well-known/openid-configuration` → **200**; `issuer` and `jwks_uri` match the
+token's `iss`. Keep a backup of the config before changing it.
 
 **Cleaner long‑term option:** give the site origin its own hostname
 (`nestzone-convex-site.walhallaa.com → :3211`) and set `CONVEX_SITE_ORIGIN` to it in the
@@ -108,10 +107,7 @@ backend compose env. The path rule above is the minimal, reversible fix and is s
   account (PB used bcrypt). On first sign‑up with the same email, `auth.ts`
   `createOrUpdateUser` links the new account to the migrated profile. See the iOS guide §3.
 - **Idempotency:** the importer refuses to run twice unless `--wipe` is passed.
-- ~~**PocketBase stays live** at `https://nestzone-pocketbase-dashboard.walhallaa.com`
-  as rollback until the Convex‑based app ships.~~ **No longer true as of 2026‑09‑10.**
-  PocketBase was not migrated to the new host and its data was not carried over; the
-  hostname now falls through to the tunnel's 404 catch‑all. See "Host move" below.
+- PocketBase, the old backend, was retired on 2026‑09‑10. Its data was not carried over.
 - **Data integrity:** pre‑flight check found **0 dangling relations** across all 924 records.
 
 ## Production hardening pass (2026‑09‑03)
@@ -124,8 +120,7 @@ Applied to `backend/convex/` before the migration branch was committed.
    reachable deployment. Chained with `auth.ts createOrUpdateUser` (which links a new
    signup to an existing profile by email) that was a remote account‑takeover path:
    clear a victim's auth, sign up with their email, inherit their user doc, home
-   membership and chat history. **This still needs `npx convex deploy` to take effect —
-   the functions remain live on the deployment until you redeploy.**
+   membership and chat history.
 
 2. **Replaced 18 conditional auth checks.** `if (doc.home_id) await requireHomeMember(...)`
    skipped *both* membership and authentication whenever `home_id` was absent (every
@@ -208,7 +203,7 @@ a drive-by during a data cleanup.
 ### Senderless messages purged (2026‑09‑03)
 
 The 4 `messages` rows with a null `sender_id` were deleted. Inspected first: all four were
-throwaway tests from Aug 2025 ("123", "test", "Amber", "Naber\*\*"), all in one
+throwaway tests from Aug 2025, all in one
 conversation, and none was any conversation's `last_message` preview — so no real content
 was lost and no chat-list entry pointed at them. The cleanup mutation recomputed the
 affected conversation's `last_message` / `last_message_at` from the newest surviving
@@ -294,7 +289,7 @@ opaque identifier.
 **How it works now.**
 - The iOS app uses the **native** `ASAuthorizationAppleIDProvider`
   (`AppleSignInCoordinator.swift`) — no browser redirect, no OAuth callback. That is not
-  just a nicety here: this deployment only proxies `/.well-known/*` to the HTTP-actions
+  just a nicety here: this deployment only proxies a few paths to the HTTP-actions
   origin (see the tunnel section above), so the redirect-based OAuth routes would not be
   reachable at all.
 - Apple returns a signed identity token; `convex/lib/apple.ts` verifies it against Apple's
@@ -322,125 +317,40 @@ whether it regrows — a client reconnect loop is the likely cause.
 **`tr.json` had a trailing comma** (invalid JSON). `JSONSerialization` happens to tolerate
 it, so Turkish was never actually broken, but every stricter parser rejects the file. Fixed.
 
-## Host move (2026‑09‑10): zeynepmakine → instance‑20260910‑1151
+## Moving the backend to another host
 
-The backend moved hosts again. **Nothing about the deployment changed** —
-`https://nestzone-convex-api.walhallaa.com` resolves and behaves exactly as before, no
-DNS record was edited, and no client, key or admin credential was reissued.
+The deployment moved hosts on 2026‑09‑10 (x86_64 to ARM64) with no DNS change,
+no new client build and no reissued credential. What made that work:
 
-| | old | new |
-|---|---|---|
-| host | `zeynepmakine` 92.5.100.185 | `instance-20260910-1151` 130.61.231.195 |
-| arch | x86_64 | **aarch64 (ARM64)** |
-| OS | Ubuntu 24.04 | Ubuntu 26.04 LTS |
-| key | `ssh-key-2026-04-28.key` | `ssh-key-2026-09-10.key` |
+- **The tunnel is the address.** Every hostname is a CNAME to a Cloudflare
+  tunnel, so moving the credentials file and config re-points it.
+- **Pin images by digest, never `:latest`.** A newer backend runs forward‑only
+  migrations on first boot, and there is no going back. A digest that names a
+  multi‑arch manifest gives the identical build on ARM.
+- **Cut over in this order**, because one tunnel run from two hosts splits live
+  writes across two databases: stop the old tunnels, stop the old containers,
+  copy the volumes and verify each file's `sha256`, start the new containers and
+  health‑check them locally, then start the tunnels.
+- **Retiring the old machine:** wipe the tunnel credential files too. A retired
+  host must not keep credentials that can still claim a live tunnel.
 
-Local connect script: `~/Documents/BelesMakinem/zeynepmakine/zeynepmakine_connect.sh`
-(both keys live beside it).
+Upgrade one deployment at a time, with a volume backup in hand.
 
-**Why no DNS change.** Every hostname is a CNAME to `<tunnel-id>.cfargotunnel.com`, so
-the tunnel *is* the address. Moving the credentials file and config to a new host
-re-points the hostname with nothing else touched. All three tunnels moved wholesale for
-that reason — same tunnel IDs, same ingress rules:
-
-| tunnel | serves |
-|---|---|
-| `4ab9757f` (`cloudflared-main`) | nestzone api + dashboard, couplezone api + dashboard |
-| `4d623c7e` (`cloudflared-watch-sync`) | watch-sync api + dashboard |
-| `60f2d746` (`cloudflared`) | spyfall api + dashboard |
-
-**The architecture change was safe, and here is why it was checked rather than assumed.**
-Every pinned digest is a multi‑arch manifest *list*, so pulling the same
-`@sha256:…` on ARM yields the arm64 variant of the **identical build** — the pin holds and
-no version moved. Confirmed on first boot: every backend logged `db metadata version up
-to date` and `Migration complete` with **no migration applied**, and each deployment
-reported the same `database_uuid` as on the old box. The data itself is `db.sqlite3`,
-whose on‑disk format is architecture‑independent.
-
-**Two `:latest` tags were pinned during the move.** `convex-server` (spyfall) and
-`watch-sync-server` floated on `:latest`, which on a fresh host would have pulled a newer
-backend and run its forward‑only migrations against these databases on first boot —
-exactly the hazard the nestzone/couplezone compose files were already pinned against.
-Both are now pinned to the digest they were actually running
-(`convex-backend@sha256:ed68a487…`, `convex-dashboard@sha256:4dd0dd03…`). Upgrade
-deliberately, one deployment at a time, with a volume backup in hand.
-
-**Cutover order** (a tunnel run from two hosts is load‑balanced across both, which would
-split live writes across two databases — so the old side must be fully stopped first):
-
-1. stop tunnels on old → public traffic stops
-2. stop containers on old → clean SQLite close
-3. copy volumes → quiet source, consistent snapshot, `sha256` verified per file
-4. start containers on new → health‑checked on localhost
-5. start tunnels on new → traffic resumes on the same hostnames
-
-**PocketBase was retired here.** It was superseded by Convex long ago, was not migrated,
-and its data was not carried over. Its ingress rule is gone from the main tunnel config;
-`nestzone-pocketbase-dashboard.walhallaa.com` now hits the 404 catch‑all. Re‑adding the
-rule would route to nothing.
-
-**Known, pre‑existing:** `couplezone-convex-api.walhallaa.com/.well-known/jwks.json`
-returns 404. That is the couplezone deployment's own behaviour, not a routing fault — its
-ingress rules are byte‑identical to the old host's and its data is byte‑identical, so it
-behaved the same before the move. NestZone's own JWKS and OpenID metadata return 200.
-
-**Rollback (expired).** During the cutover the old box was only stopped, so it stayed a
-working rollback. That is gone: on 2026‑09‑10, once nestzone and couplezone were confirmed
-working, the old box was wiped — containers, volumes, images, app directories, PocketBase,
-and **all three tunnel credential files** (a retired machine must not keep credentials that
-can still claim a live tunnel). What remains instead is a consistent snapshot of the
-cutover state, taken from the stopped old box and verified readable:
-`/home/ubuntu/pre-retire-backup/*.tar.gz` on the new host (449 MB, one per deployment).
-Restore = extract into the matching `/var/lib/docker/volumes/<name>/_data` with the stack
-stopped.
-
-**The old instance itself still exists** and still bills until it is terminated in the
-Oracle Cloud console — that cannot be done over SSH.
-
-### Cleanup done in the same pass (2026‑09‑10)
-
-- **`etcd` removed from nestzone.** Verified unused first (the backend held no connection
-  to the etcd container's address and carried no ETCD env var), then dropped along with
-  the backend's `depends_on` gate. Backend and dashboard were *not* recreated — zero
-  downtime. Previous file: `docker-compose.yaml.bak.pre-etcd-removal`.
-- Stale files removed: the May‑era `migrate-backup` archives (superseded), leftover
-  `.deb` installers, apt cache.
-
-### Not errors, despite looking like one
-
-- **`/.well-known/jwks.json` → 404 on couplezone, spyfall and watch‑sync.** That file is
-  only served by a deployment that uses Convex Auth. A scan of each database shows
-  nestzone has the auth tables (`authAccounts`, `authSessions`) and correctly serves 200;
-  the other three have **none** — they do not have accounts at all, so there is nothing to
-  serve and nothing to fix. Do not "fix" this by adding auth config to those deployments.
-- **`/api/version` → 404 everywhere.** Not an endpoint; the real one is `/version`.
-
-### Open item
-
-`nestzone-pocketbase-dashboard.walhallaa.com` still has a DNS CNAME pointing at the main
-tunnel, whose ingress no longer routes it — so it answers 404. Deleting that CNAME in the
-Cloudflare dashboard retires the hostname properly. `cloudflared` can only *create* DNS
-routes, not delete them, so this cannot be done from the host.
+`/.well-known/jwks.json` is only served by a deployment that uses Convex Auth,
+and `/api/version` is not an endpoint (the real one is `/version`).
 
 ## Short invite links: nestzone.walhallaa.com (2026-11-30)
 
 Invite links are `https://nestzone.walhallaa.com/j/<token>`. The name is a
-second hostname on the main tunnel (`cloudflared-main`), so there is no new
+second hostname on the same tunnel, so there is no new
 service and nothing to pay.
 
 - **DNS:** proxied CNAME `nestzone` to the same `<tunnel-id>.cfargotunnel.com`
   as `nestzone-convex-api`.
-- **Ingress:** added to `/etc/cloudflared-main/config.yml` with
-  `sudo bash add-invite-host.sh` (beside this file). Only `/j/` and
-  `/.well-known/apple-app-site-association` reach the HTTP-actions origin
-  (:3231). The previous config is `config.yml.bak.pre-invite-host`: copy it
-  back and `sudo systemctl restart cloudflared-main` to undo.
+- **Ingress:** added to the tunnel config with `sudo bash add-invite-host.sh`
+  (beside this file). Only `/j/` and `/.well-known/apple-app-site-association`
+  reach the HTTP-actions origin. The script keeps a backup of the previous
+  config beside it: copy it back and restart the tunnel to undo.
 - **Check:** `curl -i https://nestzone.walhallaa.com/.well-known/apple-app-site-association`
   answers 200, and lists `/j/*` once the backend with the `/j/` route is
   deployed.
-
-**Reaching the server:** user `ubuntu`, with the key the notes above call
-`ssh-key-2026-09-10.key`. The file is now named `zeynepAmpereMakine.key`, in
-`~/Documents/BelesMakinem/zeynepmakine/` on the owner's Mac;
-`zeynepmakine_connect.sh` beside it opens the session. `BelesAmpere.key` is
-another machine's and is refused here.

@@ -49,6 +49,7 @@ struct CompanionFinaleTests {
             CompanionFeature()
         } withDependencies: {
             $0.companion = client
+            $0.date = .constant(Self.now)
             $0.continuousClock = clock
             $0.uuid = .incrementing
         }
