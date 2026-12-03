@@ -117,7 +117,7 @@ public struct IssuesFeature: Sendable {
                 case .list: "list.bullet.rectangle"
                 case .rooms: "square.grid.3x3.fill"
                 case .history: "clock.arrow.circlepath"
-                case .home: "house"
+                case .home: "shippingbox"
                 }
             }
         }

@@ -17,9 +17,9 @@ extension L10n {
         rec("rec_add", "Add")
     }
 
-    /// Add to Home
+    /// Add to Things
     static var recAddToHome: LocalizedStringResource {
-        rec("rec_add_to_home", "Add to Home")
+        rec("rec_add_to_home", "Add to Things")
     }
 
     /// Add photos
@@ -557,9 +557,9 @@ extension L10n {
         rec("rec_role_plumber", "Plumber")
     }
 
-    /// Home
+    /// Things
     static var recSectionHome: LocalizedStringResource {
-        rec("rec_section_home", "Home")
+        rec("rec_section_home", "Things")
     }
 
     /// Copy link
@@ -612,9 +612,9 @@ extension L10n {
         rec("rec_share_read_only_title", "Read-only for them")
     }
 
-    /// Works until %@. You can end it any time from Home.
+    /// Works until %@. You can end it any time from Things.
     static func recShareReadyMessage(_ a0: String) -> LocalizedStringResource {
-        rec("rec_share_ready_message", "Works until \(a0). You can end it any time from Home.")
+        rec("rec_share_ready_message", "Works until \(a0). You can end it any time from Things.")
     }
 
     /// Your link is ready

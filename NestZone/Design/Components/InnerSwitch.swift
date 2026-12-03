@@ -37,6 +37,9 @@ struct InnerSwitch<Option: Hashable>: View {
         ViewThatFits(in: .horizontal) {
             track(.caption, scrolls: false)
             track(.caption2, scrolls: false)
+            // Still too wide: the chosen face keeps its name and the rest
+            // shrink to their glyphs (each keeps its name for VoiceOver).
+            if symbol != nil { track(.caption2, scrolls: false, compact: true) }
             track(.caption2, scrolls: true)
         }
         .padding(.horizontal, inset)
@@ -48,7 +51,7 @@ struct InnerSwitch<Option: Hashable>: View {
     }
 
     @ViewBuilder
-    private func track(_ style: Font.TextStyle, scrolls: Bool) -> some View {
+    private func track(_ style: Font.TextStyle, scrolls: Bool, compact: Bool = false) -> some View {
         if scrolls {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) { slots(style, scrolls: true) }
@@ -64,13 +67,13 @@ struct InnerSwitch<Option: Hashable>: View {
                     .glassEffect(.regular, in: .capsule)
             }
         } else {
-            slots(style, scrolls: false)
+            slots(style, scrolls: false, compact: compact)
                 .padding(3)
                 .glassEffect(.regular, in: .capsule)
         }
     }
 
-    private func slots(_ style: Font.TextStyle, scrolls: Bool) -> some View {
+    private func slots(_ style: Font.TextStyle, scrolls: Bool, compact: Bool = false) -> some View {
         HStack(spacing: 2) {
             ForEach(options, id: \.self) { option in
                 let isSelected = option == selected
@@ -87,21 +90,24 @@ struct InnerSwitch<Option: Hashable>: View {
                                 // tap; the one you left goes quiet.
                                 .bounces(when: isSelected)
                         }
-                        Text(title(option))
-                            .font(.system(style, weight: .semibold))
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
+                        if !compact || isSelected {
+                            Text(title(option))
+                                .font(.system(style, weight: .semibold))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
                     }
                     .foregroundStyle(isSelected ? theme.onAccent : Palette.textSecondary)
                     .padding(.vertical, 8)
                     .padding(.horizontal, 10)
-                    .frame(maxWidth: scrolls ? nil : .infinity)
+                    .frame(maxWidth: scrolls || (compact && !isSelected) ? nil : .infinity)
                     // Each slot only marks where the pill can land.
                     .matchedGeometryEffect(id: option, in: pill)
                     .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
                 .id(option)
+                .accessibilityLabel(Text(title(option)))
                 .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             }
         }

@@ -456,13 +456,19 @@ enum PlusArea {
 /// (`proModule` already says so there).
 struct PlusFootnote: View {
     let area: PlusArea
+    /// False while the screen's own content is still loading, so the line is
+    /// never the only thing on a screen.
+    let isReady: Bool
     @Shared(.pro) private var pro
     @State private var isShowingDetails = false
 
-    init(_ area: PlusArea) { self.area = area }
+    init(_ area: PlusArea, isReady: Bool = true) {
+        self.area = area
+        self.isReady = isReady
+    }
 
     var body: some View {
-        if pro.isLoaded {
+        if pro.isLoaded, isReady {
             Button { isShowingDetails = true } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                     if pro.isPro {

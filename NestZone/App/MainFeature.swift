@@ -960,6 +960,14 @@ public struct MainFeature: Sendable {
                 expenseID: id
             ))
         // Money, with the request open over it.
+        case .bills:
+            let effect = open(.module(.finance), from: tab, &state)
+            let house = Tab(HubModule.finance.group)
+            if case var .finance(finance)? = state[stack: house].segments[id: .finance]?.screen {
+                finance.section = .bills
+                state[stack: house].segments[id: .finance]?.screen = .finance(finance)
+            }
+            return effect
         case let .paymentRequest(id):
             let effect = open(.module(.finance), from: tab, &state)
             let house = Tab(HubModule.finance.group)
@@ -1044,7 +1052,7 @@ public struct MainFeature: Sendable {
         case let .module(module): Tab(module.group)
         case .taskArchive, .contributions: .lists
         case .event, .occurrence, .recipe, .movieNight, .decideDinner, .decideDinnerOn: .plans
-        case .issue, .stats, .expense, .paymentRequest, .asset, .maintenance: .house
+        case .issue, .stats, .expense, .paymentRequest, .bills, .asset, .maintenance: .house
         case .calendarSettings: .plans
         case .messages: .messages
         }
@@ -1277,7 +1285,7 @@ extension RouteStack.Target {
     var isSpecific: Bool {
         switch self {
         case .event, .occurrence, .issue, .recipe, .expense, .asset, .maintenance: true
-        case .paymentRequest: false
+        case .paymentRequest, .bills: false
         case .module, .taskArchive, .contributions, .movieNight, .stats, .messages, .decideDinner, .decideDinnerOn, .calendarSettings: false
         }
     }

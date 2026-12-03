@@ -175,6 +175,8 @@ public struct RouteStack: Sendable {
         case stats
         /// One expense, as its own page.
         case expense(ExpenseID)
+        /// Money, on its Bills face (the calendar's "more bills").
+        case bills
         /// A payment request, opened over Money.
         case paymentRequest(PaymentRequestID)
         /// Settings → Calendar, pushed from the Calendar screen.
@@ -291,6 +293,9 @@ public struct RouteStack: Sendable {
 
         case let .recipes(.delegate(.decideDinnerOn(day))):
             return .send(.delegate(.open(.decideDinnerOn(day))))
+
+        case .calendar(.delegate(.openBills)):
+            return .send(.delegate(.open(.bills)))
 
         case .calendar(.delegate(.openSettings)):
             return .send(.delegate(.open(.calendarSettings)))

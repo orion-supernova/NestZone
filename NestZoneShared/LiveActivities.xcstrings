@@ -502,7 +502,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Matlagning hemma"
+            "value": "Lagar mat hemma"
           }
         }
       }
@@ -548,7 +548,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beställer hem"
+            "value": "Beställer mat"
           }
         }
       }

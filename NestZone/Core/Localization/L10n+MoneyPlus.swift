@@ -666,4 +666,9 @@ extension L10n {
         m("mp_pay_remaining", "Pay what is left")
     }
 
+    /// {0} more bills
+    public static func mpBillsMore(_ a0: Int) -> LocalizedStringResource {
+        m("mp_bills_more", "\(a0) more bills")
+    }
+
 }

@@ -104,7 +104,7 @@ public struct RecipesView: View {
 
             results
 
-            PlusFootnote(.meals)
+            PlusFootnote(.meals, isReady: !store.isLoading)
                 .glassListRow()
         }
         .listStyle(.plain)

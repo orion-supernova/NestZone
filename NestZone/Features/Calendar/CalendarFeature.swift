@@ -509,6 +509,8 @@ public struct CalendarFeature: Sendable {
         public enum Delegate: Equatable {
             /// Settings → Calendar, as a screen on this tab's stack.
             case openSettings
+            /// "N more bills": Money, on its Bills face.
+            case openBills
             /// A pull down on the screen: the same pass as "Sync now".
             case syncRequested
         }

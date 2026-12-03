@@ -79,7 +79,7 @@ public struct FinanceView: View {
                     .transition(.opacity.combined(with: .offset(y: 10)))
                 }
 
-                PlusFootnote(.money)
+                PlusFootnote(.money, isReady: store.hasSummary)
             }
             .padding(.bottom, Metrics.scrollBottomInset)
             .animation(Motion.spring, value: store.section)

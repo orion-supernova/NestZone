@@ -64978,7 +64978,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inköp, filmkvällar och kvällens plan kan också visas som Live Activities på låsskärmen. Du kan stänga av dem i Inställningar."
+            "value": "Inköp, filmkvällar och kvällens plan kan också visas som Live-aktiviteter på låsskärmen. Du kan stänga av dem i Inställningar."
           }
         }
       }
@@ -70957,7 +70957,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "NEJ"
+            "value": "NÄ"
           }
         }
       }
@@ -70980,7 +70980,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Äter"
+            "value": "Skulle äta"
           }
         }
       }
@@ -71089,13 +71089,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Herkes bu işe razı."
+            "value": "Herkesin canı çekiyor."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alla är med på det."
+            "value": "Alla är sugna."
           }
         }
       }
@@ -71141,7 +71141,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Någon har tagit bort den från hemmet."
+            "value": "Någon i hemmet har tagit bort den."
           }
         }
       }
@@ -71365,13 +71365,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alışverişten"
+            "value": "Alışveriş listesinden"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Från en shoppingrunda"
+            "value": "Från en inköpsrunda"
           }
         }
       }
@@ -71388,7 +71388,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listeden kalkmış"
+            "value": "Listeden silinmiş"
           }
         },
         "sv": {
@@ -71486,7 +71486,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Låt den upprepas"
+            "value": "Gör den återkommande"
           }
         }
       }
@@ -71664,7 +71664,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Devam ettir"
+            "value": "Devam et"
           }
         },
         "sv": {
@@ -72005,7 +72005,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Det som betalarna lagt måste bli totalen."
+            "value": "Det betalarna lagt in måste bli totalsumman."
           }
         }
       }
@@ -72045,13 +72045,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ödeyen olarak seçilen kişi kalanı üstlenir."
+            "value": "Kalanı, ödeyen seçilen kişi öder."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Den som valts som betalare tar resten."
+            "value": "Den du valt som betalare står för resten."
           }
         }
       }
@@ -72091,7 +72091,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kim neyi aldı, dokun"
+            "value": "Kim ne aldıysa ona dokun"
           }
         },
         "sv": {
@@ -72114,7 +72114,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kimsenin almadığı, kalanla aynı şekilde bölünür."
+            "value": "Kimsenin almadıkları, kalanla aynı şekilde bölünür."
           }
         },
         "sv": {
@@ -72137,7 +72137,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evde kim vardıysa ona böl"
+            "value": "Evde olanlara göre böl"
           }
         },
         "sv": {
@@ -72160,7 +72160,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evde olmadığını işaretleyen günler daha az sayılır."
+            "value": "Evde olmayan günler daha az sayılır."
           }
         },
         "sv": {
@@ -72183,7 +72183,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evde olunmayan güne göre böl"
+            "value": "Evde olmadığın günlere göre böl"
           }
         },
         "sv": {
@@ -72235,7 +72235,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Begär pengar"
+            "value": "Be om pengar"
           }
         }
       }
@@ -72258,7 +72258,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Betalningsbegäran"
+            "value": "Betalningsförfrågan"
           }
         }
       }
@@ -72859,7 +72859,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spenderat på evenemang"
+            "value": "Utgifter för evenemang"
           }
         }
       }
@@ -72882,7 +72882,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spenderat på problem"
+            "value": "Utgifter för problem"
           }
         }
       }
@@ -72928,7 +72928,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Visa i annan valuta"
+            "value": "Visa i en annan valuta"
           }
         }
       }
@@ -72951,7 +72951,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Varje i sin egen valuta"
+            "value": "Var och en i sin valuta"
           }
         }
       }
@@ -72991,13 +72991,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yaklaşık, ECB'nin %@ tarihli kuruyla. Ödeşme yine asıl para biriminde."
+            "value": "Yaklaşık değer, ECB'nin %@ tarihli kuruyla. Hesaplaşma yine asıl para biriminde olur."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ungefärligt, med ECB:s kurs från %@. Man gör upp i ursprungsvalutan."
+            "value": "Ungefärliga belopp enligt ECB:s kurs från %@. Du gör upp i ursprungsvalutan."
           }
         }
       }
@@ -73037,13 +73037,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dışarıda kaldı, kur yok: %@"
+            "value": "Kuru yok, hesaba katılmadı: %@"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utelämnat, ingen kurs: %@"
+            "value": "Ej med, kurs saknas: %@"
           }
         }
       }
@@ -73083,13 +73083,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Defteri dışa aktarmak Plus'a dahil."
+            "value": "Harcama defterini dışa aktarmak Plus ile gelir."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Att exportera huvudboken ingår i Plus."
+            "value": "Att exportera utgifterna ingår i Plus."
           }
         }
       }
@@ -73569,13 +73569,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ev içi ödemeler: %1$lld adet, %2$@"
+            "value": "Ev arkadaşları arasında %1$lld ödeme, %2$@"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Betalningar i hemmet: %1$lld, %2$@"
+            "value": "%1$lld betalningar mellan de boende, %2$@"
           }
         }
       }
@@ -73753,7 +73753,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ayın kısa raporu, kim en çok ödedi, hangi bütçe aşıldı, Plus ile gelir."
+            "value": "Ayın kısa raporu (kim en çok ödedi, hangi bütçe aşıldı) Plus ile gelir."
           }
         },
         "sv": {
@@ -74012,7 +74012,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ny fördelning"
+            "value": "Ny sparad fördelning"
           }
         }
       }
@@ -74262,25 +74262,25 @@
       }
     },
     "rec_add_to_home": {
-      "comment": "Add to Home",
+      "comment": "Add to Things",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add to Home"
+            "value": "Add to Things"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eve ekle"
+            "value": "Eşyalara ekle"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lägg till i hemmet"
+            "value": "Lägg till i Saker"
           }
         }
       }
@@ -74328,7 +74328,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Köpt den"
+            "value": "Köpt"
           }
         }
       }
@@ -74664,7 +74664,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inga jobb än. Lägg till ett, som en årlig service."
+            "value": "Inga jobb än. Lägg till ett, till exempel en årlig service."
           }
         }
       }
@@ -74976,7 +74976,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Denna vecka"
+            "value": "Den här veckan"
           }
         }
       }
@@ -75024,7 +75024,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "De tas bort ur listan. Bokade besök finns kvar."
+            "value": "De tas bort ur kontaktlistan. Bokade besök finns kvar."
           }
         }
       }
@@ -75414,13 +75414,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bugün"
+            "value": "Bugün yapılacak"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Idag"
+            "value": "Förfaller idag"
           }
         }
       }
@@ -76326,7 +76326,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Henüz kimse yok"
+            "value": "Henüz kimse atanmadı"
           }
         },
         "sv": {
@@ -76446,7 +76446,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ev donanımı"
+            "value": "Demirbaş"
           }
         },
         "sv": {
@@ -76836,7 +76836,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inga problem loggade för den än."
+            "value": "Inga problem registrerade för den än."
           }
         }
       }
@@ -77034,25 +77034,25 @@
       }
     },
     "rec_section_home": {
-      "comment": "Home",
+      "comment": "Things",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Home"
+            "value": "Things"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ev"
+            "value": "Eşyalar"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hem"
+            "value": "Saker"
           }
         }
       }
@@ -77298,7 +77298,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salt okunur bir sayfa görürler: fotoğraflar ve zaman çizelgesi. Sohbet yok, ev arkadaşlarının bilgileri yok, hiçbir şeyi değiştiremezler."
+            "value": "Fotoğrafları ve zaman çizelgesini gösteren, sadece görüntülenebilen bir sayfa görürler. Sohbet ve ev arkadaşlarının bilgileri yok, hiçbir şeyi değiştiremezler."
           }
         },
         "sv": {
@@ -77322,7 +77322,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Onlar için salt okunur"
+            "value": "Onlar sadece görür"
           }
         },
         "sv": {
@@ -77334,25 +77334,25 @@
       }
     },
     "rec_share_ready_message": {
-      "comment": "Works until %@. You can end it any time from Home.",
+      "comment": "Works until %@. You can end it any time from Things.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Works until %@. You can end it any time from Home."
+            "value": "Works until %@. You can end it any time from Things."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ tarihine kadar geçerli. İstediğin zaman Ev sayfasından kapatabilirsin."
+            "value": "%@ tarihine kadar geçerli. İstediğin zaman Eşyalar sayfasından kapatabilirsin."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fungerar till %@. Du kan avsluta den när som helst under Hem."
+            "value": "Gäller till %@. Du kan stänga av den när som helst under Saker."
           }
         }
       }
@@ -77424,7 +77424,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alla som har den ser en sida som inte längre fungerar."
+            "value": "Den som har länken ser en sida som inte fungerar längre."
           }
         }
       }
@@ -77550,7 +77550,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dışarıdakiler için bağlantılar, salt okunur"
+            "value": "Dışarıdakiler için, sadece görüntüleme"
           }
         },
         "sv": {
@@ -77652,7 +77652,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fungerar i"
+            "value": "Gäller i"
           }
         }
       }
@@ -77724,7 +77724,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ spenderat"
+            "value": "%@ i utgifter"
           }
         }
       }
@@ -78276,7 +78276,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Utgången"
+            "value": "Har gått ut"
           }
         }
       }
@@ -78440,6 +78440,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Betala resten"
+          }
+        }
+      }
+    },
+    "mp_bills_more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld more bills"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld fatura daha"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld räkningar till"
           }
         }
       }

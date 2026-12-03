@@ -213,19 +213,21 @@ struct EventMoneyCard: View {
     }
 }
 
-/// Bills coming due in the month on show, one quiet row per bill under the
-/// calendar's filters. Bills are money, not events: nothing here is an event,
-/// opens a sheet or writes. A free house sees nothing at all (the server sends
-/// `plus: false` and the card draws nothing).
+/// Bills coming due, a few quiet rows under the calendar's filters. Bills are
+/// money, not events: nothing here is an event, opens a sheet or writes. A free
+/// house sees nothing at all (the server sends `plus: false`). Three rows at
+/// most; the rest are "N more", which opens Money on its Bills.
 struct BillsDueCard: View {
     let homeID: HomeID
     let from: Date
     let to: Date
+    let onMore: () -> Void
 
     @Dependency(\.moneyPlus) private var moneyPlus
     @State private var read = LiveRead<BillsInRange>()
 
     private struct Window: Hashable { let homeID: HomeID; let from: Date; let to: Date }
+    private static let rows = 3
 
     var body: some View {
         content.segmentTask(id: Window(homeID: homeID, from: from, to: to)) {
@@ -236,10 +238,12 @@ struct BillsDueCard: View {
     @ViewBuilder
     private var content: some View {
         if let answer = read.value, answer.plus, !answer.bills.isEmpty {
+            let shown = Array(answer.bills.prefix(Self.rows))
+            let more = answer.bills.count - shown.count
             GlassCard {
                 VStack(alignment: .leading, spacing: 8) {
                     SectionHeader(L10n.mpBillsDue, symbol: "banknote")
-                    ForEach(answer.bills) { bill in
+                    ForEach(shown) { bill in
                         HStack(spacing: 10) {
                             Text(bill.dueAt.date.formatted(.dateTime.day().month(.abbreviated)))
                                 .font(.caption.weight(.semibold)).monospacedDigit()
@@ -253,8 +257,18 @@ struct BillsDueCard: View {
                         }
                         .accessibilityElement(children: .combine)
                     }
+                    if more > 0 {
+                        Button(action: onMore) {
+                            Text(L10n.mpBillsMore(more)).font(.footnote.weight(.semibold))
+                                .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.accentText)
+                    }
                 }
             }
+            .padding(.horizontal, Metrics.screenPadding)
         } else {
             Color.clear.frame(height: 0)
         }

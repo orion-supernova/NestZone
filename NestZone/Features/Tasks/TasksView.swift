@@ -46,7 +46,7 @@ public struct TasksView: View {
 
             list
 
-            PlusFootnote(.tasks)
+            PlusFootnote(.tasks, isReady: !store.isLoading)
                 .glassListRow()
         }
         .listStyle(.plain)

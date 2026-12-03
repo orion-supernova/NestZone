@@ -98,7 +98,7 @@ public struct CalendarView: View {
                     }
                 }
 
-                PlusFootnote(.calendar)
+                PlusFootnote(.calendar, isReady: store.hasLoadedOnce)
             }
             .padding(.bottom, Metrics.scrollBottomInset)
             .animation(Motion.spring, value: store.mode)
@@ -244,12 +244,29 @@ public struct CalendarView: View {
     /// scrubs *to*. Unlike the ledger's, this one steps forward without limit —
     /// a calendar is mostly about the future, and stopping at the current month
     /// would make it useless.
-    /// The bills read covers what is on show, at most the 92 days the server
-    /// answers for (the agenda asks four months, so it shows the first three).
+    /// Bills under the filters, kept short: the agenda shows what is overdue
+    /// and the next fortnight, the month grid the selected day's, the week its
+    /// visible days'. The server answers for at most 92 days.
     private var billsDue: some View {
-        let window = CalendarFeature.State.window(for: store.month, mode: store.mode)
-        let limit = window.from.addingTimeInterval(91 * 86_400)
-        return BillsDueCard(homeID: store.homeID, from: window.from, to: min(window.to, limit))
+        let calendar = Calendar.current
+        let startOfToday = calendar.startOfDay(for: Date())
+        let from: Date
+        let to: Date
+        switch store.mode {
+        case .agenda:
+            from = startOfToday.addingTimeInterval(-60 * 86_400)
+            to = startOfToday.addingTimeInterval(15 * 86_400)
+        case .month:
+            from = store.selectedDay.date(calendar)
+            to = from.addingTimeInterval(86_400)
+        case .week:
+            let days = store.visibleWeek
+            from = (days.first ?? store.selectedDay).date(calendar)
+            to = (days.last ?? store.selectedDay).date(calendar).addingTimeInterval(86_400)
+        }
+        return BillsDueCard(homeID: store.homeID, from: from, to: to) {
+            store.send(.delegate(.openBills))
+        }
     }
 
     private var monthScrubber: some View {
