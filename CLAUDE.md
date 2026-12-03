@@ -478,8 +478,10 @@ the buttons use, `CookingAccent` (the five themes' accent by value, copied from
 cannot see `L10n`, so its words are `CookingActivityText` over that catalog
 (same rules: no literals, Turkish written as Turkish), each built for the
 locale the activity carries (`CookingActivityAttributes.localeID`), because
-the in-app language picker is invisible to it. Both entitlements carry
-`group.com.walhallaa.NestZone` (unused until the home-screen widgets).
+the in-app language picker is invisible to it. No App Group yet: the
+home-screen widgets will need `group.com.walhallaa.NestZone`, registered in
+the Developer portal and enabled on both App IDs *before* the entitlement is
+added back (a profile without it fails the build, locally and on Xcode Cloud).
 
 - **The cooking Live Activity** (free) mirrors cooking mode
   (`CookingActivityClient`, `RecipeDetailFeature`): it starts when cooking
