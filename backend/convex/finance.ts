@@ -1227,7 +1227,8 @@ export const createExpense = mutation({
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     const home = await requireHomeMember(ctx, args.homeId);
-    await requirePro(ctx, home, "finance");
+    // Expenses are free (owner, 2026-12-03): Money's basics are free; bills,
+    // budgets and the history charts stay Plus.
     const amount = requireAmount(args.amount);
 
     const title = args.title.trim();
@@ -1326,7 +1327,7 @@ export const updateExpense = mutation({
     const expense = await ctx.db.get(args.id);
     if (!expense) throw new Error("Expense not found");
     const home = await requireDocHome(ctx, expense, "Expense");
-    await requirePro(ctx, home, "finance");
+    // Free, like createExpense.
 
     if (args.eventId) {
       const event = await requireRef(ctx, args.eventId, "Event");

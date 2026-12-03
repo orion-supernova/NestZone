@@ -264,7 +264,9 @@ const PURGE_PARENTS = 5;
  * (timePolls.ts, presence.ts); `away` and `home_digests` who is away and
  * which Sunday digests went out (away.ts, digest.ts); `recipe_sites` the
  * house's recipe browser sites (recipeSites.ts); `finance_nudges` when one
- * housemate last nudged another about a debt (finance.ts). `issue_comments`
+ * housemate last nudged another about a debt (finance.ts); `pantry_items` and
+ * `prep_sessions` the house's pantry and saved meal-prep sessions (pantry.ts,
+ * prep.ts). `issue_comments`
  * is not here: an entry can carry photos (2.1.0), so it goes in its own
  * smaller batch below, with its files.
  */
@@ -274,6 +276,7 @@ const HOME_TABLES = [
   "budgets", "home_activity", "activity_reads",
   "calendar_shares", "shared_busy", "home_invites", "time_polls",
   "dinner_presence", "away", "home_digests", "recipe_sites", "finance_nudges",
+  "pantry_items", "prep_sessions",
 ] as const;
 
 /**

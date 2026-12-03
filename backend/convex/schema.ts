@@ -567,6 +567,15 @@ export default defineSchema({
     // the problem is closed and tidied away.
     issue_id: v.optional(v.id("issues")),
     issue_title: v.optional(v.string()),
+    // Set when the line came from a week's meal prep
+    // (`meals:addPrepToShopping`): the planned days it is for, so the list can
+    // group "for this week's meals". `amount_qty`/`amount_unit` are the amount
+    // as numbers (lib/ingredients.ts units); `description` carries the same
+    // amount as text for builds that know nothing of them.
+    prep_from: v.optional(v.string()),
+    prep_to: v.optional(v.string()),
+    amount_qty: v.optional(v.number()),
+    amount_unit: v.optional(v.string()),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
   }).index("by_pbId", ["pbId"])
@@ -673,6 +682,28 @@ export default defineSchema({
     origin: v.optional(v.union(v.literal("own"), v.literal("explore"), v.literal("web"))),
     /** The site a `web` recipe came from, by name ("BBC Good Food"). */
     source_name: v.optional(v.string()),
+    /**
+     * The ingredients as amounts (2.1.0, meal prep): `recipes:create` and
+     * `recipes:update`'s `structuredIngredients`, written by a client that
+     * edits them as such. Never required: a row without it (every older
+     * one) is read through the server's parser (lib/ingredients.ts) from its
+     * `ingredients` lines. `unit` is one of lib/ingredients.ts's
+     * `CANONICAL_UNITS`; stored as a string so a later unit is not a schema
+     * change. Dropped when `ingredients` is replaced without it.
+     */
+    ingredients_structured: v.optional(
+      v.array(
+        v.object({
+          qty: v.optional(v.number()),
+          unit: v.optional(v.string()),
+          name: v.string(),
+          note: v.optional(v.string()),
+          raw: v.string(),
+        }),
+      ),
+    ),
+    /** One emoji the house picked for the recipe (2.1.0). Absent: none. */
+    icon: v.optional(v.string()),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
   }).index("by_pbId", ["pbId"])
@@ -697,6 +728,57 @@ export default defineSchema({
     // A house's sites, and one domain in a house (the dedupe);
     // also `homes:purgeHomeData`.
     .index("by_home", ["home_id", "domain"]),
+
+  /**
+   * What the house already has in (pantry.ts, 2.1.0): one row per name,
+   * keyed by `name_key` (lib/ingredients.ts `nameKey`), so "Tomatoes" and
+   * "tomato" are one row. `qty`/`unit` absent means "we have some".
+   * Subtracted from `meals:prepList`. Free to read; writes are Dinner Plus.
+   * `updated_by` may name somebody who has since left; readers tolerate it.
+   */
+  pantry_items: defineTable({
+    home_id: v.id("homes"),
+    name: v.string(),
+    name_key: v.string(),
+    qty: v.optional(v.number()),
+    unit: v.optional(v.string()),
+    updated: v.number(),
+    updated_by: v.id("users"),
+  })
+    // The list, and the upsert by name; also `homes:purgeHomeData`.
+    .index("by_home", ["home_id", "name_key"]),
+
+  /**
+   * A saved meal-prep session (prep.ts, 2.1.0): which recipes are cooked
+   * together, and the merged plan as it stood when it was saved (`steps`,
+   * lib/prepPlan.ts). Dinner Plus to create; reading and removing never
+   * refuse.
+   */
+  prep_sessions: defineTable({
+    home_id: v.id("homes"),
+    title: v.string(),
+    recipe_ids: v.array(v.id("recipes")),
+    /** The house's day it is planned for (`YYYY-MM-DD`). */
+    planned_for: v.optional(v.string()),
+    created_by: v.id("users"),
+    created: v.number(),
+    steps: v.optional(
+      v.array(
+        v.object({
+          recipe_id: v.string(),
+          step_index: v.number(),
+          text: v.string(),
+          minutes: v.optional(v.number()),
+          duration_minutes: v.number(),
+          passive: v.boolean(),
+          start_at_minute: v.number(),
+        }),
+      ),
+    ),
+    total_minutes: v.optional(v.number()),
+  })
+    // A house's sessions, newest first; also `homes:purgeHomeData`.
+    .index("by_home", ["home_id", "created"]),
 
   // What the household is eating, one row per home per day. The winner of a
   // "what should we cook" round writes one, and so does planning a recipe by
@@ -731,6 +813,12 @@ export default defineSchema({
      * eating that night.
      */
     event_id: v.optional(v.id("events")),
+    /**
+     * How many to cook for that day (2.1.0, `meals:set`/`meals:setServings`).
+     * Absent: the day's "Home for dinner?" count when anybody answered, else
+     * the recipe's own servings (`meals:prepList`).
+     */
+    servings: v.optional(v.number()),
     planned_by: v.optional(v.id("users")),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
