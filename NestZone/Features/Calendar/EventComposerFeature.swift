@@ -507,6 +507,8 @@ public struct EventComposerFeature: Sendable {
                     state.clashes = []
                     return .cancel(id: CancelID.clashes)
                 }
+                // What was said about the old time is not said about this one.
+                state.clashes = []
                 let homeID = state.homeID
                 let start = state.startsAt
                 let end = state.endsAt
@@ -520,8 +522,9 @@ public struct EventComposerFeature: Sendable {
                         TimeZone.current.secondsFromGMT(for: start) / 60
                     )
                     await send(.clashesLoaded(found.filter { $0.userID != me }))
-                } catch: { _, _ in
+                } catch: { _, send in
                     // A heads-up that cannot be had is no heads-up.
+                    await send(.clashesLoaded([]))
                 }
                 .cancellable(id: CancelID.clashes, cancelInFlight: true)
 

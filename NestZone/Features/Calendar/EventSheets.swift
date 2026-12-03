@@ -91,6 +91,8 @@ struct EventComposerSheet: View {
             }
             .animation(Motion.spring, value: store.sections)
             .animation(Motion.fade, value: store.clashes)
+            // The check waits for the first Plus answer, then runs.
+            .onChange(of: pro.isPro) { store.send(.checkClashes) }
             .animation(Motion.spring, value: store.repeats)
             .animation(Motion.spring, value: store.isAllDay)
             .animation(Motion.fade, value: store.inlineError)

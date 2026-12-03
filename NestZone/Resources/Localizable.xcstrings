@@ -64736,19 +64736,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows once someone has answered, or someone is away"
+            "value": "Shows once someone has answered or is away, and in the afternoon so you can answer"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Biri cevap verince ya da biri yokken görünür"
+            "value": "Biri cevap verince ya da yokken görünür; öğleden sonra da sen cevaplayasın diye çıkar"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Visas när någon har svarat eller är borta"
+            "value": "Visas när någon har svarat eller är borta, och på eftermiddagen så att du kan svara"
           }
         }
       }
@@ -64979,6 +64979,1278 @@
           "stringUnit": {
             "state": "translated",
             "value": "Markera dagar du är borta och få en förvarning när en tid krockar med någons dag."
+          }
+        }
+      }
+    },
+    "dinner_week_title": {
+      "comment": "This week",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This week"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu hafta"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den här veckan"
+          }
+        }
+      }
+    },
+    "dinner_week_shop_button": {
+      "comment": "Add the week's ingredients",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add the week's ingredients"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haftanın malzemelerini ekle"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lägg till veckans varor"
+          }
+        }
+      }
+    },
+    "dinner_week_shop_nothing": {
+      "comment": "No recipes planned this week yet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recipes planned this week yet."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu hafta için planlanmış tarif yok."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inga recept planerade den här veckan än."
+          }
+        }
+      }
+    },
+    "dinner_week_shop_done": {
+      "comment": "Added %lld · %lld already on the list · %lld recipes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added %lld · %lld already on the list · %lld recipes"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld eklendi · %lld zaten listede · %lld tarif"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lade till %lld · %lld fanns redan · %lld recept"
+          }
+        }
+      }
+    },
+    "dinner_week_empty": {
+      "comment": "Plan",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planla"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planera"
+          }
+        }
+      }
+    },
+    "recipes_origin_by": {
+      "comment": "By %@",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ yazdı"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Av %@"
+          }
+        }
+      }
+    },
+    "recipes_origin_own": {
+      "comment": "Written by us",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Written by us"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biz yazdık"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skrivet av oss"
+          }
+        }
+      }
+    },
+    "recipes_origin_explore": {
+      "comment": "From Explore",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From Explore"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keşfet'ten"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Från Utforska"
+          }
+        }
+      }
+    },
+    "recipes_origin_web": {
+      "comment": "From the web",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From the web"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İnternetten"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Från nätet"
+          }
+        }
+      }
+    },
+    "recipes_tab_cookbook": {
+      "comment": "Our cookbook",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Our cookbook"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yemek defterimiz"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vår kokbok"
+          }
+        }
+      }
+    },
+    "recipes_filter_all": {
+      "comment": "All",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hepsi"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alla"
+          }
+        }
+      }
+    },
+    "recipes_filter_own": {
+      "comment": "Written by us",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Written by us"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biz yazdık"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skrivna av oss"
+          }
+        }
+      }
+    },
+    "recipes_filter_saved": {
+      "comment": "Saved",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaydedilenler"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sparade"
+          }
+        }
+      }
+    },
+    "recipes_filter_imported": {
+      "comment": "Imported",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İnternetten"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importerade"
+          }
+        }
+      }
+    },
+    "recipes_add_write": {
+      "comment": "Write a recipe",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write a recipe"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarif yaz"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skriv ett recept"
+          }
+        }
+      }
+    },
+    "recipes_add_find_on_web": {
+      "comment": "Find on the web",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find on the web"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İnternette ara"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hitta på nätet"
+          }
+        }
+      }
+    },
+    "recipes_save_to_cookbook": {
+      "comment": "Save to our cookbook",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to our cookbook"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yemek defterimize kaydet"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spara i vår kokbok"
+          }
+        }
+      }
+    },
+    "recipes_browser_title": {
+      "comment": "Find on the web",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find on the web"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İnternette ara"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hitta på nätet"
+          }
+        }
+      }
+    },
+    "recipes_browser_sites": {
+      "comment": "Sites",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sites"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siteler"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sajter"
+          }
+        }
+      }
+    },
+    "recipes_browser_intro": {
+      "comment": "Browse a recipe site and add the one you like to your cookbook.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browse a recipe site and add the one you like to your cookbook."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir tarif sitesine göz at, beğendiğin tarifi defterimize ekle."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bläddra på en receptsajt och lägg till det du gillar i kokboken."
+          }
+        }
+      }
+    },
+    "recipes_browser_our_sites": {
+      "comment": "Our sites",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Our sites"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bizim siteler"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Våra sajter"
+          }
+        }
+      }
+    },
+    "recipes_browser_suggested": {
+      "comment": "Suggested",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önerilenler"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Förslag"
+          }
+        }
+      }
+    },
+    "recipes_browser_add_field": {
+      "comment": "Paste a site's address",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste a site's address"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir sitenin adresini yapıştır"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klistra in en sajts adress"
+          }
+        }
+      }
+    },
+    "recipes_browser_add_button": {
+      "comment": "Add a site",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a site"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site ekle"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lägg till sajt"
+          }
+        }
+      }
+    },
+    "recipes_browser_remove_site": {
+      "comment": "Remove site",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove site"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siteyi kaldır"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta bort sajten"
+          }
+        }
+      }
+    },
+    "recipes_browser_no_recipe": {
+      "comment": "No recipe on this page",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recipe on this page"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu sayfada tarif yok"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inget recept på den här sidan"
+          }
+        }
+      }
+    },
+    "recipes_browser_forward": {
+      "comment": "Forward",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forward"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İleri"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Framåt"
+          }
+        }
+      }
+    },
+    "recipes_browser_add_to_recipes": {
+      "comment": "Add to our recipes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to our recipes"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tariflerimize ekle"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lägg till i våra recept"
+          }
+        }
+      }
+    },
+    "recipes_compose_link_header": {
+      "comment": "From a link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From a link"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linkten"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Från en länk"
+          }
+        }
+      }
+    },
+    "recipes_compose_link_field": {
+      "comment": "Paste a recipe link",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste a recipe link"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarif linkini yapıştır"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klistra in en receptlänk"
+          }
+        }
+      }
+    },
+    "recipes_compose_link_button": {
+      "comment": "Import",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hämta"
+          }
+        }
+      }
+    },
+    "recipes_compose_from_source": {
+      "comment": "From %@. Check it over before you save.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From %@. Check it over before you save."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaynak: %@. Kaydetmeden önce bir göz at."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Från %@. Titta igenom innan du sparar."
+          }
+        }
+      }
+    },
+    "recipes_detail_tick_hint": {
+      "comment": "Tick what you already have. The rest can go on the shopping list.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tick what you already have. The rest can go on the shopping list."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evde olanları işaretle. Kalanı alışveriş listesine ekleyebilirsin."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bocka av det du redan har. Resten kan hamna på inköpslistan."
+          }
+        }
+      }
+    },
+    "recipes_detail_fewer": {
+      "comment": "Fewer servings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fewer servings"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daha az porsiyon"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Färre portioner"
+          }
+        }
+      }
+    },
+    "recipes_detail_more": {
+      "comment": "More servings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More servings"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daha çok porsiyon"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fler portioner"
+          }
+        }
+      }
+    },
+    "recipes_detail_servings_from_home": {
+      "comment": "From who's home for dinner tonight",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From who's home for dinner tonight"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu akşam evde kimler yiyecekse ona göre"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efter vilka som är hemma på middag ikväll"
+          }
+        }
+      }
+    },
+    "recipes_cooking_screen_on": {
+      "comment": "The screen stays on while you cook",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The screen stays on while you cook"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pişirirken ekran açık kalır"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skärmen är på medan du lagar mat"
+          }
+        }
+      }
+    },
+    "recipes_cooking_enjoy": {
+      "comment": "Enjoy your meal!",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enjoy your meal!"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afiyet olsun!"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smaklig måltid!"
+          }
+        }
+      }
+    },
+    "recipes_cooking_done": {
+      "comment": "Done",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamam"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klart"
+          }
+        }
+      }
+    },
+    "recipes_timer_from_step": {
+      "comment": "From step %lld",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From step %lld"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld. adımdan"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Från steg %lld"
+          }
+        }
+      }
+    },
+    "refusal_site_invalid": {
+      "comment": "That doesn't look like a website address.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That doesn't look like a website address."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bir site adresine benzemiyor."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det där ser inte ut som en webbadress."
+          }
+        }
+      }
+    },
+    "refusal_site_blocked": {
+      "comment": "That site can't be added.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That site can't be added."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu site eklenemiyor."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den sajten kan inte läggas till."
+          }
+        }
+      }
+    },
+    "refusal_site_no_recipe": {
+      "comment": "That site doesn't seem to have recipes.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That site doesn't seem to have recipes."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu sitede tarif yok gibi."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den sajten verkar inte ha några recept."
+          }
+        }
+      }
+    },
+    "refusal_site_limit": {
+      "comment": "You've added as many sites as fit. Remove one first.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've added as many sites as fit. Remove one first."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eklenebilecek en fazla siteye ulaştın. Önce birini kaldır."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ni har lagt till så många sajter det går. Ta bort en först."
+          }
+        }
+      }
+    },
+    "refusal_rate_limited": {
+      "comment": "Too many tries just now. Give it a minute.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many tries just now. Give it a minute."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Az önce çok fazla denedin. Bir dakika bekle."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "För många försök just nu. Vänta en minut."
+          }
+        }
+      }
+    },
+    "refusal_import_blocked": {
+      "comment": "That site doesn't allow importing.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That site doesn't allow importing."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu site tarif almaya izin vermiyor."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den sajten tillåter inte import."
+          }
+        }
+      }
+    },
+    "refusal_import_failed": {
+      "comment": "Couldn't read that page. Try again in a bit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read that page. Try again in a bit."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O sayfa okunamadı. Birazdan tekrar dene."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det gick inte att läsa sidan. Försök igen strax."
+          }
+        }
+      }
+    },
+    "refusal_import_no_recipe": {
+      "comment": "No recipe on that page.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recipe on that page."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu sayfada tarif yok."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inget recept på den sidan."
+          }
+        }
+      }
+    },
+    "dinner_eating_at_home": {
+      "comment": "%lld home for dinner",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld home for dinner"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akşam yemeğinde %lld kişi evde"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld hemma på middag"
+          }
+        }
+      }
+    },
+    "plus_feature_meal_plan_title": {
+      "comment": "Plan the week",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan the week"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haftayı planla"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planera veckan"
+          }
+        }
+      }
+    },
+    "plus_feature_meal_plan_text": {
+      "comment": "Plan dinners more than a day ahead, and put the week's ingredients on the shopping list in one tap.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan dinners more than a day ahead, and put the week's ingredients on the shopping list in one tap."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yarından sonrası için de akşam yemeği planla, haftanın malzemelerini tek dokunuşla alışveriş listesine ekle."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planera middagar mer än en dag framåt och lägg veckans varor på inköpslistan med ett tryck."
+          }
+        }
+      }
+    },
+    "plus_feature_recipe_import_title": {
+      "comment": "Recipes from the web",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipes from the web"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İnternetten tarif al"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recept från nätet"
+          }
+        }
+      }
+    },
+    "plus_feature_recipe_import_text": {
+      "comment": "Browse recipe sites in the app and add a recipe to your cookbook with one tap.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browse recipe sites in the app and add a recipe to your cookbook with one tap."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulamadan tarif sitelerine göz at, bir dokunuşla tarifi defterimize ekle."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bläddra bland receptsajter i appen och lägg till ett recept i kokboken med ett tryck."
           }
         }
       }

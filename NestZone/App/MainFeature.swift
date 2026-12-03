@@ -926,6 +926,8 @@ public struct MainFeature: Sendable {
             return .none
         case .decideDinner:
             return .send(.now(.decideDinnerTapped))
+        case let .decideDinnerOn(day):
+            return .send(.now(.decideDinnerOnTapped(day)))
         case .event, .occurrence:
             return openEvent(target, &state, from: tab)
         // Problems are Plus too: a specific one for a house without it is the
@@ -1012,7 +1014,7 @@ public struct MainFeature: Sendable {
         switch target {
         case let .module(module): Tab(module.group)
         case .taskArchive, .contributions: .lists
-        case .event, .occurrence, .recipe, .movieNight, .decideDinner: .plans
+        case .event, .occurrence, .recipe, .movieNight, .decideDinner, .decideDinnerOn: .plans
         case .issue, .stats: .house
         case .calendarSettings: .plans
         case .messages: .messages
@@ -1238,7 +1240,7 @@ extension RouteStack.Target {
     var isSpecific: Bool {
         switch self {
         case .event, .occurrence, .issue, .recipe: true
-        case .module, .taskArchive, .contributions, .movieNight, .stats, .messages, .decideDinner, .calendarSettings: false
+        case .module, .taskArchive, .contributions, .movieNight, .stats, .messages, .decideDinner, .decideDinnerOn, .calendarSettings: false
         }
     }
 }

@@ -7,8 +7,7 @@ struct AwaySheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
-    /// Taps on Save: the person's own, so they tick.
-    @State private var saves = 0
+    @Shared(.pro) private var pro: ProStatus
 
     var body: some View {
         NavigationStack {
@@ -34,9 +33,11 @@ struct AwaySheet: View {
                     }
 
                     PrimaryButton(L10n.awaySave, symbol: "airplane", isLoading: store.isSaving) {
-                        saves += 1
                         store.send(.saveTapped)
                     }
+                    // A lapsed house can still take its runs back; saving a new
+                    // one is Plus.
+                    .proLocked(if: (pro.isPro || !pro.isLoaded) ? nil : ProFeature.calendarPlus, placement: .inset)
                     .appear(1)
 
                     if !store.mine.isEmpty {
@@ -65,7 +66,7 @@ struct AwaySheet: View {
             .alert($store.scope(state: \.alert, action: \.alert))
             .animation(Motion.spring, value: store.cover)
             .animation(Motion.spring, value: store.mine)
-            .sensoryFeedback(.success, trigger: saves)
+            .sensoryFeedback(.success, trigger: store.saves)
         }
     }
 

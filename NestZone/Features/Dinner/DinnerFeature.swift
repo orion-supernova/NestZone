@@ -73,6 +73,9 @@ public struct DinnerFeature: Sendable {
         /// What was already decided for this day, if anything. Kept so the
         /// screen can say so plainly rather than silently overwriting it.
         public var existing: MealPlan?
+        /// Plates to cook for on this day, from the house's "Home for
+        /// dinner?" answers; nil until anyone has answered.
+        public var eating: Int?
         @Presents public var alert: AlertState<Action.Alert>?
 
         /// Decide it, or ask the house.
@@ -201,6 +204,7 @@ public struct DinnerFeature: Sendable {
     public enum Action: Equatable, BindableAction {
         case task
         case recipesUpdated([Recipe])
+        case presenceUpdated(PresenceRange)
         case samplesLoaded([Recipe])
         case sourceChanged(State.Source)
         case tagToggled(String)
@@ -238,13 +242,14 @@ public struct DinnerFeature: Sendable {
         }
     }
 
-    private enum CancelID { case recipes, polls, detail }
+    private enum CancelID { case recipes, polls, detail, presence }
 
     @Dependency(\.recipes) var recipesClient
     @Dependency(\.meals) var meals
     @Dependency(\.polls) var pollsClient
     @Dependency(\.events) var events
     @Dependency(\.paywall) var paywall
+    @Dependency(\.calendarPlus) var calendarPlus
 
     public init() {}
 
@@ -275,6 +280,16 @@ public struct DinnerFeature: Sendable {
                         await send(.samplesLoaded(recipesClient.samples()))
                     },
 
+                    // How many are home for this dinner. A read, free for
+                    // everyone; nobody having answered is the normal case.
+                    .run { [homeID = state.homeID, day = state.date] send in
+                        for try await range in calendarPlus.presence(homeID, day, day) {
+                            await send(.presenceUpdated(range))
+                        }
+                    } catch: { _, _ in
+                    }
+                    .cancellable(id: CancelID.presence, cancelInFlight: true),
+
                     .run { [homeID = state.homeID] send in
                         for try await polls in pollsClient.byHome(homeID) {
                             await send(.pollsUpdated(polls))
@@ -293,6 +308,11 @@ public struct DinnerFeature: Sendable {
                 if recipes.isEmpty, state.selection == nil, state.source == .saved {
                     state.source = .explore
                 }
+                return .none
+
+            case let .presenceUpdated(range):
+                let eating = range.days.first { $0.day == state.date }?.eating ?? 0
+                state.eating = eating > 0 ? eating : nil
                 return .none
 
             case let .samplesLoaded(samples):

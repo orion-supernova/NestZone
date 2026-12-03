@@ -17,12 +17,20 @@ public struct TimePollFeature: Sendable {
         public var poll: TimePoll?
         public var members: IdentifiedArrayOf<User> = []
         public var isLoaded = false
+        public var loadFailed: AppError?
         public var isClosing = false
         /// One per pick, for the stamp and its haptic.
         public var stamps = 0
         @Presents public var alert: AlertState<Action.Alert>?
 
-        public init(homeID: HomeID, pollID: TimePollID, currentUserID: UserID?, poll: TimePoll? = nil) {
+        public init(
+            homeID: HomeID,
+            pollID: TimePollID,
+            currentUserID: UserID?,
+            members: IdentifiedArrayOf<User> = [],
+            poll: TimePoll? = nil
+        ) {
+            self.members = members
             self.homeID = homeID
             self.pollID = pollID
             self.currentUserID = currentUserID
@@ -30,7 +38,12 @@ public struct TimePollFeature: Sendable {
             self.isLoaded = poll != nil
         }
 
-        public var canDelete: Bool { poll?.createdBy == currentUserID }
+        /// The one who started it, or anybody once the starter has left the house.
+        public var canDelete: Bool {
+            guard let poll, let me = currentUserID else { return false }
+            if poll.createdBy == me { return true }
+            return !members.isEmpty && members[id: poll.createdBy] == nil
+        }
     }
 
     public enum Action: Equatable {
@@ -38,7 +51,8 @@ public struct TimePollFeature: Sendable {
         case pollUpdated(TimePoll?)
         case membersUpdated([User])
         case answerTapped(optionID: String, PollAnswer)
-        case voteFailed(AppError, restoring: TimePoll?)
+        case voteFailed(AppError, optionID: String, previous: PollAnswer?)
+        case pollLoadFailed(AppError)
         case pickTapped(optionID: String)
         case picked
         case pickFailed(AppError)
@@ -54,7 +68,7 @@ public struct TimePollFeature: Sendable {
         }
     }
 
-    private enum CancelID { case poll, members }
+    private enum CancelID: Hashable { case poll, members, vote(String) }
 
     @Dependency(\.calendarPlus) var calendarPlus
     @Dependency(\.homes) var homes
@@ -73,7 +87,7 @@ public struct TimePollFeature: Sendable {
                             await send(.pollUpdated(poll))
                         }
                     } catch: { error, send in
-                        await send(.pickFailed(AppError(error)))
+                        await send(.pollLoadFailed(AppError(error)))
                     }
                     .cancellable(id: CancelID.poll, cancelInFlight: true),
                     .run { send in
@@ -87,6 +101,7 @@ public struct TimePollFeature: Sendable {
             case let .pollUpdated(poll):
                 state.poll = poll
                 state.isLoaded = true
+                state.loadFailed = nil
                 return .none
 
             case let .membersUpdated(members):
@@ -96,19 +111,30 @@ public struct TimePollFeature: Sendable {
             case let .answerTapped(optionID, answer):
                 guard let me = state.currentUserID, let poll = state.poll, !poll.isClosed else { return .none }
                 // Tapping the answer you gave takes it back.
-                let next: PollAnswer? = poll.answer(of: me, for: optionID) == answer ? nil : answer
+                let previous = poll.answer(of: me, for: optionID)
+                let next: PollAnswer? = previous == answer ? nil : answer
                 state.poll?.apply(next, by: me, to: optionID)
                 let id = state.pollID
                 return .run { send in
                     try await calendarPlus.vote(id, optionID, next)
                 } catch: { error, send in
-                    // Nothing was written, so no push will correct it: the
-                    // poll goes back as it was.
-                    await send(.voteFailed(AppError(error), restoring: poll))
+                    // A newer tap on the same time replaced this write.
+                    guard !(error is CancellationError) else { return }
+                    // Nothing was written, so no push will correct it: this
+                    // time goes back as it was, and only this one.
+                    await send(.voteFailed(AppError(error), optionID: optionID, previous: previous))
                 }
+                .cancellable(id: CancelID.vote(optionID), cancelInFlight: true)
 
-            case let .voteFailed(error, restoring):
-                state.poll = restoring
+            case let .pollLoadFailed(error):
+                state.loadFailed = error
+                state.isLoaded = true
+                return .none
+
+            case let .voteFailed(error, optionID, previous):
+                if let me = state.currentUserID {
+                    state.poll?.apply(previous, by: me, to: optionID)
+                }
                 guard !error.isSilent else { return .none }
                 state.alert = .failure(error)
                 return .none

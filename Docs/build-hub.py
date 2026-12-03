@@ -17,6 +17,7 @@ CATALOG = [
     ("Start here", [
         ("Docs/Design/readability.html", "Readability and themes", "Measured contrast per theme, the text roles, surfaces and component rules, and what is left to swap.", "current"),
         ("Docs/Navigation/plan.html", "Navigation plan", "Where everything lives: tabs, segments, the top bar rule, names, and opening things from elsewhere.", "current"),
+        ("Docs/Money/audit.html", "Money and Problems audit", "Money and House problems against Splitwise and the home apps: bugs, gap table, NestZone-only perks, payment links, a three-wave roadmap.", "current"),
         ("Docs/Calendar/sharing.html", "Calendar sharing plan", "Your iCloud/Gmail calendars both ways through EventKit, and filtering the calendar by person.", "current"),
         ("Docs/Launch/plus-badge.html", "Plus badge", "The mark every Plus feature wears: the lock without Plus, the accent sparkles with it.", "current"),
         ("Docs/Launch/marketing.html", "App Store marketing assets", "The App Preview video and the Header and Search Results image, EN and TR: previews, how to regenerate, upload checklist.", "current"),

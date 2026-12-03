@@ -29,6 +29,12 @@ struct TimePollContent: View {
                     }
                 } else if !store.isLoaded {
                     SkeletonList(rows: 3, height: 110)
+                } else if let error = store.loadFailed {
+                    Text(error.errorDescription ?? "")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondaryText)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 40)
                 } else {
                     Text(L10n.pollGone)
                         .font(.subheadline)

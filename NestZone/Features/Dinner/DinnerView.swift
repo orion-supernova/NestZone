@@ -21,6 +21,11 @@ struct DinnerSheet: View {
                             .padding(.bottom, Metrics.stackSpacing)
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
+                    if let eating = store.eating {
+                        EatingAtHomePill(count: eating)
+                            .padding(.bottom, Metrics.stackSpacing)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
                     Spacer(minLength: 0)
                 }
                 .padding(.top, 8)
@@ -48,7 +53,9 @@ struct DinnerSheet: View {
             .animation(Motion.spring, value: store.kind)
             .animation(Motion.spring, value: store.route)
             .animation(Motion.spring, value: store.hasOpenRound)
+            .animation(Motion.spring, value: store.eating)
             .navigationTitle(Text(navigationTitle))
+            .navigationSubtitle(daySubtitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -82,6 +89,12 @@ struct DinnerSheet: View {
         }
         .task { await store.send(.task).finish() }
         .alert($store.scope(state: \.alert, action: \.alert))
+    }
+
+    /// The day being decided, when it is not tonight.
+    private var daySubtitle: Text {
+        guard store.date != MealDate.today, let date = MealDate.date(store.date) else { return Text(verbatim: "") }
+        return Text(date, format: .dateTime.weekday(.wide).day().month(.wide))
     }
 
     private var navigationTitle: LocalizedStringResource {
@@ -260,7 +273,9 @@ struct DinnerSheet: View {
 
     // MARK: - What are we doing
 
-    private var topInset: CGFloat { store.existing == nil ? 0 : 76 }
+    private var topInset: CGFloat {
+        (store.existing == nil ? 0 : 76) + (store.eating == nil ? 0 : 44)
+    }
 
     private var kindPicker: some View {
         ScrollView {
@@ -875,6 +890,25 @@ struct UndecidedDinnerCard: View {
 
 /// Tonight is already answered — said plainly, without blocking the way to a
 /// different answer.
+/// How many are home for dinner, from the house's own answers.
+private struct EatingAtHomePill: View {
+    let count: Int
+
+    var body: some View {
+        Label {
+            Text(L10n.dinnerEatingAtHome(count))
+                .font(.footnote.weight(.semibold))
+                .contentTransition(.numericText(value: Double(count)))
+        } icon: {
+            Image(systemName: "house.fill").foregroundStyle(.accentText)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .glassEffect(.regular, in: .capsule)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct AlreadyDecidedBanner: View {
     let plan: MealPlan
 

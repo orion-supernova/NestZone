@@ -22,6 +22,16 @@ public enum ServerRefusal: String, Equatable, Sendable {
     case inviteInvalid = "INVITE_INVALID"
     case inviteFull = "INVITE_FULL"
     case inviteExpired = "INVITE_EXPIRED"
+    // Recipe sites (`recipeSites:add`) and a recipe from a link
+    // (`recipeImport:fromUrl`).
+    case siteInvalid = "SITE_INVALID"
+    case siteBlocked = "SITE_BLOCKED"
+    case siteNoRecipe = "SITE_NO_RECIPE"
+    case siteLimit = "SITE_LIMIT"
+    case rateLimited = "RATE_LIMITED"
+    case importBlocked = "IMPORT_BLOCKED"
+    case importFailed = "IMPORT_FAILED"
+    case importNoRecipe = "IMPORT_NO_RECIPE"
 
     /// `nil` when the data is not one of these (a Plus refusal, a code a newer
     /// server added, plain text).
@@ -56,6 +66,14 @@ extension ServerRefusal {
         case .inviteInvalid: L10n.inviteStateInvalid
         case .inviteFull: L10n.inviteStateFull
         case .inviteExpired: L10n.inviteStateExpired
+        case .siteInvalid: L10n.refusalSiteInvalid
+        case .siteBlocked: L10n.refusalSiteBlocked
+        case .siteNoRecipe: L10n.refusalSiteNoRecipe
+        case .siteLimit: L10n.refusalSiteLimit
+        case .rateLimited: L10n.refusalRateLimited
+        case .importBlocked: L10n.refusalImportBlocked
+        case .importFailed: L10n.refusalImportFailed
+        case .importNoRecipe: L10n.refusalImportNoRecipe
         }
     }
 }

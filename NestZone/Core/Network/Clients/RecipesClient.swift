@@ -32,6 +32,12 @@ public struct NewRecipe: Equatable, Sendable {
     public var servings: Int?
     public var difficulty: Recipe.Difficulty?
     public var homeID: HomeID
+    /// Where it came from. `own` is the default and is not sent: only a
+    /// recipe saved from Explore or imported from the web says so.
+    public var origin: RecipeOrigin
+    /// A web recipe's page and the site's name. Importing is Plus.
+    public var sourceURL: String?
+    public var sourceName: String?
 
     public init(
         title: String,
@@ -43,7 +49,10 @@ public struct NewRecipe: Equatable, Sendable {
         cookTime: Int? = nil,
         servings: Int? = nil,
         difficulty: Recipe.Difficulty? = nil,
-        homeID: HomeID
+        homeID: HomeID,
+        origin: RecipeOrigin = .own,
+        sourceURL: String? = nil,
+        sourceName: String? = nil
     ) {
         self.title = title
         self.summary = summary
@@ -55,6 +64,9 @@ public struct NewRecipe: Equatable, Sendable {
         self.servings = servings
         self.difficulty = difficulty
         self.homeID = homeID
+        self.origin = origin
+        self.sourceURL = sourceURL
+        self.sourceName = sourceName
     }
 }
 
@@ -85,6 +97,9 @@ private func createRecipe(_ recipe: NewRecipe, dedupeByTitle: Bool) async throws
     if let servings = recipe.servings { args["servings"] = servings.convexNumber }
     if let difficulty = recipe.difficulty { args["difficulty"] = difficulty.rawValue }
     if dedupeByTitle { args["dedupeByTitle"] = true }
+    if recipe.origin != .own { args["origin"] = recipe.origin.rawValue }
+    if let url = recipe.sourceURL, !url.isEmpty { args["sourceUrl"] = url }
+    if let name = recipe.sourceName, !name.isEmpty { args["sourceName"] = name }
     return try await ConvexConnection.shared.mutate(
         "recipes:create", args: args, as: Recipe.self
     )
@@ -98,7 +113,13 @@ extension RecipesClient: DependencyKey {
             )
         },
         create: { try await createRecipe($0, dedupeByTitle: false) },
-        adopt: { try await createRecipe($0, dedupeByTitle: true) },
+        // Adopting is only ever done from the bundled collection, so it is
+        // where a copy says it came from Explore.
+        adopt: { recipe in
+            var copy = recipe
+            if copy.origin == .own { copy.origin = .explore }
+            return try await createRecipe(copy, dedupeByTitle: true)
+        },
         remove: { id in
             try await ConvexConnection.shared.mutate("recipes:remove", args: ["id": id])
         },

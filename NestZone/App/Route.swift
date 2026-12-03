@@ -169,6 +169,8 @@ public struct RouteStack: Sendable {
         /// Deciding tonight's dinner: a sheet over the whole tab bar, so the
         /// dock, Today and Meals all open the same one.
         case decideDinner
+        /// Deciding another day's dinner (`YYYY-MM-DD`): the same sheet.
+        case decideDinnerOn(String)
     }
 
     public enum Action {
@@ -271,6 +273,9 @@ public struct RouteStack: Sendable {
 
         case .recipes(.delegate(.decideDinner)):
             return .send(.delegate(.open(.decideDinner)))
+
+        case let .recipes(.delegate(.decideDinnerOn(day))):
+            return .send(.delegate(.open(.decideDinnerOn(day))))
 
         case .calendar(.delegate(.openSettings)):
             return .send(.delegate(.open(.calendarSettings)))

@@ -669,8 +669,8 @@ public struct CalendarFeature: Sendable {
                 state.destination = .pollComposer(PollComposerFeature.State(homeID: state.homeID))
                 return .none
 
+            // Open to a lapsed house too: it can still take a run back.
             case .awayTapped:
-                guard pro.isPro else { return .run { _ in paywall.request(.calendarPlus) } }
                 state.destination = .away(AwayFeature.State(
                     homeID: state.homeID,
                     currentUserID: state.currentUserID,
@@ -683,6 +683,7 @@ public struct CalendarFeature: Sendable {
                     homeID: state.homeID,
                     pollID: id,
                     currentUserID: state.currentUserID,
+                    members: state.members,
                     poll: state.polls.first { $0.id == id }
                 ))
                 return .none

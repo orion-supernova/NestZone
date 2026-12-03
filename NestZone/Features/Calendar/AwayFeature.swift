@@ -20,6 +20,8 @@ public struct AwayFeature: Sendable {
         /// Chores due while away, once a run was just set.
         public var cover: [AwayCover.Chore] = []
         public var isHandingOn = false
+        /// Runs saved, for the haptic: it follows the result, not the tap.
+        public var saves = 0
         @Presents public var alert: AlertState<Action.Alert>?
 
         public init(homeID: HomeID, currentUserID: UserID?, members: IdentifiedArrayOf<User>, now: Date = Date()) {
@@ -98,18 +100,21 @@ public struct AwayFeature: Sendable {
                     try await calendarPlus.setAway(homeID, from, to, note)
                     await send(.saved)
                     // The chores that now fall in a gap, asked of the server
-                    // once; an answer of none says nothing.
-                    for try await covers in calendarPlus.choresToCover(homeID, from, to, offset) {
-                        let mine = covers.filter { $0.userID == me }.flatMap(\.chores)
-                        if !mine.isEmpty { await send(.coverFound(mine)) }
-                        break
-                    }
+                    // once. Its own failure says nothing: the run is saved.
+                    do {
+                        for try await covers in calendarPlus.choresToCover(homeID, from, to, offset) {
+                            let mine = covers.filter { $0.userID == me }.flatMap(\.chores)
+                            if !mine.isEmpty { await send(.coverFound(mine)) }
+                            break
+                        }
+                    } catch {}
                 } catch: { error, send in
                     await send(.failed(AppError(error)))
                 }
 
             case .saved:
                 state.isSaving = false
+                state.saves += 1
                 state.note = ""
                 return .none
 

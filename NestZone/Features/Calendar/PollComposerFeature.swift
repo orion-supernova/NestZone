@@ -95,11 +95,18 @@ public struct PollComposerFeature: Sendable {
                 state.isSubmitting = true
                 state.inlineError = nil
                 let length = Double(state.minutes) * 60
+                // The same minute twice is one choice.
+                var seen = Set<Date>()
+                let starts = state.options.map(\.start).filter { seen.insert($0.rounded(to: 60)).inserted }
+                guard starts.count >= State.minOptions else {
+                    state.shakes += 1
+                    return .none
+                }
                 let poll = NewTimePoll(
                     homeID: state.homeID,
                     title: state.trimmedTitle,
                     note: state.note,
-                    options: state.options.map { DateInterval(start: $0.start, duration: length) }
+                    options: starts.map { DateInterval(start: $0, duration: length) }
                 )
                 return .run { send in
                     try await calendarPlus.createPoll(poll)
@@ -122,5 +129,12 @@ public struct PollComposerFeature: Sendable {
                 return .none
             }
         }
+    }
+}
+
+private extension Date {
+    /// Down to a whole multiple of `seconds`, so near-identical picks compare equal.
+    func rounded(to seconds: Double) -> Date {
+        Date(timeIntervalSince1970: (timeIntervalSince1970 / seconds).rounded(.down) * seconds)
     }
 }

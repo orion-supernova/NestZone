@@ -1,0 +1,550 @@
+import ComposableArchitecture
+import Foundation
+
+/// One recipe: its page, and cooking it step by step.
+@Reducer
+public struct RecipeDetailFeature: Sendable {
+    @ObservableState
+    public struct State: Equatable {
+        public var recipe: Recipe
+        public var homeID: HomeID
+        /// Every stored copy of this dish, including the one on screen.
+        ///
+        /// Deleting only the row that was opened used to leave a duplicate
+        /// behind, which then took its place on the shelf — so the recipe
+        /// appeared to come back from the dead. Defaults to just this one for
+        /// callers that arrive without a shelf behind them, such as tonight's
+        /// dinner card.
+        public var duplicateIDs: [RecipeID]
+        /// Ingredients the cook already has. What is left is what to buy.
+        public var checkedIngredients: Set<Int> = []
+        public var isCooking = false
+        public var step = 0
+        /// The last step is done: the seal is on screen.
+        public var isDone = false
+        public var isSaving = false
+        /// What the last "add to shopping list" did, held briefly so the button
+        /// can say so instead of opening an alert. `0` means everything was
+        /// already outstanding.
+        public var addedToList: Int?
+        public var isAddingToList = false
+        /// Outstanding shopping-list names for this home, lowercased. Live, so
+        /// the screen can say what it would actually add rather than offering
+        /// to add twelve things that are already in the trolley.
+        public var onList: Set<String> = []
+        /// True while this recipe is what the household is cooking tonight.
+        /// Read from the live meal plan rather than only set by this screen —
+        /// arriving from tonight's card and being offered "plan for tonight"
+        /// for the meal already planned made no sense at all.
+        public var isTonightsDinner = false
+        public var isPlanning = false
+        public var timer = StepTimer()
+
+        /// The servings the amounts are for. Starts at what the recipe makes;
+        /// tonight's "Home for dinner?" answer replaces that, once, for the
+        /// recipe that is on tonight's menu, and any tap of the stepper wins.
+        public var servings: Int
+        public var servingsTouched = false
+        /// The servings came from how many are home tonight.
+        public var servingsFromHome = false
+        /// Plates for tonight, from the house's answers.
+        public var eatingTonight: Int?
+        /// The ingredient lines, read once for scaling.
+        let lines: [IngredientLine]
+
+        @Presents public var alert: AlertState<Action.Alert>?
+
+        public init(recipe: Recipe, homeID: HomeID, duplicateIDs: [RecipeID]? = nil) {
+            self.recipe = recipe
+            self.homeID = homeID
+            self.duplicateIDs = duplicateIDs ?? [recipe.id]
+            self.servings = recipe.servings ?? 0
+            self.lines = recipe.ingredients.map(IngredientLine.init)
+        }
+
+        /// A recipe with a serving count can be scaled.
+        public var canScale: Bool { baseServings != nil }
+        public var baseServings: Int? { recipe.servings.flatMap { $0 > 0 ? $0 : nil } }
+
+        /// How much of the written amounts one serving count is.
+        var factor: Double {
+            guard let base = baseServings else { return 1 }
+            return Double(servings) / Double(base)
+        }
+
+        /// An ingredient as it reads at the chosen servings: amounts scaled,
+        /// the rest as written.
+        func scaledLine(at index: Int) -> IngredientLine.Scaled? {
+            guard lines.indices.contains(index) else { return nil }
+            return lines[index].scaled(by: factor)
+        }
+
+        /// The line as it goes onto the shopping list.
+        func shoppingName(at index: Int) -> String {
+            guard lines.indices.contains(index) else { return "" }
+            let scaled = lines[index].scaled(by: factor)
+            guard factor != 1, let amount = scaled.amount else { return recipe.ingredients[index] }
+            return "\(amount) \(scaled.rest)".trimmingCharacters(in: .whitespaces)
+        }
+
+        /// What still has to be bought: not ticked off, and not already on the
+        /// list.
+        public var toBuyIndices: [Int] {
+            recipe.ingredients.indices.filter {
+                !checkedIngredients.contains($0) && !onList.contains(Self.listKey(recipe.ingredients[$0]))
+            }
+        }
+
+        public var ingredientsOnList: Int {
+            recipe.ingredients.filter { onList.contains(Self.listKey($0)) }.count
+        }
+
+        public var isFullyOnList: Bool {
+            !recipe.ingredients.isEmpty && toBuyIndices.isEmpty && ingredientsOnList > 0
+        }
+
+        /// Matched the way the server matches: trimmed and case-folded.
+        static func listKey(_ name: String) -> String {
+            name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        }
+
+        /// A bundled sample can be saved into the home; a saved one can't.
+        public var canSaveToHome: Bool { recipe.isSample }
+
+        /// There is something to walk through. Independent of whether the
+        /// recipe is saved.
+        public var canCook: Bool { !recipe.steps.isEmpty }
+
+        public var progress: Double {
+            guard !recipe.steps.isEmpty else { return 0 }
+            return Double(step + 1) / Double(recipe.steps.count)
+        }
+
+        public var isLastStep: Bool { step >= recipe.steps.count - 1 }
+    }
+
+    /// A countdown that follows the cook from step to step.
+    public struct StepTimer: Equatable, Sendable {
+        public var totalSeconds: Int = 0
+        public var remainingSeconds: Int = 0
+        public var isRunning = false
+        /// The step it was started on, so the pill can say so.
+        public var step = 0
+
+        public init() {}
+
+        public var isActive: Bool { totalSeconds > 0 }
+        public var isFinished: Bool { isRunning == false && totalSeconds > 0 && remainingSeconds == 0 }
+
+        public var formatted: String {
+            let minutes = remainingSeconds / 60
+            let seconds = remainingSeconds % 60
+            return String(format: "%d:%02d", minutes, seconds)
+        }
+
+        /// How much is left, 1 down to 0: the ring drains.
+        public var remaining: Double {
+            guard totalSeconds > 0 else { return 0 }
+            return Double(remainingSeconds) / Double(totalSeconds)
+        }
+    }
+
+    public enum Action: Equatable {
+        case task
+        case ingredientToggled(Int)
+        case servingsStepped(Int)
+        case beginCookingTapped
+        case quitCookingTapped
+        case quitConfirmed
+        case stepChanged(Int)
+        case nextStepTapped
+        case previousStepTapped
+        case finishTapped
+        case finishDismissed
+        case timerRequested(seconds: Int)
+        case timerTicked
+        case timerStopped
+        case timerFinished
+        case shoppingUpdated([ShoppingItem])
+        case mealsUpdated([MealPlan])
+        case presenceUpdated(PresenceRange)
+        case goToShoppingTapped
+        case planTonightTapped
+        case plannedTonight
+        case addToShoppingTapped
+        case addedToShopping(Int)
+        case addConfirmationExpired
+        case saveToHomeTapped
+        case saved
+        case deleteTapped
+        case deleted
+        case failed(AppError)
+        case alert(PresentationAction<Alert>)
+        case delegate(Delegate)
+
+        public enum Alert: Equatable { case confirmQuit }
+
+        @CasePathable
+        public enum Delegate: Equatable {
+            /// Bubbled to the tab container, which owns navigation.
+            case openShoppingList
+        }
+    }
+
+    private enum CancelID { case timer, addConfirmation, shopping, meals, presence }
+
+    @Dependency(\.recipes) var recipes
+    @Dependency(\.shopping) var shopping
+    @Dependency(\.meals) var meals
+    @Dependency(\.calendarPlus) var calendarPlus
+    @Dependency(\.dismiss) var dismiss
+    @Dependency(\.continuousClock) var clock
+    @Dependency(\.push) var push
+
+    public init() {}
+
+    public var body: some ReducerOf<Self> {
+        Reduce { state, action in
+            switch action {
+            case .task:
+                // A sample is not in any home's list, so there is nothing to
+                // compare it against until it is saved.
+                guard !state.recipe.isSample else { return .none }
+                return .merge(
+                    .run { [homeID = state.homeID] send in
+                        for try await items in shopping.byHome(homeID) {
+                            await send(.shoppingUpdated(items))
+                        }
+                    } catch: { _, _ in
+                        // Without this the screen simply offers to add
+                        // everything, which is what it did before it knew any
+                        // better.
+                    }
+                    .cancellable(id: CancelID.shopping, cancelInFlight: true),
+
+                    .run { [homeID = state.homeID] send in
+                        for try await plans in meals.fromDate(homeID, MealDate.today) {
+                            await send(.mealsUpdated(plans))
+                        }
+                    } catch: { _, _ in
+                    }
+                    .cancellable(id: CancelID.meals, cancelInFlight: true),
+
+                    // Who is home tonight, for the servings. A read, free for
+                    // every house.
+                    .run { [homeID = state.homeID] send in
+                        let today = MealDate.today
+                        for try await range in calendarPlus.presence(homeID, today, today) {
+                            await send(.presenceUpdated(range))
+                        }
+                    } catch: { _, _ in
+                    }
+                    .cancellable(id: CancelID.presence, cancelInFlight: true)
+                )
+
+            case let .shoppingUpdated(items):
+                state.onList = Set(
+                    items
+                        .filter { !$0.isPurchased }
+                        .map { State.listKey($0.name) }
+                )
+                return .none
+
+            case let .mealsUpdated(plans):
+                state.isTonightsDinner = plans.contains {
+                    $0.date == MealDate.today && $0.recipe?.id == state.recipe.id
+                }
+                applyEating(&state)
+                return .none
+
+            case let .presenceUpdated(range):
+                let eating = range.days.first { $0.day == MealDate.today }?.eating ?? 0
+                state.eatingTonight = eating > 0 ? eating : nil
+                applyEating(&state)
+                return .none
+
+            case .goToShoppingTapped:
+                return .send(.delegate(.openShoppingList))
+
+            case let .ingredientToggled(index):
+                if state.checkedIngredients.contains(index) {
+                    state.checkedIngredients.remove(index)
+                } else {
+                    state.checkedIngredients.insert(index)
+                }
+                return .none
+
+            case let .servingsStepped(delta):
+                guard state.canScale else { return .none }
+                state.servings = min(max(state.servings + delta, 1), 40)
+                state.servingsTouched = true
+                state.servingsFromHome = false
+                return .none
+
+            case .beginCookingTapped:
+                state.isCooking = true
+                state.isDone = false
+                state.step = 0
+                return .none
+
+            // Tonight is one row per home per day, so this replaces whatever
+            // was decided rather than adding to it.
+            case .planTonightTapped:
+                guard !state.isPlanning, !state.isTonightsDinner else { return .none }
+                state.isPlanning = true
+                let decision = DinnerDecision(
+                    homeID: state.homeID,
+                    kind: .cook,
+                    recipeID: state.recipe.id
+                )
+                return .run { send in
+                    try await meals.set(decision)
+                    await send(.plannedTonight)
+                } catch: { error, send in
+                    await send(.failed(AppError(error)))
+                }
+
+            case .plannedTonight:
+                state.isPlanning = false
+                state.isTonightsDinner = true
+                applyEating(&state)
+                return .none
+
+            // The ingredient lines go over as written — they are free text, not
+            // structured quantities, so "2 cloves garlic" becomes exactly that;
+            // at a changed serving count the amounts are the scaled ones. What
+            // the cook ticked off is not sent. The server skips anything
+            // already outstanding.
+            case .addToShoppingTapped:
+                guard !state.isAddingToList, !state.recipe.ingredients.isEmpty else { return .none }
+                state.isAddingToList = true
+                let names = state.toBuyIndices.map { state.shoppingName(at: $0) }
+                return .run { [recipe = state.recipe, homeID = state.homeID] send in
+                    // An Explore recipe is bundled with the app, so its id is
+                    // not a `recipes` document id and the mutation's `v.id()`
+                    // validator rejects the whole request. Saving it first is
+                    // both the fix and what a cook shopping for it wants.
+                    var recipeID = recipe.id
+                    if recipe.isSample {
+                        recipeID = try await recipes.adopt(
+                            NewRecipe(
+                                title: recipe.title,
+                                summary: recipe.summary,
+                                ingredients: recipe.ingredients,
+                                steps: recipe.steps,
+                                tags: recipe.tags,
+                                prepTime: recipe.prepTime,
+                                cookTime: recipe.cookTime,
+                                servings: recipe.servings,
+                                difficulty: recipe.difficulty,
+                                homeID: homeID
+                            )
+                        ).id
+                    }
+
+                    let added = try await shopping.addFromRecipe(
+                        RecipeIngredients(
+                            recipeID: recipeID,
+                            recipeTitle: recipe.title,
+                            names: names,
+                            homeID: homeID
+                        )
+                    )
+                    await send(.addedToShopping(added))
+                } catch: { error, send in
+                    await send(.failed(AppError(error)))
+                }
+
+            case let .addedToShopping(count):
+                state.isAddingToList = false
+                state.addedToList = count
+                return .run { send in
+                    try await clock.sleep(for: .seconds(2))
+                    await send(.addConfirmationExpired)
+                }
+                .cancellable(id: CancelID.addConfirmation, cancelInFlight: true)
+
+            case .addConfirmationExpired:
+                state.addedToList = nil
+                return .none
+
+            case .quitCookingTapped:
+                // Leaving loses the session, so it asks first.
+                state.alert = .confirmQuitCooking()
+                return .none
+
+            case .alert(.presented(.confirmQuit)), .quitConfirmed, .finishDismissed:
+                state.isCooking = false
+                state.isDone = false
+                state.timer = StepTimer()
+                return .merge(
+                    .cancel(id: CancelID.timer),
+                    .run { _ in await push.cancelTimer() }
+                )
+
+            // The timer is not reset: it follows the cook to the next step as
+            // a pill, because the thing in the oven does not care which step
+            // the cook has moved on to.
+            case let .stepChanged(step):
+                state.step = max(0, min(step, max(state.recipe.steps.count - 1, 0)))
+                return .none
+
+            case .nextStepTapped:
+                guard !state.isLastStep else { return .send(.finishTapped) }
+                return .send(.stepChanged(state.step + 1))
+
+            case .previousStepTapped:
+                guard state.step > 0 else { return .none }
+                return .send(.stepChanged(state.step - 1))
+
+            case .finishTapped:
+                state.isDone = true
+                return .none
+
+            case let .timerRequested(seconds):
+                guard seconds > 0 else { return .none }
+                // Asking here rather than at launch: the prompt lands at the
+                // moment its purpose is self-evident.
+                state.timer = StepTimer()
+                state.timer.totalSeconds = seconds
+                state.timer.remainingSeconds = seconds
+                state.timer.isRunning = true
+                state.timer.step = state.step
+                return .merge(
+                    // The on-screen countdown.
+                    .run { send in
+                        for await _ in clock.timer(interval: .seconds(1)) {
+                            await send(.timerTicked)
+                        }
+                    }
+                    .cancellable(id: CancelID.timer, cancelInFlight: true),
+
+                    // And a local notification, because the in-app clock stops
+                    // mattering the moment the cook switches away — which is
+                    // exactly when a timer earns its keep.
+                    .run { [step = state.currentStepText] _ in
+                        guard await push.requestAuthorization() else { return }
+                        await push.scheduleTimer(seconds, step)
+                    }
+                )
+
+            case .timerTicked:
+                guard state.timer.isRunning else { return .none }
+                state.timer.remainingSeconds -= 1
+                guard state.timer.remainingSeconds <= 0 else { return .none }
+                state.timer.remainingSeconds = 0
+                state.timer.isRunning = false
+                return .concatenate(
+                    .cancel(id: CancelID.timer),
+                    .send(.timerFinished)
+                )
+
+            case .timerStopped:
+                state.timer = StepTimer()
+                return .merge(
+                    .cancel(id: CancelID.timer),
+                    .run { _ in await push.cancelTimer() }
+                )
+
+            // The pill says so and the phone taps; no alert over the step.
+            // The notification already fired if we were backgrounded; clear
+            // it so a returning cook does not see a stale banner.
+            case .timerFinished:
+                return .run { _ in await push.cancelTimer() }
+
+            case .saveToHomeTapped:
+                guard state.canSaveToHome, !state.isSaving else { return .none }
+                state.isSaving = true
+                let new = NewRecipe(
+                    title: state.recipe.title,
+                    summary: state.recipe.summary,
+                    ingredients: state.recipe.ingredients,
+                    steps: state.recipe.steps,
+                    tags: state.recipe.tags,
+                    prepTime: state.recipe.prepTime,
+                    cookTime: state.recipe.cookTime,
+                    servings: state.recipe.servings,
+                    difficulty: state.recipe.difficulty,
+                    homeID: state.homeID,
+                    origin: .explore
+                )
+                return .run { send in
+                    _ = try await recipes.adopt(new)
+                    await send(.saved)
+                } catch: { error, send in
+                    await send(.failed(AppError(error)))
+                }
+
+            case .saved:
+                state.isSaving = false
+                return .run { _ in await dismiss() }
+
+            case .deleteTapped:
+                let ids = state.duplicateIDs
+                return .run { send in
+                    try await recipes.removeMany(ids)
+                    await send(.deleted)
+                } catch: { error, send in
+                    await send(.failed(AppError(error)))
+                }
+
+            // The recipe is gone: close its screen, wherever it was opened from.
+            case .deleted:
+                state.isSaving = false
+                return .run { _ in await dismiss() }
+
+            // Every one of these paths used to reset its flag and return, which
+            // is why a rejected write looked exactly like a button that did
+            // nothing at all.
+            case let .failed(error):
+                state.isSaving = false
+                state.isAddingToList = false
+                state.isPlanning = false
+                guard !error.isSilent else { return .none }
+                state.alert = .failure(error)
+                return .none
+
+            case .alert, .delegate:
+                return .none
+            }
+        }
+        .ifLet(\.$alert, action: \.alert)
+    }
+
+    /// Tonight's dinner starts at the number of plates the house asked for,
+    /// unless the cook already chose a number.
+    private func applyEating(_ state: inout State) {
+        guard state.isTonightsDinner, state.canScale, !state.servingsTouched,
+              let eating = state.eatingTonight else { return }
+        let plates = min(max(eating, 1), 40)
+        guard plates != state.servings else {
+            state.servingsFromHome = true
+            return
+        }
+        state.servings = plates
+        state.servingsFromHome = true
+    }
+}
+
+extension RecipeDetailFeature.State {
+    var currentStepText: String {
+        recipe.steps.indices.contains(step) ? recipe.steps[step] : ""
+    }
+}
+
+extension AlertState where Action == RecipeDetailFeature.Action.Alert {
+    static func confirmQuitCooking() -> Self {
+        AlertState {
+            TextState(String(localized: L10n.recipesCookingQuitAlertTitle))
+        } actions: {
+            ButtonState(role: .destructive, action: .confirmQuit) {
+                TextState(String(localized: L10n.recipesCookingQuitAlertQuitButton))
+            }
+            ButtonState(role: .cancel) {
+                TextState(String(localized: L10n.commonCancel))
+            }
+        } message: {
+            TextState(String(localized: L10n.recipesCookingQuitAlertMessage))
+        }
+    }
+}

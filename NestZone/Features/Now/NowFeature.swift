@@ -115,6 +115,8 @@ public struct NowFeature: Sendable {
         case dockThingPicked(DockThing)
         case editTodayTapped
         case decideDinnerTapped
+        /// Another day's dinner (`YYYY-MM-DD`), from Meals' week.
+        case decideDinnerOnTapped(String)
         case dinnerSuggestionAccepted
         case makeOccasionTapped
         /// Plus turned on or off: the dock starts or stops reading events.
@@ -306,6 +308,15 @@ public struct NowFeature: Sendable {
                     homeID: state.homeID,
                     memberCount: state.memberCount,
                     existing: state.tonight
+                )
+                return .none
+
+            case let .decideDinnerOnTapped(day):
+                state.dinner = DinnerFeature.State(
+                    homeID: state.homeID,
+                    date: day,
+                    memberCount: state.memberCount,
+                    existing: state.meals.first { $0.date == day }
                 )
                 return .none
 

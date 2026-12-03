@@ -113,6 +113,8 @@ struct PollsCard: View {
     let open: (TimePollID) -> Void
     let upgrade: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         if !polls.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
@@ -124,7 +126,7 @@ struct PollsCard: View {
                 }
             }
             .padding(.horizontal, Metrics.screenPadding)
-            .transition(.opacity.combined(with: .offset(y: -6)))
+            .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -6)))
         } else if !isPro {
             Button(action: upgrade) {
                 HStack(spacing: 6) {

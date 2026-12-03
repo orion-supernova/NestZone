@@ -40,6 +40,10 @@ extension PlusDetail {
                            title: L10n.plusFeatureHomeDinnerTitle, text: L10n.plusFeatureHomeDinnerText),
                 PlusDetail(feature: .calendarPlus, symbol: "airplane", tint: Palette.violet,
                            title: L10n.plusFeatureAwayTitle, text: L10n.plusFeatureAwayText),
+                PlusDetail(feature: .mealPlanning, symbol: "calendar.badge.clock", tint: Palette.amber,
+                           title: L10n.plusFeatureMealPlanTitle, text: L10n.plusFeatureMealPlanText),
+                PlusDetail(feature: .recipeImport, symbol: "link.badge.plus", tint: Palette.cyan,
+                           title: L10n.plusFeatureRecipeImportTitle, text: L10n.plusFeatureRecipeImportText),
             ]),
             PlusDetailGroup(title: L10n.plusGroupMoney, details: [
                 PlusDetail(feature: .finance, symbol: "dollarsign.circle.fill", tint: Palette.indigo,
@@ -72,8 +76,7 @@ extension PlusDetail {
         ]
         #if DEBUG
         // The two the calendar's going free retired are kept only to decode.
-        // The two dinner gates have no screen in the app yet, so no line.
-        let retired: Set<ProFeature> = [.calendar, .eventFromElsewhere, .mealPlanning, .recipeImport]
+        let retired: Set<ProFeature> = [.calendar, .eventFromElsewhere]
         let listed = Set(groups.flatMap(\.details).map(\.feature))
         assert(listed == Set(ProFeature.allCases).subtracting(retired), "A Plus feature has no line on the details page.")
         #endif

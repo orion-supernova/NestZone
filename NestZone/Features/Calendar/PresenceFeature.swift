@@ -66,14 +66,18 @@ public struct PresenceFeature: Sendable {
         case rangeUpdated(PresenceRange)
         case runsUpdated([AwayRun])
         case membersChanged(IdentifiedArrayOf<User>)
+        /// Who "me" is, which can arrive after the strip was built.
+        case userChanged(UserID?)
+        /// The day rolled over (a night in the background): read the new one.
+        case dayChanged(String)
         case answerTapped(PresenceStatus)
-        case failed(AppError, restoring: [PresenceRow])
+        case failed(AppError, restoring: PresenceRow?)
         case alert(PresentationAction<Alert>)
 
         public enum Alert: Equatable {}
     }
 
-    private enum CancelID { case range, away }
+    private enum CancelID { case range, away, answer }
 
     @Dependency(\.calendarPlus) var calendarPlus
     @Dependency(\.paywall) var paywall
@@ -117,30 +121,50 @@ public struct PresenceFeature: Sendable {
                 state.members = members
                 return .none
 
+            case let .userChanged(id):
+                state.currentUserID = id
+                return .none
+
+            case let .dayChanged(day):
+                guard day != state.day else { return .none }
+                state.day = day
+                state.rows = []
+                state.awayIDs = []
+                state.isLoaded = false
+                return .send(.task)
+
             case let .answerTapped(answer):
                 guard let me = state.currentUserID else { return .none }
-                guard pro.isPro else { return .run { _ in paywall.request(.calendarPlus) } }
-                let previous = state.rows
-                let guests = state.row(of: me)?.guests ?? 0
                 // Tapping what you said takes it back.
                 let next: PresenceStatus? = state.mine == answer ? nil : answer
+                // Taking an answer back is never Plus: a lapsed house can undo.
+                if next != nil, !pro.isPro { return .run { _ in paywall.request(.calendarPlus) } }
                 let today = state.day
+                let previous = state.row(of: me)
+                let guests = previous?.guests ?? 0
                 state.rows.removeAll { $0.userID == me && $0.day == today }
                 if let next {
                     state.rows.append(PresenceRow(userID: me, day: today, status: next, guests: guests))
                 }
                 state.taps += 1
                 let homeID = state.homeID
-                let day = state.day
                 return .run { _ in
-                    try await calendarPlus.setPresence(homeID, day, next, guests)
+                    try await calendarPlus.setPresence(homeID, today, next, guests)
                 } catch: { error, send in
-                    // Nothing was written, so no push will correct it.
+                    // A newer tap replaced this write.
+                    guard !(error is CancellationError) else { return }
+                    // Nothing was written, so no push will correct it: only
+                    // this person's row goes back.
                     await send(.failed(AppError(error), restoring: previous))
                 }
+                .cancellable(id: CancelID.answer, cancelInFlight: true)
 
             case let .failed(error, restoring):
-                state.rows = restoring
+                if let me = state.currentUserID {
+                    let today = state.day
+                    state.rows.removeAll { $0.userID == me && $0.day == today }
+                    if let restoring { state.rows.append(restoring) }
+                }
                 guard !error.isSilent else { return .none }
                 state.alert = .failure(error)
                 return .none

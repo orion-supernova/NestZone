@@ -48,6 +48,7 @@ public enum IssuesTable {}
 public enum IssueCommentsTable {}
 public enum HomeActivityTable {}
 public enum AppUpdatesTable {}
+public enum RecipeSitesTable {}
 
 public typealias UserID = ConvexID<UsersTable>
 public typealias HomeID = ConvexID<HomesTable>
@@ -70,3 +71,4 @@ public typealias IssueID = ConvexID<IssuesTable>
 public typealias IssueEntryID = ConvexID<IssueCommentsTable>
 public typealias ActivityID = ConvexID<HomeActivityTable>
 public typealias AppUpdateID = ConvexID<AppUpdatesTable>
+public typealias RecipeSiteID = ConvexID<RecipeSitesTable>

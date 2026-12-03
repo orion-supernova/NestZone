@@ -9,16 +9,18 @@ struct PresenceStrip: View {
     let homeID: HomeID
     let currentUserID: UserID?
     let members: IdentifiedArrayOf<User>
-    /// Today's Always: drawn even with nothing answered.
+    /// Today's Always: drawn even with nothing answered, as one quiet line.
     var alwaysShown = false
     /// Under a heading of its own on Today; inside Dinner's own card it has none.
     var showsTitle = true
 
     @Shared(.pro) private var pro: ProStatus
+    @Environment(\.scenePhase) private var scenePhase
     @State private var store: StoreOf<PresenceFeature>?
 
     var body: some View {
-        Group {
+        // A container, so the subscription starts even while nothing is drawn.
+        VStack(alignment: .leading, spacing: 0) {
             if let store {
                 PresenceBody(store: store, alwaysShown: alwaysShown, showsTitle: showsTitle, isPro: pro.isPro || !pro.isLoaded)
             }
@@ -31,6 +33,12 @@ struct PresenceStrip: View {
             }
         }
         .onChange(of: members) { _, new in store?.send(.membersChanged(new)) }
+        .onChange(of: currentUserID) { _, new in store?.send(.userChanged(new)) }
+        // A night in the background: tonight is a new day, and an answer must
+        // never be written to yesterday.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { store?.send(.dayChanged(MealDate.today)) }
+        }
     }
 }
 
@@ -40,34 +48,65 @@ private struct PresenceBody: View {
     let showsTitle: Bool
     let isPro: Bool
 
-    @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var shows: Bool {
-        guard store.members.count > 1 || !store.awayToday.isEmpty else { return false }
-        return alwaysShown || isPro || store.someoneAnswered || !store.awayToday.isEmpty
+    /// Plus houses are asked in the afternoon, when dinner is being decided.
+    private var isAskingTime: Bool {
+        (14..<21).contains(Calendar.current.component(.hour, from: .now))
+    }
+
+    private var hasAnswers: Bool { store.someoneAnswered }
+
+    private var showsCard: Bool {
+        guard store.members.count > 1 else { return false }
+        return hasAnswers || alwaysShown || (isPro && isAskingTime)
     }
 
     var body: some View {
-        Group {
-            if shows {
-                VStack(alignment: .leading, spacing: 8) {
-                    if showsTitle {
-                        Text(L10n.presenceTitle).groupLabel().padding(.leading, 4)
-                    }
-                    if store.members.count > 1 {
-                        card
-                    }
-                    ForEach(store.awayToday) { run in
-                        awayLine(run)
-                    }
+        VStack(alignment: .leading, spacing: 8) {
+            if showsCard {
+                if showsTitle, hasAnswers {
+                    Text(L10n.presenceTitle).groupLabel().padding(.leading, 4)
                 }
-                .transition(.opacity)
+                if hasAnswers { card } else { prompt }
+            }
+            ForEach(store.awayToday) { run in
+                awayLine(run)
             }
         }
-        .task { await store.send(.task).finish() }
+        .task(id: store.day) { await store.send(.task).finish() }
         .alert($store.scope(state: \.alert, action: \.alert))
         .sensoryFeedback(.selection, trigger: store.taps)
-        .animation(Motion.spring, value: shows)
+        .animation(reduceMotion ? Motion.fade : Motion.spring, value: showsCard)
+    }
+
+    private var chips: some View {
+        HStack(spacing: 8) {
+            ForEach(PresenceStatus.allCases) { status in
+                Chip(status.title, symbol: status.symbol, isSelected: store.mine == status) {
+                    store.send(.answerTapped(status))
+                }
+            }
+        }
+        .proLocked(.calendarPlus, placement: .inset)
+    }
+
+    /// Nobody has answered: one line, the question and the three answers.
+    private var prompt: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                Text(L10n.presenceTitle).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 8)
+                chips
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L10n.presenceTitle).font(.subheadline.weight(.semibold))
+                chips
+            }
+        }
+        .padding(Metrics.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
     }
 
     private var card: some View {
@@ -88,19 +127,11 @@ private struct PresenceBody: View {
                 ForEach(store.members.filter { store.state.status(of: $0.id) != nil }) { member in
                     Avatar(initials: member.initials, seed: member.id.rawValue, size: 28)
                         .opacity(store.state.status(of: member.id) == .out ? 0.4 : 1)
-                        .transition(.scale(scale: 0.7).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.7).combined(with: .opacity))
                 }
             }
-            .animation(Motion.pop, value: store.rows)
-            HStack(spacing: 8) {
-                ForEach(PresenceStatus.allCases) { status in
-                    Chip(status.title, symbol: status.symbol, isSelected: store.mine == status) {
-                        store.send(.answerTapped(status))
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-            .proLocked(.calendarPlus, placement: .inset)
+            .animation(reduceMotion ? Motion.fade : Motion.pop, value: store.rows)
+            chips
         }
         .padding(Metrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
