@@ -74,8 +74,9 @@ menu that *replaces* the left tool; never a third item in a group. Search is
 the system's, minimised into the bar (`segmentSearchable`, which also places
 the search item itself, so declare it *after* the screen's `segmentToolbar`:
 the bar lists outer modifiers first) wherever the whole screen is searchable:
-Notes, Meals, Movies (watchlists), Calendar, Tasks; in-content search stays
-only where it searches one face (Money's Expenses, Problems' List). Glyphs:
+Notes, Meals, Movies (watchlists), Calendar, Tasks, and Money (it searches
+the whole ledger, `finance:search`, and opens on the Ledger face); in-content
+search stays only where it searches one face (Problems' List). Glyphs:
 `square.and.pencil` where you write (Notes, a new chat), `plus` where you add
 a thing. The add is the one accent item; every other bar icon is neutral
 (`.tint(.primary)`). House → At a glance is an ordinary left item on each House
@@ -465,6 +466,38 @@ before changing anything here.
   season, with a holiday, or earned). A holiday of a faith brings free things
   only and never sells. What isn't drawn yet is sketched as its emoji
   (`Species.art`, `DecorItem.isDrawn`) until the art pass.
+
+## Widgets and Live Activities
+
+`NestZoneWidgets/` is the widget extension (`com.walhallaa.NestZone.Widgets`,
+embedded in the app, same team and automatic signing). `NestZoneShared/` is
+compiled into **both** targets and must stay free of TCA and of anything from
+the app's design system: the activity's attributes, its intents, the channel
+the buttons use, `CookingAccent` (the five themes' accent by value, copied from
+`Palette`; change both together) and `CookingActivity.xcstrings`. The extension
+cannot see `L10n`, so its words are `CookingActivityText` over that catalog
+(same rules: no literals, Turkish written as Turkish), each built for the
+locale the activity carries (`CookingActivityAttributes.localeID`), because
+the in-app language picker is invisible to it. No App Group yet: the
+home-screen widgets will need `group.com.walhallaa.NestZone`, registered in
+the Developer portal and enabled on both App IDs *before* the entitlement is
+added back (a profile without it fails the build, locally and on Xcode Cloud).
+
+- **The cooking Live Activity** (free) mirrors cooking mode
+  (`CookingActivityClient`, `RecipeDetailFeature`): it starts when cooking
+  opens, updates when a step or timer changes (never per tick: clocks are
+  `Text(timerInterval:)` and `ProgressView(timerInterval:)`, drawn by the
+  system), finishes with "Enjoy your meal!" and goes after five minutes, and
+  ends at once when the cook leaves unfinished. One at a time; any left by a
+  killed run end at launch. The nearest timer's `endsAt` is the `staleDate`,
+  so it redraws as "Time's up" while the app sleeps.
+- **Its buttons** (`LiveActivityIntent`: next step, +1 min, stop) run in the
+  app process and only post a `CookingCommand` to `CookingActivityChannel`;
+  the feature turns it into the action the screen already has, so the screen
+  and the activity cannot disagree. With nobody listening (the app was killed)
+  the intent ends the activity instead.
+- Never add a new target's membership by hand-editing the group lists: both
+  folders are file-system synchronized, so a new file in them is in the build.
 
 ## Shipping a change
 
@@ -1127,7 +1160,28 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   The `feature` strings a refusal carries: `calendar`, `finance`,
   `shoppingCategories`, `customMovieLists`, `archiveNow`,
   `eventFromElsewhere`, `expenseFromElsewhere`, `issues`, `multipleHomes`,
-  `matureContent`, `messages`. **House problems are Plus** (`issues`): every write
+  `houseSize`, `matureContent`, `messages`, `calendarPlus`, `mealPlanning`,
+  `recipeImport` (`calendar` and `eventFromElsewhere` still decode, nothing
+  refuses with them any more).
+  **The basic calendar is free** (owner, 2026-12-03: Apple gives a shared
+  calendar away): events, repeats, RSVP, reminders, copies of the house's
+  events in your own calendar, sharing your own calendars with the house and
+  copying a housemate's (`calendarShare` writes never refuse: two people can
+  already do all of it with an iPhone's shared calendar). **Calendar Plus**
+  (`calendarPlus`) is what no other calendar does: money, recipes and shopping on an event
+  (`events:create/update` refuse only with a budget or recipes; `stockUp`,
+  `addItems`), "Find a time" (`calendarShare:freeSlots`, a read), date polls
+  (`timePolls`: create is Plus; voting, closing and removing never are, and
+  closing makes the event through `insertEvent`, the same path as
+  `events:create`) and "Home for dinner?" (`presence:set`, Plus; clearing and
+  `presence:forRange` never refuse). **Dinner Plus** is planning past
+  tomorrow (`meals:set`, `mealPlanning`, judged against the UTC day + 2 so no
+  time zone is refused tomorrow), the week's shopping in one go
+  (`meals:shopRange`) and importing a recipe from a link
+  (`recipeImport:fromUrl`, a Node action that only fetches public http(s)
+  pages, checked on every connection and redirect, 30 a day; it returns a
+  draft and saves nothing). Deciding tonight, the vote, recipes, cooking mode
+  and Movie night stay free. **House problems are Plus** (`issues`): every write
   refuses for a free house (create, update, setStatus, assign, toggleMeToo,
   comment, uploadUrl, attachPhotos, makeChore, scheduleVisit, addParts);
   `remove`, `removeComment`, `removePhoto` and every read stay open, and
@@ -1137,7 +1191,16 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   (`multipleHomes`): `homes:create` and `homes:join` refuse a caller already
   in a home unless `userHasPro` (their own entitlement or the comp list) or,
   for a join, the house joined is Plus already. Nobody is taken out of a home
-  they are in, and leaving is free. **Mature titles are Plus**
+  they are in, and leaving is free. **A free house is for two people**
+  (`houseSize`, `FREE_HOUSE_MEMBERS`): `joinHome` (typed code and invite
+  alike) refuses a third person unless the house is Plus or the joiner's own
+  Plus has a free slot, which then covers it. A bigger house, or one whose
+  Plus lapses, keeps everyone and only stops taking people.
+  `invites:preview`'s optional `needsPlus` says it ahead, whatever
+  `PRO_ENFORCE` says, so the join card shows "this house is full" instead of
+  a Join button. Inviting stays open (the next person may bring their own
+  Plus); in a free house that already has two, the invite sheet says so and
+  offers the `houseSize` paywall. **Mature titles are Plus**
   (`matureContent`): `catalog:discover` turns `includeAdult` off for a free
   caller (judged by its optional `homeId`, or by any of the caller's homes and
   their own Plus), never refused, because old builds send it on every browse.

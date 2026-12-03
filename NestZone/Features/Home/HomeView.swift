@@ -253,6 +253,15 @@ public struct HomeView<Companion: View>: View {
             if store.showsTonight {
                 block(section) { tonight }
             }
+        case .dinnerPresence:
+            if visibility != .off {
+                PresenceStrip(
+                    homeID: store.homeID,
+                    currentUserID: store.user?.id,
+                    members: store.members,
+                    alwaysShown: visibility == .always
+                )
+            }
         case .tasks:
             if !store.chores.isEmpty {
                 block(section) { chores }

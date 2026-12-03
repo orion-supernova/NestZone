@@ -259,6 +259,31 @@ public enum L10n {
         r("shopping_item_deleted", "Deleted “\(a0)”")
     }
 
+    /// Going shopping
+    public static var shoppingTripStart: LocalizedStringResource {
+        r("shopping_trip_start", "Going shopping")
+    }
+
+    /// Done shopping
+    public static var shoppingTripDone: LocalizedStringResource {
+        r("shopping_trip_done", "Done shopping")
+    }
+
+    /// You're out shopping
+    public static var shoppingTripMine: LocalizedStringResource {
+        r("shopping_trip_mine", "You're out shopping")
+    }
+
+    /// Your Lock Screen follows the list
+    public static var shoppingTripHint: LocalizedStringResource {
+        r("shopping_trip_hint", "Your Lock Screen follows the list")
+    }
+
+    /// %@ is out shopping
+    public static func shoppingTripOther(_ a0: String) -> LocalizedStringResource {
+        r("shopping_trip_other", "\(a0) is out shopping")
+    }
+
     /// Back
     public static var commonBack: LocalizedStringResource {
         r("common_back", "Back")
@@ -10157,6 +10182,11 @@ public enum L10n {
         r("paywall_title_calendar", "The calendar is part of Plus")
     }
 
+    /// Calendar superpowers come with Plus
+    public static var paywallTitleCalendarPlus: LocalizedStringResource {
+        r("paywall_title_calendar_plus", "Calendar superpowers come with Plus")
+    }
+
     /// Money is part of Plus
     public static var paywallTitleFinance: LocalizedStringResource {
         r("paywall_title_finance", "Money is part of Plus")
@@ -10631,6 +10661,16 @@ public enum L10n {
         r("plus_details_subtitle", "Plus is one subscription for the whole house. Here is everything it adds.")
     }
 
+    /// The quiet line at the foot of a mostly-free screen with Plus extras
+    public static var plusFootnote: LocalizedStringResource {
+        r("plus_footnote", "Includes Plus extras")
+    }
+
+    /// VoiceOver hint on that line
+    public static var plusFootnoteHint: LocalizedStringResource {
+        r("plus_footnote_hint", "Shows what Plus adds on this screen.")
+    }
+
     /// See everything in Plus
     public static var plusSeeEverything: LocalizedStringResource {
         r("plus_see_everything", "See everything in Plus")
@@ -10679,6 +10719,16 @@ public enum L10n {
     /// Turn a dinner into an occasion, or file an event from the + button, without opening the Calendar.
     public static var plusFeatureEventText: LocalizedStringResource {
         r("plus_feature_event_text", "Turn a dinner into an occasion, or file an event from the + button, without opening the Calendar.")
+    }
+
+    /// Plan the whole party
+    public static var plusFeatureCalendarPlanTitle: LocalizedStringResource {
+        r("plus_feature_calendar_plan_title", "Plan the whole party")
+    }
+
+    /// Put a budget, a menu and a shopping list on an event, and turn tonight's dinner into a dinner party.
+    public static var plusFeatureCalendarPlanText: LocalizedStringResource {
+        r("plus_feature_calendar_plan_text", "Put a budget, a menu and a shopping list on an event, and turn tonight's dinner into a dinner party.")
     }
 
     /// Shared money
@@ -10924,6 +10974,11 @@ public enum L10n {
     /// Notes
     public static var plusFreeNotes: LocalizedStringResource {
         r("plus_free_notes", "Notes")
+    }
+
+    /// The shared calendar, and sharing your own
+    public static var plusFreeCalendar: LocalizedStringResource {
+        r("plus_free_calendar", "The shared calendar, and sharing your own")
     }
 
     /// Recipes and Meals
@@ -12700,6 +12755,61 @@ extension L10n {
         r("invite_title", "Invite someone")
     }
 
+    /// Room for everyone
+    public static var paywallTitleHouseSize: LocalizedStringResource {
+        r("paywall_title_house_size", "Room for everyone")
+    }
+
+    /// More than two people in the house
+    public static var plusFeatureHouseSizeTitle: LocalizedStringResource {
+        r("plus_feature_house_size_title", "More than two people in the house")
+    }
+
+    /// Free houses are for two. With Plus, everyone you live with can join.
+    public static var plusFeatureHouseSizeText: LocalizedStringResource {
+        r("plus_feature_house_size_text", "Free houses are for two. With Plus, everyone you live with can join.")
+    }
+
+    /// This house is full
+    public static var inviteHouseFullTitle: LocalizedStringResource {
+        r("invite_house_full_title", "This house is full")
+    }
+
+    /// Free houses are for two. Ask someone in the house to get Plus, then try the link again.
+    public static var inviteHouseFullBody: LocalizedStringResource {
+        r("invite_house_full_body", "Free houses are for two. Ask someone in the house to get Plus, then try the link again.")
+    }
+
+    /// Get Plus myself
+    public static var inviteGetPlusMyself: LocalizedStringResource {
+        r("invite_get_plus_myself", "Get Plus myself")
+    }
+
+    /// Free houses are for two
+    public static var inviteFreeHouseHelp: LocalizedStringResource {
+        r("invite_free_house_help", "Free houses are for two")
+    }
+
+    /// This house is full. Free houses are for two; ask someone there to get Plus.
+    public static var joinHouseFull: LocalizedStringResource {
+        r("join_house_full", "This house is full. Free houses are for two; ask someone there to get Plus.")
+    }
+
+    /// Free houses are for two. The next person needs Plus: the house's or their own.
+    public static var inviteFullHouseNote: LocalizedStringResource {
+        r("invite_full_house_note", "Free houses are for two. The next person needs Plus: the house's or their own.")
+    }
+
+    /// Get Plus
+    public static var inviteGetPlus: LocalizedStringResource {
+        r("invite_get_plus", "Get Plus")
+    }
+
+    /// There's room now. Tap Join to try again.
+    public static var inviteRoomNow: LocalizedStringResource {
+        r("invite_room_now", "There's room now. Tap Join to try again.")
+    }
+
     /// Show a QR code or send a link
     public static var inviteSettingsHelp: LocalizedStringResource {
         r("invite_settings_help", "Show a QR code or send a link")
@@ -12883,5 +12993,694 @@ extension L10n {
     /// Sign in to join your invite
     public static var authPendingInvite: LocalizedStringResource {
         r("auth_pending_invite", "Sign in to join your invite")
+    }
+
+    /// Find a time
+    public static var calendarPlusFindTime: LocalizedStringResource {
+        r("calendar_plus_find_time", "Find a time")
+    }
+
+    /// When suits everyone?
+    public static var calendarPlusPoll: LocalizedStringResource {
+        r("calendar_plus_poll", "When suits everyone?")
+    }
+
+    /// I'm away
+    public static var calendarPlusAway: LocalizedStringResource {
+        r("calendar_plus_away", "I'm away")
+    }
+
+    /// Who's coming?
+    public static var findTimeWho: LocalizedStringResource {
+        r("find_time_who", "Who's coming?")
+    }
+
+    /// How long?
+    public static var findTimeLength: LocalizedStringResource {
+        r("find_time_length", "How long?")
+    }
+
+    /// No time when everyone is free in the next two weeks.
+    public static var findTimeNone: LocalizedStringResource {
+        r("find_time_none", "No time when everyone is free in the next two weeks.")
+    }
+
+    /// %@ doesn't share a calendar, so they're not counted.
+    public static func findTimeUnknown(_ a0: String) -> LocalizedStringResource {
+        r("find_time_unknown", "\(a0) doesn't share a calendar, so they're not counted.")
+    }
+
+    /// Yes
+    public static var pollYes: LocalizedStringResource {
+        r("poll_yes", "Yes")
+    }
+
+    /// Maybe
+    public static var pollMaybe: LocalizedStringResource {
+        r("poll_maybe", "Maybe")
+    }
+
+    /// No
+    public static var pollNo: LocalizedStringResource {
+        r("poll_no", "No")
+    }
+
+    /// %lld yes · %lld maybe · %lld no
+    public static func pollTally(_ a0: Int, _ a1: Int, _ a2: Int) -> LocalizedStringResource {
+        r("poll_tally", "\(a0) yes · \(a1) maybe · \(a2) no")
+    }
+
+    /// %lld of %lld have answered
+    public static func pollAnswered(_ a0: Int, _ a1: Int) -> LocalizedStringResource {
+        r("poll_answered", "\(a0) of \(a1) have answered")
+    }
+
+    /// Best fit
+    public static var pollBest: LocalizedStringResource {
+        r("poll_best", "Best fit")
+    }
+
+    /// Pick this time
+    public static var pollPick: LocalizedStringResource {
+        r("poll_pick", "Pick this time")
+    }
+
+    /// It's set
+    public static var pollSet: LocalizedStringResource {
+        r("poll_set", "It's set")
+    }
+
+    /// This poll is gone.
+    public static var pollGone: LocalizedStringResource {
+        r("poll_gone", "This poll is gone.")
+    }
+
+    /// Delete this poll?
+    public static var pollDeleteTitle: LocalizedStringResource {
+        r("poll_delete_title", "Delete this poll?")
+    }
+
+    /// Everyone's answers go with it.
+    public static var pollDeleteMessage: LocalizedStringResource {
+        r("poll_delete_message", "Everyone's answers go with it.")
+    }
+
+    /// What's it for?
+    public static var pollTitlePlaceholder: LocalizedStringResource {
+        r("poll_title_placeholder", "What's it for?")
+    }
+
+    /// Add a time
+    public static var pollAddTime: LocalizedStringResource {
+        r("poll_add_time", "Add a time")
+    }
+
+    /// Ask the house
+    public static var pollSend: LocalizedStringResource {
+        r("poll_send", "Ask the house")
+    }
+
+    /// Propose times
+    public static var pollComposerTitle: LocalizedStringResource {
+        r("poll_composer_title", "Propose times")
+    }
+
+    /// Let the house vote on a time
+    public static var pollQuietRow: LocalizedStringResource {
+        r("poll_quiet_row", "Let the house vote on a time")
+    }
+
+    /// From
+    public static var awayFrom: LocalizedStringResource {
+        r("away_from", "From")
+    }
+
+    /// Until
+    public static var awayTo: LocalizedStringResource {
+        r("away_to", "Until")
+    }
+
+    /// Note (optional)
+    public static var awayNote: LocalizedStringResource {
+        r("away_note", "Note (optional)")
+    }
+
+    /// Mark me away
+    public static var awaySave: LocalizedStringResource {
+        r("away_save", "Mark me away")
+    }
+
+    /// Your trips
+    public static var awayYours: LocalizedStringResource {
+        r("away_yours", "Your trips")
+    }
+
+    /// I'm back
+    public static var awayBack: LocalizedStringResource {
+        r("away_back", "I'm back")
+    }
+
+    /// Hand these on?
+    public static var awayHandOnTitle: LocalizedStringResource {
+        r("away_hand_on_title", "Hand these on?")
+    }
+
+    /// Chores due while you're away: %lld
+    public static func awayHandOnBody(_ a0: Int) -> LocalizedStringResource {
+        r("away_hand_on_body", "Chores due while you're away: \(a0)")
+    }
+
+    /// Give to…
+    public static var awayHandOnChoose: LocalizedStringResource {
+        r("away_hand_on_choose", "Give to…")
+    }
+
+    /// Keep them
+    public static var awayHandOnSkip: LocalizedStringResource {
+        r("away_hand_on_skip", "Keep them")
+    }
+
+    /// %@ is away till %@
+    public static func awayLine(_ a0: String, _ a1: String) -> LocalizedStringResource {
+        r("away_line", "\(a0) is away till \(a1)")
+    }
+
+    /// Home for dinner?
+    public static var presenceTitle: LocalizedStringResource {
+        r("presence_title", "Home for dinner?")
+    }
+
+    /// Home
+    public static var presenceHome: LocalizedStringResource {
+        r("presence_home", "Home")
+    }
+
+    /// Late
+    public static var presenceLate: LocalizedStringResource {
+        r("presence_late", "Late")
+    }
+
+    /// Out
+    public static var presenceOut: LocalizedStringResource {
+        r("presence_out", "Out")
+    }
+
+    /// %lld for dinner
+    public static func presenceCount(_ a0: Int) -> LocalizedStringResource {
+        r("presence_count", "\(a0) for dinner")
+    }
+
+    /// %lld haven't said
+    public static func presenceWaiting(_ a0: Int) -> LocalizedStringResource {
+        r("presence_waiting", "\(a0) haven't said")
+    }
+
+    /// %@ is busy then
+    public static func clashBusy(_ a0: String) -> LocalizedStringResource {
+        r("clash_busy", "\(a0) is busy then")
+    }
+
+    /// %@ has another event then
+    public static func clashEvent(_ a0: String) -> LocalizedStringResource {
+        r("clash_event", "\(a0) has another event then")
+    }
+
+    /// %@ is away
+    public static func clashAway(_ a0: String) -> LocalizedStringResource {
+        r("clash_away", "\(a0) is away")
+    }
+
+    /// %lld people can't make it then
+    public static func clashMany(_ a0: Int) -> LocalizedStringResource {
+        r("clash_many", "\(a0) people can't make it then")
+    }
+
+    /// Someone
+    public static var clashSomeone: LocalizedStringResource {
+        r("clash_someone", "Someone")
+    }
+
+    /// Shows once someone has answered, or someone is away
+    public static var customizeAutoPresence: LocalizedStringResource {
+        r("customize_auto_presence", "Shows once someone has answered or is away, and in the afternoon so you can answer")
+    }
+
+    /// Sunday digest
+    public static var notifTopicHomeDigest: LocalizedStringResource {
+        r("notif_topic_home_digest", "Sunday digest")
+    }
+
+    /// Sunday evening: a short look at the week ahead. Part of Plus.
+    public static var notifDigestFooter: LocalizedStringResource {
+        r("notif_digest_footer", "Sunday evening: a short look at the week ahead. Part of Plus.")
+    }
+
+    /// Someone's out shopping
+    public static var notifTopicShoppingTrip: LocalizedStringResource {
+        r("notif_topic_shopping_trip", "Someone's out shopping")
+    }
+
+    /// Tonight on your Lock Screen
+    public static var notifTopicTonightLive: LocalizedStringResource {
+        r("notif_topic_tonight_live", "Tonight on your Lock Screen")
+    }
+
+    /// Shopping trips, movie nights and tonight's plan can also show as Live Activities on your Lock Screen. You can switch them off in the Settings app.
+    public static var notifLiveFooter: LocalizedStringResource {
+        r("notif_live_footer", "Shopping trips, movie nights and tonight's plan can also show as Live Activities on your Lock Screen. You can switch them off in the Settings app.")
+    }
+
+    /// Planning the week is part of Plus
+    public static var paywallTitleMealPlanning: LocalizedStringResource {
+        r("paywall_title_meal_planning", "Planning the week is part of Plus")
+    }
+
+    /// Importing recipes is part of Plus
+    public static var paywallTitleRecipeImport: LocalizedStringResource {
+        r("paywall_title_recipe_import", "Importing recipes is part of Plus")
+    }
+
+    /// Find a time that works
+    public static var plusFeatureFindTimeTitle: LocalizedStringResource {
+        r("plus_feature_find_time_title", "Find a time that works")
+    }
+
+    /// See when everyone is free, or let the house vote on a few times.
+    public static var plusFeatureFindTimeText: LocalizedStringResource {
+        r("plus_feature_find_time_text", "See when everyone is free, or let the house vote on a few times.")
+    }
+
+    /// Home for dinner?
+    public static var plusFeatureHomeDinnerTitle: LocalizedStringResource {
+        r("plus_feature_home_dinner_title", "Home for dinner?")
+    }
+
+    /// Everyone answers with a tap, so you know how many to cook for.
+    public static var plusFeatureHomeDinnerText: LocalizedStringResource {
+        r("plus_feature_home_dinner_text", "Everyone answers with a tap, so you know how many to cook for.")
+    }
+
+    /// Away, and heads-ups
+    public static var plusFeatureAwayTitle: LocalizedStringResource {
+        r("plus_feature_away_title", "Away, and heads-ups")
+    }
+
+    /// Mark the days you're away, and get a heads-up when a time clashes with someone's day.
+    public static var plusFeatureAwayText: LocalizedStringResource {
+        r("plus_feature_away_text", "Mark the days you're away, and get a heads-up when a time clashes with someone's day.")
+    }
+
+    // MARK: - Recipes: cookbook, browser, Dinner Plus
+
+    /// This week
+    public static var dinnerWeekTitle: LocalizedStringResource {
+        r("dinner_week_title", "This week")
+    }
+
+    /// Add the week's ingredients
+    public static var dinnerWeekShopButton: LocalizedStringResource {
+        r("dinner_week_shop_button", "Add the week's ingredients")
+    }
+
+    /// No recipes planned this week yet.
+    public static var dinnerWeekShopNothing: LocalizedStringResource {
+        r("dinner_week_shop_nothing", "No recipes planned this week yet.")
+    }
+
+    /// Added %lld · %lld already on the list · %lld recipes
+    public static func dinnerWeekShopDone(_ a0: Int, _ a1: Int, _ a2: Int) -> LocalizedStringResource {
+        r("dinner_week_shop_done", "Added \(a0) · \(a1) already on the list · \(a2) recipes")
+    }
+
+    /// Plan
+    public static var dinnerWeekEmpty: LocalizedStringResource {
+        r("dinner_week_empty", "Plan")
+    }
+
+    /// By %@
+    public static func recipesOriginBy(_ a0: String) -> LocalizedStringResource {
+        r("recipes_origin_by", "By \(a0)")
+    }
+
+    /// Written by us
+    public static var recipesOriginOwn: LocalizedStringResource {
+        r("recipes_origin_own", "Written by us")
+    }
+
+    /// From Explore
+    public static var recipesOriginExplore: LocalizedStringResource {
+        r("recipes_origin_explore", "From Explore")
+    }
+
+    /// From the web
+    public static var recipesOriginWeb: LocalizedStringResource {
+        r("recipes_origin_web", "From the web")
+    }
+
+    /// Our cookbook
+    public static var recipesTabCookbook: LocalizedStringResource {
+        r("recipes_tab_cookbook", "Our cookbook")
+    }
+
+    /// All
+    public static var recipesFilterAll: LocalizedStringResource {
+        r("recipes_filter_all", "All")
+    }
+
+    /// Written by us
+    public static var recipesFilterOwn: LocalizedStringResource {
+        r("recipes_filter_own", "Written by us")
+    }
+
+    /// Saved
+    public static var recipesFilterSaved: LocalizedStringResource {
+        r("recipes_filter_saved", "Saved")
+    }
+
+    /// Imported
+    public static var recipesFilterImported: LocalizedStringResource {
+        r("recipes_filter_imported", "Imported")
+    }
+
+    /// Write a recipe
+    public static var recipesAddWrite: LocalizedStringResource {
+        r("recipes_add_write", "Write a recipe")
+    }
+
+    /// Find on the web
+    public static var recipesAddFindOnWeb: LocalizedStringResource {
+        r("recipes_add_find_on_web", "Find on the web")
+    }
+
+    /// Save to our cookbook
+    public static var recipesSaveToCookbook: LocalizedStringResource {
+        r("recipes_save_to_cookbook", "Save to our cookbook")
+    }
+
+    /// Find on the web
+    public static var recipesBrowserTitle: LocalizedStringResource {
+        r("recipes_browser_title", "Find on the web")
+    }
+
+    /// Sites
+    public static var recipesBrowserSites: LocalizedStringResource {
+        r("recipes_browser_sites", "Sites")
+    }
+
+    /// Browse a recipe site and add the one you like to your cookbook.
+    public static var recipesBrowserIntro: LocalizedStringResource {
+        r("recipes_browser_intro", "Browse a recipe site and add the one you like to your cookbook.")
+    }
+
+    /// Our sites
+    public static var recipesBrowserOurSites: LocalizedStringResource {
+        r("recipes_browser_our_sites", "Our sites")
+    }
+
+    /// Suggested
+    public static var recipesBrowserSuggested: LocalizedStringResource {
+        r("recipes_browser_suggested", "Suggested")
+    }
+
+    /// Paste a site's address
+    public static var recipesBrowserAddField: LocalizedStringResource {
+        r("recipes_browser_add_field", "Paste a site's address")
+    }
+
+    /// Add a site
+    public static var recipesBrowserAddButton: LocalizedStringResource {
+        r("recipes_browser_add_button", "Add a site")
+    }
+
+    /// Remove site
+    public static var recipesBrowserRemoveSite: LocalizedStringResource {
+        r("recipes_browser_remove_site", "Remove site")
+    }
+
+    /// No recipe on this page
+    public static var recipesBrowserNoRecipe: LocalizedStringResource {
+        r("recipes_browser_no_recipe", "No recipe on this page")
+    }
+
+    /// Forward
+    public static var recipesBrowserForward: LocalizedStringResource {
+        r("recipes_browser_forward", "Forward")
+    }
+
+    /// Add to our recipes
+    public static var recipesBrowserAddToRecipes: LocalizedStringResource {
+        r("recipes_browser_add_to_recipes", "Add to our recipes")
+    }
+
+    /// From a link
+    public static var recipesComposeLinkHeader: LocalizedStringResource {
+        r("recipes_compose_link_header", "From a link")
+    }
+
+    /// Paste a recipe link
+    public static var recipesComposeLinkField: LocalizedStringResource {
+        r("recipes_compose_link_field", "Paste a recipe link")
+    }
+
+    /// Import
+    public static var recipesComposeLinkButton: LocalizedStringResource {
+        r("recipes_compose_link_button", "Import")
+    }
+
+    /// From a cookbook page
+    public static var recipesScanHeader: LocalizedStringResource {
+        r("recipes_scan_header", "From a cookbook page")
+    }
+
+    /// Scan a cookbook page
+    public static var recipesScanButton: LocalizedStringResource {
+        r("recipes_scan_button", "Scan a cookbook page")
+    }
+
+    /// Scan with the camera
+    public static var recipesScanCamera: LocalizedStringResource {
+        r("recipes_scan_camera", "Scan with the camera")
+    }
+
+    /// Choose photos
+    public static var recipesScanLibrary: LocalizedStringResource {
+        r("recipes_scan_library", "Choose photos")
+    }
+
+    /// Reading the page…
+    public static var recipesScanReading: LocalizedStringResource {
+        r("recipes_scan_reading", "Reading the page…")
+    }
+
+    /// The page is read on your phone. Check every line before you save.
+    public static var recipesScanFooter: LocalizedStringResource {
+        r("recipes_scan_footer", "The page is read on your phone. Check every line before you save.")
+    }
+
+    /// Read from a scanned page. Check it over before you save.
+    public static var recipesScanFromPage: LocalizedStringResource {
+        r("recipes_scan_from_page", "Read from a scanned page. Check it over before you save.")
+    }
+
+    /// Use the page as the recipe photo
+    public static var recipesScanUsePhoto: LocalizedStringResource {
+        r("recipes_scan_use_photo", "Use the page as the recipe photo")
+    }
+
+    /// Off by default. A page is not a picture of the dish.
+    public static var recipesScanUsePhotoHint: LocalizedStringResource {
+        r("recipes_scan_use_photo_hint", "Off by default. A page is not a picture of the dish.")
+    }
+
+    /// Couldn't find a recipe on that page. Try again in good light, flat and straight on.
+    public static var recipesScanNothing: LocalizedStringResource {
+        r("recipes_scan_nothing", "Couldn't find a recipe on that page. Try again in good light, flat and straight on.")
+    }
+
+    /// Page read: %lld ingredients and %lld steps. Check them before you save.
+    public static func recipesScanDone(_ a0: Int, _ a1: Int) -> LocalizedStringResource {
+        r("recipes_scan_done", "Page read: \(a0) ingredients and \(a1) steps. Check them before you save.")
+    }
+
+    /// Replace what you've written?
+    public static var recipesScanReplaceTitle: LocalizedStringResource {
+        r("recipes_scan_replace_title", "Replace what you've written?")
+    }
+
+    /// The scanned page replaces the title, ingredients and steps in this form.
+    public static var recipesScanReplaceMessage: LocalizedStringResource {
+        r("recipes_scan_replace_message", "The scanned page replaces the title, ingredients and steps in this form.")
+    }
+
+    /// Replace
+    public static var recipesScanReplaceConfirm: LocalizedStringResource {
+        r("recipes_scan_replace_confirm", "Replace")
+    }
+
+    /// From %@. Check it over before you save.
+    public static func recipesComposeFromSource(_ a0: String) -> LocalizedStringResource {
+        r("recipes_compose_from_source", "From \(a0). Check it over before you save.")
+    }
+
+    /// Tick what you already have. The rest can go on the shopping list.
+    public static var recipesDetailTickHint: LocalizedStringResource {
+        r("recipes_detail_tick_hint", "Tick what you already have. The rest can go on the shopping list.")
+    }
+
+    /// Fewer servings
+    public static var recipesDetailFewer: LocalizedStringResource {
+        r("recipes_detail_fewer", "Fewer servings")
+    }
+
+    /// More servings
+    public static var recipesDetailMore: LocalizedStringResource {
+        r("recipes_detail_more", "More servings")
+    }
+
+    /// From who's home for dinner tonight
+    public static var recipesDetailServingsFromHome: LocalizedStringResource {
+        r("recipes_detail_servings_from_home", "From who's home for dinner tonight")
+    }
+
+    /// The screen stays on while you cook
+    public static var recipesCookingScreenOn: LocalizedStringResource {
+        r("recipes_cooking_screen_on", "The screen stays on while you cook")
+    }
+
+    /// Enjoy your meal!
+    public static var recipesCookingEnjoy: LocalizedStringResource {
+        r("recipes_cooking_enjoy", "Enjoy your meal!")
+    }
+
+    /// Done
+    public static var recipesCookingDone: LocalizedStringResource {
+        r("recipes_cooking_done", "Done")
+    }
+
+    /// From step %lld
+    public static func recipesTimerFromStep(_ a0: Int) -> LocalizedStringResource {
+        r("recipes_timer_from_step", "From step \(a0)")
+    }
+
+    /// That doesn't look like a website address.
+    public static var refusalSiteInvalid: LocalizedStringResource {
+        r("refusal_site_invalid", "That doesn't look like a website address.")
+    }
+
+    /// That site can't be added.
+    public static var refusalSiteBlocked: LocalizedStringResource {
+        r("refusal_site_blocked", "That site can't be added.")
+    }
+
+    /// That site doesn't seem to have recipes.
+    public static var refusalSiteNoRecipe: LocalizedStringResource {
+        r("refusal_site_no_recipe", "That site doesn't seem to have recipes.")
+    }
+
+    /// You've added as many sites as fit. Remove one first.
+    public static var refusalSiteLimit: LocalizedStringResource {
+        r("refusal_site_limit", "You've added as many sites as fit. Remove one first.")
+    }
+
+    /// Too many tries just now. Give it a minute.
+    public static var refusalRateLimited: LocalizedStringResource {
+        r("refusal_rate_limited", "Too many tries just now. Give it a minute.")
+    }
+
+    /// That site doesn't allow importing.
+    public static var refusalImportBlocked: LocalizedStringResource {
+        r("refusal_import_blocked", "That site doesn't allow importing.")
+    }
+
+    /// Couldn't read that page. Try again in a bit.
+    public static var refusalImportFailed: LocalizedStringResource {
+        r("refusal_import_failed", "Couldn't read that page. Try again in a bit.")
+    }
+
+    /// No recipe on that page.
+    public static var refusalImportNoRecipe: LocalizedStringResource {
+        r("refusal_import_no_recipe", "No recipe on that page.")
+    }
+
+    /// %lld home for dinner
+    public static func dinnerEatingAtHome(_ a0: Int) -> LocalizedStringResource {
+        r("dinner_eating_at_home", "\(a0) home for dinner")
+    }
+
+    /// Plan the week
+    public static var plusFeatureMealPlanTitle: LocalizedStringResource {
+        r("plus_feature_meal_plan_title", "Plan the week")
+    }
+
+    /// Plan dinners more than a day ahead, and put the week's ingredients on the shopping list in one tap.
+    public static var plusFeatureMealPlanText: LocalizedStringResource {
+        r("plus_feature_meal_plan_text", "Plan dinners more than a day ahead, and put the week's ingredients on the shopping list in one tap.")
+    }
+
+    /// Recipes from the web
+    public static var plusFeatureRecipeImportTitle: LocalizedStringResource {
+        r("plus_feature_recipe_import_title", "Recipes from the web")
+    }
+
+    /// Browse recipe sites in the app and add a recipe to your cookbook with one tap.
+    public static var plusFeatureRecipeImportText: LocalizedStringResource {
+        r("plus_feature_recipe_import_text", "Browse recipe sites in the app and add a recipe to your cookbook with one tap.")
+    }
+
+    // MARK: Swipe deck (Movie night and dinner)
+
+    /// %1$lld of %2$lld
+    public static func deckPosition(_ a0: Int, _ a1: Int) -> LocalizedStringResource {
+        r("deck_position", "\(a0) of \(a1)")
+    }
+
+    /// YES
+    public static var movienightStampYes: LocalizedStringResource {
+        r("movienight_stamp_yes", "YES")
+    }
+
+    /// NOPE
+    public static var movienightStampNo: LocalizedStringResource {
+        r("movienight_stamp_no", "NOPE")
+    }
+
+    /// YUM
+    public static var dinnerStampYes: LocalizedStringResource {
+        r("dinner_stamp_yes", "YUM")
+    }
+
+    /// NAH
+    public static var dinnerStampNo: LocalizedStringResource {
+        r("dinner_stamp_no", "NAH")
+    }
+
+    /// Would eat
+    public static var dinnerWouldEat: LocalizedStringResource {
+        r("dinner_would_eat", "Would eat")
+    }
+
+    /// Dish %1$lld of %2$lld
+    public static func dinnerPositionLabel(_ a0: Int, _ a1: Int) -> LocalizedStringResource {
+        r("dinner_position_label", "Dish \(a0) of \(a1)")
+    }
+
+    /// It's a match!
+    public static var deckMatchTitle: LocalizedStringResource {
+        r("deck_match_title", "It's a match!")
+    }
+
+    /// Keep swiping
+    public static var deckMatchKeepSwiping: LocalizedStringResource {
+        r("deck_match_keep_swiping", "Keep swiping")
+    }
+
+    /// See the film
+    public static var deckMatchOpenFilm: LocalizedStringResource {
+        r("deck_match_open_film", "See the film")
+    }
+
+    /// Everyone's up for it.
+    public static var deckMatchDinnerHint: LocalizedStringResource {
+        r("deck_match_dinner_hint", "Everyone's up for it.")
     }
 }

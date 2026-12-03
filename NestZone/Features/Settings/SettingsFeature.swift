@@ -52,6 +52,16 @@ public struct SettingsFeature: Sendable {
         public var plusRestoreResult: PlusRestoreResult?
         @Shared(.pro) public var pro: ProStatus
 
+        /// A free house that has two people already: asking a third one in
+        /// needs Plus. False until the server has answered for this house, so
+        /// nothing locks on a guess.
+        public var isHouseFull: Bool {
+            guard pro.isLoaded, !pro.isPro, let home else { return false }
+            return max(home.members.count, members.count) >= Self.freeHouseMembers
+        }
+        /// What a house without Plus holds (`FREE_HOUSE_MEMBERS` on the server).
+        static let freeHouseMembers = 2
+
         public enum PlusRestoreResult: Equatable, Sendable { case restored, nothing }
         /// Apple has been asked again and the server is deleting the account.
         /// Draws the row as busy and stops a second deletion.
@@ -182,6 +192,8 @@ public struct SettingsFeature: Sendable {
         /// Pushed, not presented: it is a page of Settings.
         case calendar(CalendarSettingsFeature)
         case notifications(NotificationSettingsFeature)
+        /// Pushed: how housemates can pay this person.
+        case payMe(PaymentProfileFeature)
         case invite(InviteFeature)
         /// Putting this person's Plus on another of their homes.
         case plusCoverage(PlusCoverageFeature)
@@ -220,6 +232,7 @@ public struct SettingsFeature: Sendable {
         case testUpdateSheetTapped
         case testForceUpdateTapped
         case calendarRowTapped
+        case payMeRowTapped
         case checkForUpdatesTapped
         case updateCheckFinished(Result<ReleaseCheck, AppError>)
         case openAppStoreTapped(URL)
@@ -532,7 +545,9 @@ public struct SettingsFeature: Sendable {
 
             case .inviteTapped:
                 guard let home = state.home else { return .none }
-                state.destination = .invite(InviteFeature.State(homeID: home.id, homeName: home.name))
+                state.destination = .invite(InviteFeature.State(
+                    homeID: home.id, homeName: home.name, isHouseFull: state.isHouseFull
+                ))
                 return .none
 
             case .copyInviteCodeTapped:
@@ -566,6 +581,14 @@ public struct SettingsFeature: Sendable {
 
             case .testForceUpdateTapped:
                 return .send(.delegate(.testUpdateRequested(forced: true)))
+
+            case .payMeRowTapped:
+                state.destination = .payMe(PaymentProfileFeature.State())
+                return .none
+
+            case .destination(.presented(.payMe(.delegate(.saved)))):
+                state.destination = nil
+                return .none
 
             case .calendarRowTapped:
                 state.destination = .calendar(CalendarSettingsFeature.State(homeID: state.homeID, members: Array(state.members)))

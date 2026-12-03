@@ -61,6 +61,19 @@ public struct ShoppingFeature: Sendable {
         /// They have no id until then, so they cannot be shown as rows — but
         /// the send button can say the work is happening.
         public var pendingAdds = 0
+        /// Who is out shopping for the house (live), and whether a start is
+        /// waiting on the server.
+        public var trips: [ShoppingTrip] = []
+        public var isStartingTrip = false
+        /// The live trips have answered at least once, so `myTrip == nil` means
+        /// "not shopping" and not "not heard yet".
+        public var hasHeardTrips = false
+        /// "Going shopping" asked from a control before the trips had answered:
+        /// started on the first answer, unless a trip is already running.
+        public var startsTripWhenHeard = false
+        public var myTrip: ShoppingTrip? { trips.first(where: \.isMine) }
+        /// A housemate's trip, for the line that says so.
+        public var otherTrip: ShoppingTrip? { trips.first { !$0.isMine && $0.name != nil } }
         @Presents public var alert: AlertState<Action.Alert>?
 
         /// Which group a clear is working on. Nothing but an identity for the
@@ -282,6 +295,16 @@ public struct ShoppingFeature: Sendable {
         case eventToggled(EventID)
         case issueToggled(IssueID)
         case writeFailed(AppError)
+        case tripsUpdated([ShoppingTrip])
+        case startTripTapped
+        /// From a control outside the app: the same start, once it is known whether one is running.
+        case goingShoppingRequested
+        case tripsFailed
+        case pendingTripExpired
+        case tripStarted(ShoppingTripStart)
+        case startTripFailed(AppError)
+        case doneShoppingTapped
+        case endTripFailed(ShoppingTrip, AppError)
         case binding(BindingAction<State>)
         case alert(PresentationAction<Alert>)
 
@@ -294,16 +317,25 @@ public struct ShoppingFeature: Sendable {
         }
     }
 
-    private enum CancelID { case items, undo }
+    private enum CancelID { case items, undo, trips, pendingTrip }
 
     /// How long a swipe stays undoable. Long enough to notice the mistake,
     /// short enough that leaving the screen rarely cuts it short.
     private static let undoWindow: Duration = .seconds(5)
 
     @Dependency(\.shopping) var shopping
+    @Dependency(\.liveActivity) var liveActivity
     @Dependency(\.continuousClock) var clock
 
     public init() {}
+
+    /// Starts the trip a control asked for, once the trips have answered and
+    /// the list has loaded (the card's first count comes from the list).
+    private func startPendingTrip(_ state: inout State) -> Effect<Action> {
+        guard state.startsTripWhenHeard, state.hasHeardTrips, !state.isLoading else { return .none }
+        state.startsTripWhenHeard = false
+        return .merge(.cancel(id: CancelID.pendingTrip), .send(.startTripTapped))
+    }
 
     public var body: some ReducerOf<Self> {
         BindingReducer()
@@ -311,17 +343,105 @@ public struct ShoppingFeature: Sendable {
         Reduce { state, action in
             switch action {
             case .task:
-                return .run { [homeID = state.homeID] send in
-                    for try await items in shopping.byHome(homeID) {
-                        await send(.itemsUpdated(items))
+                return .merge(
+                    .run { [homeID = state.homeID] send in
+                        for try await items in shopping.byHome(homeID) {
+                            await send(.itemsUpdated(items))
+                        }
+                    } catch: { error, send in
+                        await send(.loadFailed(AppError(error)))
                     }
-                } catch: { error, send in
-                    await send(.loadFailed(AppError(error)))
+                    .cancellable(id: CancelID.items, cancelInFlight: true),
+                    // Quiet on failure: the trip row is an extra, and the list
+                    // above already says if the connection is the problem.
+                    .run { [homeID = state.homeID] send in
+                        for try await trips in shopping.trips(homeID) {
+                            await send(.tripsUpdated(trips))
+                        }
+                    } catch: { _, send in await send(.tripsFailed) }
+                    .cancellable(id: CancelID.trips, cancelInFlight: true)
+                )
+
+            case let .tripsUpdated(trips):
+                // A trip that has just been ended here stays gone until the
+                // server says so too; the live answer is the truth otherwise.
+                state.trips = trips
+                state.hasHeardTrips = true
+                return startPendingTrip(&state)
+
+            // No answer is coming: a start nobody can confirm is dropped.
+            case .tripsFailed, .pendingTripExpired:
+                state.startsTripWhenHeard = false
+                return .cancel(id: CancelID.pendingTrip)
+
+            case .goingShoppingRequested:
+                state.startsTripWhenHeard = true
+                let start = startPendingTrip(&state)
+                guard state.startsTripWhenHeard else { return start }
+                // Waits for the trips and the list, but not for ever.
+                return .run { send in
+                    try await clock.sleep(for: .seconds(10))
+                    await send(.pendingTripExpired)
                 }
-                .cancellable(id: CancelID.items, cancelInFlight: true)
+                .cancellable(id: CancelID.pendingTrip, cancelInFlight: true)
+
+            case .startTripTapped:
+                guard !state.isStartingTrip, state.myTrip == nil else { return .none }
+                state.isStartingTrip = true
+                return .run { [homeID = state.homeID] send in
+                    await send(.tripStarted(try await shopping.startTrip(homeID)))
+                } catch: { error, send in
+                    await send(.startTripFailed(AppError(error)))
+                }
+
+            case let .tripStarted(start):
+                state.isStartingTrip = false
+                // What the card shows until the server's first push (about a
+                // second): the oldest outstanding names, like the server's.
+                let outstanding = state.items
+                    .filter { !$0.isPurchased }
+                    .sorted { Timestamp.newestFirst($1.created, $0.created) }
+                let content = ShoppingTripAttributes.ContentState(
+                    left: outstanding.count,
+                    bought: 0,
+                    next: outstanding.prefix(3).map(\.name),
+                    updatedAt: Date().timeIntervalSince1970,
+                    ended: false
+                )
+                return .run { [homeID = state.homeID] _ in
+                    await liveActivity.startShopping(homeID, start.tripId, content)
+                }
+
+            case let .startTripFailed(error):
+                state.isStartingTrip = false
+                guard !error.isSilent else { return .none }
+                state.alert = .failure(error)
+                return .none
+
+            case .doneShoppingTapped:
+                guard let trip = state.myTrip else { return .none }
+                // Optimistic: the row goes at once; a failed write puts it back.
+                state.trips.removeAll { $0.id == trip.id }
+                // The card goes only once the server has ended the trip; a
+                // failure keeps both the card and the row.
+                return .run { send in
+                    do {
+                        try await shopping.endTrip(trip.id)
+                        await liveActivity.endShopping(trip.id)
+                    } catch {
+                        await send(.endTripFailed(trip, AppError(error)))
+                    }
+                }
+
+            case let .endTripFailed(trip, error):
+                if !state.trips.contains(where: { $0.id == trip.id }) { state.trips.append(trip) }
+                guard !error.isSilent else { return .none }
+                state.alert = .failure(error)
+                return .none
 
             case let .itemsUpdated(items):
                 state.isLoading = false
+                let start = startPendingTrip(&state)
                 var incoming = IdentifiedArray(uniqueElements: items)
                 // Anything the server has already dropped no longer needs
                 // hiding; keeping it would leak the mask across a re-add.
@@ -332,10 +452,11 @@ public struct ShoppingFeature: Sendable {
                 // otherwise put it straight back.
                 for id in state.hidden { incoming.remove(id: id) }
                 state.items = incoming
-                return .none
+                return start
 
             case let .loadFailed(error):
                 state.isLoading = false
+                state.startsTripWhenHeard = false
                 guard !error.isSilent else { return .none }
                 state.alert = .failure(error)
                 return .none

@@ -32,6 +32,9 @@ import { QueryCtx, MutationCtx } from "../_generated/server";
  */
 export type ProFeature =
   | "calendar"
+  | "calendarPlus"
+  | "mealPlanning"
+  | "recipeImport"
   | "finance"
   | "shoppingCategories"
   | "customMovieLists"
@@ -40,6 +43,7 @@ export type ProFeature =
   | "expenseFromElsewhere"
   | "issues"
   | "multipleHomes"
+  | "houseSize"
   | "matureContent"
   | "messages";
 
@@ -96,6 +100,34 @@ export async function entitlementOf(
  * covered. Comped people follow the same cap.
  */
 export const PLUS_HOMES_PER_PERSON = 2;
+
+/**
+ * How many people a house without Plus may have. A third person joins only a
+ * Plus house, or brings Plus with them (their own, with a slot free, which
+ * covers the house the moment they are in). Nobody is ever taken out for it:
+ * a house that is already bigger, or whose Plus lapses, keeps everyone and
+ * only stops taking new people.
+ */
+export const FREE_HOUSE_MEMBERS = 2;
+
+/**
+ * Whether `user` joining `home` needs Plus for the house's size: they are not
+ * in it yet, it already has `FREE_HOUSE_MEMBERS` people, nobody's Plus covers
+ * it, and their own Plus would not cover it either. Ignores `PRO_ENFORCE`, so
+ * `invites:preview` can say it ahead; `joinHome` refuses only when enforced.
+ */
+export async function houseNeedsPlus(
+  ctx: QueryCtx | MutationCtx,
+  user: Doc<"users">,
+  home: Doc<"homes">,
+): Promise<boolean> {
+  const members = home.members ?? [];
+  if (members.includes(user._id)) return false;
+  if (members.length < FREE_HOUSE_MEMBERS) return false;
+  if ((await homeProStatus(ctx, home)).pro) return false;
+  if (!(await userHasPro(ctx, user._id))) return true;
+  return (await coveredHomes(ctx, user)).length >= PLUS_HOMES_PER_PERSON;
+}
 
 /**
  * How many times one person may move their Plus off a home within

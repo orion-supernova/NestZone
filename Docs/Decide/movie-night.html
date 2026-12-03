@@ -1,0 +1,962 @@
+<!doctype html>
+<html lang="en" data-scheme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Movie night: decide together</title>
+<style>
+/* ---------- the page around the phone (the house docs' quiet ground) ---------- */
+:root{--pg:#f4f2f8;--pg-card:#ffffffd9;--pg-ink:#17121f;--pg-muted:#5f596b;--pg-line:#0000000f;--pg-acc:#7B38ED;--pg-accbg:#7C3AED1a}
+html[data-scheme="dark"]{--pg:#0f0c16;--pg-card:#1b1724d9;--pg-ink:#f3f0f8;--pg-muted:#a39cb2;--pg-line:#ffffff14;--pg-acc:#B792F5;--pg-accbg:#B792F522}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--pg);color:var(--pg-ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.page{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:100vh}
+.stage{position:sticky;top:0;height:100vh;display:grid;place-items:center;overflow:hidden}
+.panel{padding:28px 28px 64px;border-left:1px solid var(--pg-line);max-height:100vh;overflow:auto}
+.panel h1{font:700 26px/1.2 ui-rounded,"SF Pro Rounded",-apple-system,system-ui;margin:0 0 6px;letter-spacing:-.01em}
+.panel h2{font:700 17px/1.3 ui-rounded,"SF Pro Rounded",-apple-system,system-ui;margin:28px 0 8px}
+.panel p{margin:0 0 10px;color:var(--pg-muted);max-width:60ch}
+.panel a{color:var(--pg-acc)}
+.panel ul{padding-left:18px;margin:6px 0 10px;color:var(--pg-muted)} .panel li{margin:4px 0}
+.panel b{color:var(--pg-ink)}
+.ctl-row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.seg-ctl{display:inline-flex;background:var(--pg-line);border-radius:999px;padding:3px}
+.seg-ctl button{all:unset;cursor:pointer;padding:5px 12px;border-radius:999px;font:600 13px -apple-system,system-ui;color:var(--pg-muted)}
+.seg-ctl button[aria-pressed="true"]{background:var(--pg-card);color:var(--pg-ink);box-shadow:0 1px 3px #0000001f}
+.seg-ctl button:focus-visible,.pg-btn:focus-visible{outline:2px solid var(--pg-acc);outline-offset:2px}
+.pg-btn{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;font:600 13px -apple-system,system-ui;background:var(--pg-accbg);color:var(--pg-acc)}
+.spec{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.spec td{padding:6px 0;border-top:1px solid var(--pg-line);vertical-align:top}
+.spec td:first-child{color:var(--pg-muted);padding-right:10px;width:42%}
+.spec code,.panel code{font:12px ui-monospace,Menlo,monospace;background:var(--pg-line);padding:1px 5px;border-radius:5px;color:var(--pg-ink)}
+.haptics{list-style:none;padding:0!important;margin:6px 0 0!important;min-height:120px}
+.haptics li{font-size:13px;display:flex;gap:8px;align-items:center;animation:hlog .25s ease-out}
+.haptics li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--pg-acc);flex:none}
+.haptics li:not(:first-child){opacity:.55}
+@keyframes hlog{from{transform:translateX(-6px);opacity:0}}
+@media (max-width:900px){.page{grid-template-columns:1fr}.stage{position:relative;height:auto;padding:20px 0}.panel{border-left:0;max-height:none}}
+
+/* ---------- the phone ---------- */
+.device{width:421px;height:880px;border-radius:68px;background:linear-gradient(145deg,#3a3a3f,#1b1b1e 40%,#2b2b30);padding:14px;box-shadow:0 0 0 1.5px #55555c inset,0 30px 80px -20px #0000006b,0 8px 24px #00000033;transform-origin:center;flex:none}
+.screen{position:relative;width:393px;height:852px;border-radius:55px;overflow:hidden;background:var(--bg);color:var(--label);font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;font-size:17px;line-height:1.29;isolation:isolate;user-select:none;-webkit-user-select:none}
+.island{position:absolute;top:11px;left:50%;width:126px;height:37px;margin-left:-63px;border-radius:20px;background:#000;z-index:100}
+.statusbar{position:absolute;inset:0 0 auto;height:54px;display:flex;justify-content:space-between;align-items:center;padding:6px 34px 0 50px;font:600 17px -apple-system,system-ui;z-index:99;color:var(--label);pointer-events:none}
+.statusbar.on-dark{color:#fff}
+.statusbar .icons{display:flex;gap:6px;align-items:center}
+.statusbar svg{height:12px;fill:currentColor}
+.home-ind{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:var(--label);opacity:.85;z-index:99;pointer-events:none}
+
+/* the screen's own tokens: NestZone's Palette, Basic theme */
+.screen{
+  --bg:#FFFFFF;--grouped:#F2F2F7;--label:#000;--label2:#52525A;--label3:#66666E;
+  --accent:#7C3AED;--accent-fill:#7C3AED;--ink:#7B38ED;--support:#4F46E5;--amber:#F59E0B;
+  --yes:#15803D;--no:#B91C1C;--yes-text:#15803D;--no-text:#B91C1C;
+  --glass:rgba(255,255,255,.58);--glass-brd:rgba(255,255,255,.8);--glass-hi:rgba(255,255,255,.65);--glass-sh:0 8px 28px rgba(20,10,40,.10);
+  --wash:rgba(255,255,255,.72);--sep:rgba(60,60,67,.16);--accessory:rgba(0,0,0,.48);--inset:rgba(0,0,0,.06);
+  --dim:rgba(0,0,0,.32);--wash-a:.11;
+}
+html[data-scheme="dark"] .screen{
+  --bg:#000;--grouped:#1C1C1E;--label:#fff;--label2:#C8C8D0;--label3:#B2B2BA;
+  --ink:#B792F5;--yes-text:#4ADE80;--no-text:#FCA5A5;
+  --glass:rgba(40,38,48,.52);--glass-brd:rgba(255,255,255,.14);--glass-hi:rgba(255,255,255,.10);--glass-sh:0 8px 28px rgba(0,0,0,.4);
+  --wash:rgba(18,15,26,.72);--sep:rgba(84,84,88,.5);--accessory:rgba(255,255,255,.6);--inset:rgba(255,255,255,.10);
+  --dim:rgba(0,0,0,.5);--wash-a:.20;
+}
+.backdrop{position:absolute;inset:0;background:linear-gradient(to bottom,color-mix(in srgb,var(--accent) calc(var(--wash-a)*100%),transparent),transparent 50%),var(--bg);z-index:-2}
+
+/* type: the system's text styles */
+.t-large{font:700 34px/41px ui-rounded,"SF Pro Rounded",-apple-system,system-ui;letter-spacing:.01em}
+.t-title{font:700 28px/34px ui-rounded,"SF Pro Rounded",-apple-system,system-ui}
+.t-title2{font:700 22px/28px ui-rounded,"SF Pro Rounded",-apple-system,system-ui}
+.t-title3{font:600 20px/25px -apple-system,system-ui}
+.t-headline{font:600 17px/22px -apple-system,system-ui}
+.t-body{font:400 17px/22px -apple-system,system-ui}
+.t-callout{font:400 16px/21px -apple-system,system-ui}
+.t-sub{font:400 15px/20px -apple-system,system-ui}
+.t-foot{font:400 13px/18px -apple-system,system-ui}
+.t-cap{font:400 12px/16px -apple-system,system-ui}
+.t-cap2{font:400 11px/13px -apple-system,system-ui}
+.sec{color:var(--label2)} .ter{color:var(--label3)} .ink{color:var(--ink)}
+.rounded{font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui}
+
+/* Liquid Glass, as close as CSS gets: blur, saturation, a lit rim */
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);border:.5px solid var(--glass-brd);box-shadow:inset 0 1px 0 var(--glass-hi),var(--glass-sh)}
+.card{background:var(--wash);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);border:.5px solid var(--glass-brd);border-radius:20px;box-shadow:inset 0 1px 0 var(--glass-hi),var(--glass-sh)}
+.gbtn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-grid;place-items:center;border-radius:999px;color:var(--label);transition:transform .18s cubic-bezier(.3,1.4,.5,1)}
+.gbtn:active{transform:scale(.92)}
+.gbtn:focus-visible,.pbtn:focus-visible,.sbtn:focus-visible,.tap:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.circle{width:44px;height:44px}
+.gbtn svg{width:20px;height:20px}
+.pbtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;height:50px;padding:0 22px;border-radius:999px;background:var(--accent-fill);color:#fff;font:600 17px -apple-system,system-ui;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 16px color-mix(in srgb,var(--accent) 35%,transparent);transition:transform .18s cubic-bezier(.3,1.4,.5,1)}
+.pbtn:active,.sbtn:active{transform:scale(.96)}
+.sbtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;height:50px;padding:0 22px;border-radius:999px;color:var(--ink);font:600 17px -apple-system,system-ui;transition:transform .18s cubic-bezier(.3,1.4,.5,1)}
+.pbtn svg,.sbtn svg{width:18px;height:18px}
+.tap{cursor:pointer}
+.plus-tag{display:inline-block;font:800 11px/1 -apple-system,system-ui;letter-spacing:.06em;padding:3px 6px;border-radius:999px;color:var(--ink);background:color-mix(in srgb,var(--accent) 14%,transparent);vertical-align:2px}
+
+/* the top bar of a pushed screen */
+.navbar{position:absolute;top:54px;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;z-index:20}
+.navbar .ttl{position:absolute;left:0;right:0;text-align:center;font:600 17px -apple-system,system-ui;pointer-events:none}
+
+/* avatars: initials on the member's tint */
+.av{display:inline-grid;place-items:center;border-radius:50%;color:#fff;font:600 13px ui-rounded,-apple-system,system-ui;flex:none;box-shadow:0 0 0 2px var(--bg)}
+
+/* a stamp-like pop that matches Motion.pop (spring duration .35, bounce .5) */
+@keyframes pop{0%{transform:scale(1.2)}40%{transform:scale(.94)}70%{transform:scale(1.03)}100%{transform:scale(1)}}
+@keyframes rise{from{transform:translateY(14px);opacity:0}}
+.rm *{scroll-behavior:auto!important}
+.toast{position:absolute;left:16px;right:16px;bottom:34px;z-index:60;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:20px;transform:translateY(140%);opacity:0;transition:transform .45s cubic-bezier(.2,.9,.25,1),opacity .2s}
+.toast.on{transform:none;opacity:1}
+.rm .toast{transition:opacity .2s;transform:none}
+.toast .grow{flex:1}
+.toast button{all:unset;cursor:pointer;color:var(--ink);font:600 15px -apple-system,system-ui}
+
+/* ---------- the deck ---------- */
+.deck{position:absolute;left:24px;right:24px;touch-action:none}
+.dcard{position:absolute;inset:0;border-radius:28px;overflow:hidden;will-change:transform;touch-action:none;cursor:grab;
+  box-shadow:0 14px 34px -8px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.12);
+  transition:transform .45s cubic-bezier(.22,1,.36,1),opacity .3s}
+.dcard:active{cursor:grabbing}
+.dcard.peeking{transition:transform .35s cubic-bezier(.3,1.5,.5,1)!important;transform:scale(1.03)!important}
+.dcard .art{position:absolute;inset:0;background-size:cover;background-position:center}
+.dcard .scrim{position:absolute;left:0;right:0;bottom:0;padding:70px 18px 18px;background:linear-gradient(to bottom,transparent,rgba(0,0,0,.35) 35%,rgba(0,0,0,.78));color:#fff}
+.dcard .scrim .name{font:700 26px/30px ui-rounded,"SF Pro Rounded",-apple-system,system-ui;letter-spacing:-.005em;text-wrap:balance}
+.dcard .facts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.dcard .fact{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;font:600 13px -apple-system,system-ui;color:#fff;
+  background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:.5px solid rgba(255,255,255,.25)}
+.dcard .fact svg{width:12px;height:12px}
+.dcard .info{position:absolute;right:14px;bottom:18px;width:34px;height:34px;color:rgba(255,255,255,.9)}
+.dcard .info svg{width:24px;height:24px}
+/* the stamps: a word, set like a rubber stamp, tilted toward the side it answers */
+.stamp{position:absolute;top:28px;padding:6px 12px 5px;border:3.5px solid;border-radius:14px;font:800 26px/1 ui-rounded,"SF Pro Rounded",-apple-system,system-ui;
+  letter-spacing:.02em;opacity:0;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.25);background:rgba(0,0,0,.12)}
+.stamp.yes{left:22px;color:#4ADE80;border-color:#4ADE80;transform:rotate(-12deg)}
+.stamp.no{right:22px;color:#FCA5A5;border-color:#FCA5A5;transform:rotate(12deg)}
+.stamp.popped{animation:stamp .35s linear}
+.stamp.yes.popped{--r:-12deg}.stamp.no.popped{--r:12deg}
+@keyframes stamp{0%{transform:rotate(var(--r)) scale(1.25)}35%{transform:rotate(var(--r)) scale(.93)}65%{transform:rotate(var(--r)) scale(1.03)}100%{transform:rotate(var(--r)) scale(1)}}
+
+/* the room takes the top card's light */
+.ambient{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.ambient .amb{position:absolute;inset:-10%;opacity:0;transition:opacity .6s ease}
+.ambient .amb.on{opacity:1}
+.rm .ambient .amb{transition:opacity .3s linear}
+.edge{position:absolute;top:0;bottom:0;width:140px;z-index:0;pointer-events:none;opacity:0}
+.edge.yes{right:0;background:radial-gradient(60% 50% at 100% 50%,rgba(34,197,94,.55),transparent)}
+.edge.no{left:0;background:radial-gradient(60% 50% at 0% 50%,rgba(239,68,68,.5),transparent)}
+
+/* the three answers under the deck */
+.answers{position:absolute;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:22px;z-index:20}
+.answers .gbtn{border-radius:50%}
+.answers .small{width:52px;height:52px;color:var(--label2)}
+.answers .big{width:72px;height:72px}
+.answers .big svg{width:30px;height:30px}
+.answers .no{color:var(--no-text)} .answers .yes{color:var(--yes-text)}
+.answers .gbtn[disabled]{opacity:.4;pointer-events:none}
+
+/* peek: details while the finger rests */
+.peek{position:absolute;left:12px;right:12px;bottom:12px;z-index:40;border-radius:34px;padding:22px 22px 26px;transform:translateY(110%);transition:transform .42s cubic-bezier(.2,.95,.25,1.02)}
+.peek.on{transform:none}
+.rm .peek{transition:opacity .2s;transform:none;opacity:0}.rm .peek.on{opacity:1}
+.peek-scrim{position:absolute;inset:0;z-index:39;background:var(--dim);opacity:0;pointer-events:none;transition:opacity .25s}
+.peek-scrim.on{opacity:1;pointer-events:auto}
+.peek .grab{width:36px;height:5px;border-radius:3px;background:var(--label3);opacity:.4;margin:-10px auto 14px}
+.peek h3{margin:0;font:700 24px/29px ui-rounded,"SF Pro Rounded",-apple-system,system-ui}
+.peek .meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+.peek .chip{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:var(--inset);font:600 13px -apple-system,system-ui;color:var(--label)}
+.peek .chip svg{width:13px;height:13px}
+.peek p{margin:0 0 14px;color:var(--label2);font:400 15px/21px -apple-system,system-ui}
+.peek .row{display:flex;align-items:center;gap:10px;font:400 15px/20px -apple-system,system-ui}
+.peek .hint{margin-top:14px;font:400 12px/16px -apple-system,system-ui;color:var(--label3);text-align:center}
+
+/* the match */
+.match{position:absolute;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 24px 40px;pointer-events:none;opacity:0;transition:opacity .25s}
+.match.on{opacity:1;pointer-events:auto}
+.match .veil{position:absolute;inset:0;background:radial-gradient(80% 60% at 50% 40%,var(--m1,rgba(124,58,237,.55)),rgba(0,0,0,.82));-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
+.match canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.match .hero{position:relative;z-index:2;width:220px;height:300px;border-radius:24px;background-size:cover;background-position:center;box-shadow:0 30px 60px -10px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.15)}
+.match .faces{position:absolute;inset:0;pointer-events:none;z-index:4}
+.match .faces .face{position:absolute;display:block;width:64px;height:64px}
+.match .faces .av{position:absolute;box-shadow:0 0 0 3px #fff,0 6px 16px rgba(0,0,0,.35)}
+.match .faces .yes-dot{position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;background:#16A34A;display:grid;place-items:center;color:#fff;box-shadow:0 0 0 2px #fff}
+.match .faces .yes-dot svg{width:12px;height:12px}
+.match .words{position:relative;z-index:2;text-align:center;color:#fff;margin-top:34px}
+.match .words .big{font:800 34px/38px ui-rounded,"SF Pro Rounded",-apple-system,system-ui;letter-spacing:-.01em}
+.match .words .small{font:400 17px/22px -apple-system,system-ui;opacity:.85;margin-top:6px}
+.match .acts{position:relative;z-index:2;display:flex;flex-direction:column;gap:6px;width:100%;margin-top:30px}
+.match .acts .sbtn{color:#fff}
+
+/* who is swiping, and how far along */
+.house-row{position:absolute;top:110px;left:0;right:0;display:flex;justify-content:center;gap:6px;z-index:20;padding:0 12px}
+.mate{display:flex;align-items:center;gap:7px;padding:4px 10px 4px 4px;border-radius:999px}
+.mate .ring{position:relative;width:30px;height:30px;flex:none}
+.mate .ring svg{position:absolute;inset:-3px;width:36px;height:36px;transform:rotate(-90deg)}
+.mate .ring .av{position:absolute;inset:2px;width:26px!important;height:26px!important;font-size:11px!important;box-shadow:none}
+.mate .ring circle.track{stroke:var(--inset)}
+.mate .ring circle.done{stroke:var(--accent);transition:stroke-dashoffset .55s cubic-bezier(.22,1,.36,1)}
+.mate .who{display:flex;flex-direction:column;line-height:1.05}
+.mate .who b{font:600 12px -apple-system,system-ui}
+.mate .who span{font:600 11px ui-rounded,-apple-system,system-ui;color:var(--label2);font-variant-numeric:tabular-nums}
+.mate .tick{position:absolute;right:-3px;bottom:-3px;width:14px;height:14px;border-radius:50%;background:var(--yes);color:#fff;display:none;place-items:center;box-shadow:0 0 0 2px var(--bg)}
+.mate .tick svg{width:9px;height:9px}
+.mate.finished .tick{display:grid;animation:pop .35s}
+
+/* ---------- this page ---------- */
+.pos{position:absolute;top:160px;left:50%;transform:translateX(-50%);z-index:20;padding:5px 12px;border-radius:999px;font:600 13px ui-rounded,-apple-system,system-ui;font-variant-numeric:tabular-nums}
+#deck{top:196px;height:452px}
+.answers{top:700px}
+.pending{position:absolute;left:20px;right:20px;top:654px;z-index:25;text-align:center;font:500 13px/18px -apple-system,system-ui;color:var(--label2);opacity:0;transform:translateY(6px);transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.3,1)}
+.pending.on{opacity:1;transform:none}
+/* summary */
+.summary{position:absolute;inset:106px 0 0;z-index:30;overflow:auto;padding:12px 20px 40px;display:none}
+.summary.on{display:block}
+.summary.on > *{animation:rise .45s cubic-bezier(.22,1,.36,1) both}
+.summary.on > *:nth-child(2){animation-delay:.05s}.summary.on > *:nth-child(3){animation-delay:.1s}.summary.on > *:nth-child(4){animation-delay:.15s}.summary.on > *:nth-child(5){animation-delay:.2s}
+.rm .summary.on > *{animation:none}
+.sum-head{padding:14px 4px 6px}
+.sum-head .t-title{margin:0}
+.sum-head p{margin:4px 0 0}
+.shelf{display:flex;gap:12px;overflow-x:auto;padding:6px 2px 12px;scrollbar-width:none}
+.shelf .p{flex:none;width:112px}
+.shelf .p .img{width:112px;height:152px;border-radius:16px;background-size:cover;background-position:center;box-shadow:0 8px 18px -6px rgba(0,0,0,.35)}
+.shelf .p .n{font:600 13px/17px -apple-system,system-ui;margin-top:6px}
+.shelf .p .s{font:400 12px/16px -apple-system,system-ui;color:var(--label2)}
+.sum-card{padding:14px 16px;margin-top:14px}
+.sum-card h4{margin:0 0 8px;font:600 15px -apple-system,system-ui}
+.wait-row{display:flex;align-items:center;gap:10px;padding:6px 0}
+.wait-row .bar{flex:1;height:6px;border-radius:3px;background:var(--inset);overflow:hidden}
+.wait-row .bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .55s cubic-bezier(.22,1,.36,1)}
+.wait-row .n{font:600 13px ui-rounded,-apple-system,system-ui;color:var(--label2);font-variant-numeric:tabular-nums;width:40px;text-align:right}
+.sum-acts{display:flex;flex-direction:column;gap:4px;margin-top:18px}
+.empty-note{font:400 15px/20px -apple-system,system-ui;color:var(--label2);padding:4px 2px 8px}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="stage"><div class="device"><div class="screen" id="screen">
+    <div class="backdrop"></div>
+    <div class="ambient"><div class="amb" id="ambA"></div><div class="amb" id="ambB"></div></div>
+    <div class="edge yes" id="edgeYes"></div><div class="edge no" id="edgeNo"></div>
+    <div class="island"></div><div class="statusbar"></div>
+    <div class="navbar">
+      <button class="gbtn glass circle" aria-label="Back" data-t-aria="back"></button>
+      <div class="ttl" data-t="title"></div>
+      <button class="gbtn glass circle" aria-label="More" id="moreBtn"></button>
+    </div>
+    <div class="house-row" id="mates"></div>
+    <div class="pos glass" id="pos"></div>
+    <div class="deck" id="deck"></div>
+    <div class="pending" id="pending"></div>
+    <div class="answers" id="answers">
+      <button class="gbtn glass small" id="undoBtn" disabled></button>
+      <button class="gbtn glass big no" id="noBtn"></button>
+      <button class="gbtn glass big yes" id="yesBtn"></button>
+      <span style="width:52px"></span>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div class="peek-scrim" id="peekScrim"></div>
+    <div class="peek card" id="peek"></div>
+    <div class="match" id="match"><div class="veil"></div><canvas></canvas>
+      <div style="position:relative;z-index:2"><div class="hero" id="matchHero"></div><div class="faces" id="matchFaces"></div></div>
+      <div class="words"><div class="big" data-t="matchBig"></div><div class="small" id="matchSmall"></div></div>
+      <div class="acts"><button class="pbtn" id="matchTonight"></button><button class="sbtn" id="matchKeep" data-t="keepSwiping"></button></div>
+    </div>
+    <div class="toast card" id="toast"><span class="grow" id="toastText"></span></div>
+    <div class="home-ind"></div>
+  </div></div></div>
+
+  <aside class="panel">
+    <p style="margin-bottom:4px"><a href="index.html">Decide together</a></p>
+    <h1>Movie night</h1>
+    <p>Everyone in the house swipes the same deck. A film everyone said yes to is a match. Drag, flick, or use the buttons. Hold a card to peek at it.</p>
+    <div class="ctl-row">
+      <span class="seg-ctl" data-ctl="scheme"><button data-val="light">Light</button><button data-val="dark">Dark</button></span>
+      <span class="seg-ctl" data-ctl="lang"><button data-val="en">EN</button><button data-val="tr">TR</button></span>
+      <span class="seg-ctl" data-ctl="rm"><button data-val="off">Motion</button><button data-val="on">Reduce Motion</button></span>
+    </div>
+    <div class="ctl-row"><button class="pg-btn" id="restart">Start the deck again</button><button class="pg-btn" id="jumpMatch">Jump to a match</button><button class="pg-btn" id="jumpEnd">Jump to the end</button></div>
+
+    <h2>Try this</h2>
+    <ul>
+      <li>Drag slowly past the line: the stamp lands and a haptic is noted below. Pull back under it and nothing happens.</li>
+      <li>Flick short and fast: a flick counts even before the line.</li>
+      <li>Grab the card low and drag: it tilts the other way, like a real card.</li>
+      <li>Hold still on a card for half a second: the details rise. Let go to close.</li>
+      <li>Kites over Kadıköy, İncir Ağacının Altında and Small Hours are the films the others already liked. Can is still swiping, so one may land later.</li>
+    </ul>
+
+    <h2>Motion, for SwiftUI</h2>
+    <table class="spec">
+      <tr><td>Follow</td><td>1:1 with the finger, no lag. Tilt <code>dx / 18</code>°, capped at 20°, flipped when grabbed below the middle. None under Reduce Motion.</td></tr>
+      <tr><td>Answer line</td><td><code>110 pt</code> (today's value). Stamp opacity <code>|dx| / 110</code>. Crossing it: <code>.impact(.medium)</code> once, stamp pops 1.25 to 1 on <code>Motion.pop</code>.</td></tr>
+      <tr><td>Flick</td><td>Release speed over <code>800 pt/s</code>, same direction, at least <code>24 pt</code> moved.</td></tr>
+      <tr><td>Throw</td><td>Out to 1.55 × the deck's width at the release speed (floor 1400 pt/s), <code>0.16–0.30 s</code>, ease out, ends at 26°. Buttons: same path, with a 110 ms stamp first and a 40 pt lift.</td></tr>
+      <tr><td>Snap back</td><td><code>Motion.spring</code> (response .34, damping .82) carrying the release velocity: <code>.interpolatingSpring</code> with <code>initialVelocity</code>.</td></tr>
+      <tr><td>Deck behind</td><td>12 pt down and 5% smaller per card, three visible, coming forward with the drag's progress; settles on <code>Motion.arrive</code>.</td></tr>
+      <tr><td>Undo</td><td>Card returns from the side it left, from 22°, on <code>Motion.arrive</code>. <code>.selection</code>.</td></tr>
+      <tr><td>Peek</td><td>Hold <code>450 ms</code> within 8 pt. Card lifts to 1.03, sheet rises (<code>.impact(.soft)</code>). Let go closes.</td></tr>
+      <tr><td>The room</td><td>Background takes the top card's two colours, cross-fading 0.6 s. Green and red glow at the edges with the drag.</td></tr>
+      <tr><td>Match</td><td>Poster in from 0.6 and −6° on <code>Motion.celebrate</code>, faces pop 70 ms apart on <code>Motion.pop</code>, confetti 2.4 s, <code>.success</code>. Reduce Motion: fades only, no confetti.</td></tr>
+      <tr><td>Reduce Motion</td><td>No tilt, no throw: the card fades where it was let go (0.18 s) with its stamp showing. Springs become 0.2 s fades.</td></tr>
+    </table>
+
+    <h2>Haptics</h2>
+    <ul class="haptics" id="haptics"></ul>
+
+    <h2>For the owner to judge</h2>
+    <ul>
+      <li>Word stamps ("Watch", "Pass") or the thumbs the app has now?</li>
+      <li>The room taking the poster's colour: cinema-like, or too much on a light phone?</li>
+      <li>Showing who is still swiping on the deck itself, or only at the end?</li>
+      <li>A late match (Can catches up while you swipe): interrupt with the full moment, or a quieter banner?</li>
+    </ul>
+  </aside>
+</div>
+<script>
+// ---------- shared: language, appearance, Reduce Motion, haptics, springs ----------
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const App = { lang: 'en', scheme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+  rm: matchMedia('(prefers-reduced-motion: reduce)').matches, listeners: [] };
+
+function t(k, ...a) {
+  let s = STR[App.lang][k]; if (s === undefined) s = STR.en[k]; if (s === undefined) return k;
+  return typeof s === 'function' ? s(...a) : s;
+}
+function onRerender(f) { App.listeners.push(f); }
+function applyI18n() {
+  $$('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
+  $$('[data-th]').forEach(e => e.innerHTML = t(e.dataset.th));
+  document.documentElement.lang = App.lang;
+  App.listeners.forEach(f => f());
+}
+function setCtl(name, val) {
+  if (name === 'lang') { App.lang = val; applyI18n(); }
+  if (name === 'scheme') { App.scheme = val; document.documentElement.dataset.scheme = val; }
+  if (name === 'rm') { App.rm = val === 'on'; document.documentElement.classList.toggle('rm', App.rm); }
+  $$(`[data-ctl="${name}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.val === val)));
+  if (App.onCtl) App.onCtl(name, val);
+}
+function wireControls() {
+  $$('[data-ctl]').forEach(g => g.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (b) setCtl(g.dataset.ctl, b.dataset.val);
+  }));
+  setCtl('scheme', App.scheme); setCtl('rm', App.rm ? 'on' : 'off'); setCtl('lang', App.lang);
+}
+
+// A haptic can't be felt in a browser, so it is written down beside the phone.
+function haptic(kind) {
+  const ul = $('#haptics'); if (!ul) return;
+  const li = document.createElement('li'); li.textContent = kind; ul.prepend(li);
+  while (ul.children.length > 6) ul.lastChild.remove();
+  if (navigator.vibrate) navigator.vibrate(kind.includes('success') ? [12, 60, 18] : 8);
+}
+
+// Scale the phone to the window.
+function fitPhone() {
+  const d = $('.device'); if (!d) return;
+  const narrow = innerWidth <= 900;
+  const s = Math.min(1, (innerHeight - 40) / 880, narrow ? (innerWidth - 20) / 421 : 9);
+  d.style.transform = `scale(${s})`;
+  d.parentElement.style.minHeight = narrow ? (880 * s + 40) + 'px' : '';
+  d.style.margin = narrow ? `${(880 * s - 880) / 2}px 0` : '';
+}
+addEventListener('resize', fitPhone);
+
+// SwiftUI springs, as stiffness and damping for a unit mass.
+//   spring(response r, dampingFraction z):  k = (2pi / r)^2,  c = 2 z sqrt(k)
+const SPRING = {
+  spring:    { k: 341.5, c: 30.3 },  // Motion.spring  response .34 damping .82
+  arrive:    { k: 194.9, c: 23.7 },  // Motion.arrive  response .45 damping .85
+  pop:       { k: 322.3, c: 17.9 },  // Motion.pop     duration .35 bounce .5
+  release:   { k: 385.5, c: 23.6 },  // Motion.release duration .32 bounce .4
+  celebrate: { k: 157.9, c: 13.8 },  // Motion.celebrate response .5 damping .55
+  travel:    { k: 194.9, c: 27.9 },  // Motion.travel  duration .45 bounce 0
+};
+// Animates every key of `from` to `to` on one spring, carrying velocity `v` (units per second).
+function springTo({ from, to, v = {}, spring = SPRING.spring, onUpdate, onDone }) {
+  const x = { ...from }, vel = {}; for (const k in to) vel[k] = v[k] || 0;
+  let last = performance.now(), raf, dead = false;
+  function frame(now) {
+    if (dead) return;
+    let dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const steps = Math.ceil(dt / (1 / 240)); const h = dt / steps;
+    for (let i = 0; i < steps; i++) for (const k in to) {
+      const a = -spring.k * (x[k] - to[k]) - spring.c * vel[k];
+      vel[k] += a * h; x[k] += vel[k] * h;
+    }
+    onUpdate(x);
+    let rest = true; for (const k in to) if (Math.abs(x[k] - to[k]) > 0.05 || Math.abs(vel[k]) > 0.5) rest = false;
+    if (rest) { for (const k in to) x[k] = to[k]; onUpdate(x); onDone && onDone(); return; }
+    raf = requestAnimationFrame(frame);
+  }
+  raf = requestAnimationFrame(frame);
+  return () => { dead = true; cancelAnimationFrame(raf); };
+}
+const ease = { out: p => 1 - Math.pow(1 - p, 3), inOut: p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2, lin: p => p };
+function tween({ from, to, dur, curve = ease.out, onUpdate, onDone }) {
+  const t0 = performance.now(); let raf, dead = false;
+  function frame(now) {
+    if (dead) return;
+    const p = Math.min(1, (now - t0) / dur), e = curve(p), x = {};
+    for (const k in to) x[k] = from[k] + (to[k] - from[k]) * e;
+    onUpdate(x); if (p < 1) raf = requestAnimationFrame(frame); else onDone && onDone();
+  }
+  raf = requestAnimationFrame(frame);
+  return () => { dead = true; cancelAnimationFrame(raf); };
+}
+
+// Confetti: for something the house achieved, never for money.
+function confetti(canvas, { x = .5, y = .38, count = 90 } = {}) {
+  if (App.rm) return;
+  const W = canvas.width = canvas.clientWidth * 2, H = canvas.height = canvas.clientHeight * 2;
+  const ctx = canvas.getContext('2d');
+  const cols = ['#7C3AED', '#F59E0B', '#34D399', '#FB7185', '#38BDF8', '#FDE047'];
+  const ps = Array.from({ length: count }, () => {
+    const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, s = 900 + Math.random() * 1500;
+    return { x: W * x, y: H * y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: Math.random() * 6.28, vr: (Math.random() - .5) * 14,
+      w: 10 + Math.random() * 10, h: 6 + Math.random() * 8, c: cols[Math.random() * cols.length | 0], round: Math.random() < .3 };
+  });
+  const t0 = performance.now(); let last = t0;
+  (function frame(now) {
+    const dt = Math.min(.033, (now - last) / 1000); last = now; const age = (now - t0) / 1000;
+    ctx.clearRect(0, 0, W, H);
+    for (const p of ps) {
+      p.vy += 2600 * dt; p.vx *= (1 - 1.6 * dt); p.vy *= (1 - .9 * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+      ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, (2.4 - age) / .6)); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+      ctx.fillStyle = p.c;
+      if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.h / 2, 0, 6.28); ctx.fill(); } else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, Math.abs(Math.cos(p.r * 1.3)) * p.h + 1);
+      ctx.restore();
+    }
+    if (age < 2.4) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
+  })(t0);
+}
+
+// The house. Tints the way MemberTint spreads them round the wheel.
+const HOUSE = [
+  { id: 'me', name: 'Deniz', tr: 'Deniz', you: true, c1: '#8B5CF6', c2: '#6366F1' },
+  { id: 'ayse', name: 'Ayşe', c1: '#F472B6', c2: '#E11D48' },
+  { id: 'can', name: 'Can', c1: '#22C55E', c2: '#0D9488' },
+  { id: 'elif', name: 'Elif', c1: '#F59E0B', c2: '#EA580C' },
+];
+function avatar(m, size = 32) {
+  const fs = Math.round(size * .4);
+  return `<span class="av" style="width:${size}px;height:${size}px;font-size:${fs}px;background:linear-gradient(135deg,${m.c1},${m.c2})" aria-hidden="true">${m.name[0]}</span>`;
+}
+const STATUS = `<span>9:41</span><span class="icons">
+<svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+<svg viewBox="0 0 16 12"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.2-1.3A10.3 10.3 0 0 0 8 .4 10.3 10.3 0 0 0 .8 3.3L2 4.6a8.6 8.6 0 0 1 6-2.4zm0 3.6c1.3 0 2.5.5 3.4 1.3l1.3-1.3A6.5 6.5 0 0 0 8 4a6.5 6.5 0 0 0-4.7 1.8l1.3 1.3C5.5 6.3 6.7 5.8 8 5.8zm0 3.5c.5 0 .9.2 1.2.5L8 11.2 6.8 9.8c.3-.3.7-.5 1.2-.5z"/></svg>
+<svg viewBox="0 0 27 12" style="height:12px"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="19" height="8" rx="2"/><rect x="24" y="4" width="2" height="4" rx="1" opacity=".4"/></svg></span>`;
+function mountChrome() {
+  $$('.statusbar').forEach(s => s.innerHTML = STATUS);
+}
+// Small glyphs, drawn the way SF Symbols are (one stroke weight, round caps).
+const IC = {
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.4C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.1 4.4 2.5.8-1.4 2.3-2.5 4.4-2.5 3.6 0 5.7 3.7 4.2 7.1C19.5 16.4 12 21 12 21z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.2v.1" stroke-linecap="round" stroke-width="2.4"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
+  cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2.5l2.2 11h10.6L20.5 8H7"/><circle cx="9.5" cy="19.5" r="1.4" fill="currentColor"/><circle cx="17" cy="19.5" r="1.4" fill="currentColor"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>',
+  house: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l9 8h-2.5v9h-5v-6h-3v6h-5v-9H3z"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
+  timer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13.5" r="8"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  people: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.6"/><path d="M2 19.5c.5-3.8 3.4-6 7-6s6.5 2.2 7 6z"/><circle cx="17" cy="9" r="2.8" opacity=".6"/><path d="M17 13.4c2.7.2 4.6 2 5 4.9h-4.4c-.2-1.9-.9-3.5-2.1-4.7z" opacity=".6"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  pot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M2 10h2M20 10h2M9 6.5c0-1 1-1 1-2M14 6.5c0-1 1-1 1-2"/></svg>',
+  bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12.5H6z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/></svg>',
+  fork: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v7a2 2 0 0 0 2 2v9M5 3v5M9 3v5M17 21V3c-2.2 1.2-3 3.8-3 7v4h3"/></svg>',
+};
+
+// ---------- the "decide together" deck: one engine for Movie night and Dinner ----------
+// Numbers an engineer can copy into SwiftUI are in DECK_SPEC; nothing here is tuned elsewhere.
+const DECK_SPEC = {
+  threshold: 110,        // pt of travel before letting go answers (the app's value today)
+  flickSpeed: 800,       // pt/s: a flick this fast answers even short of the line...
+  flickMin: 24,          // ...as long as it moved at least this far the same way
+  tiltDivisor: 18,       // degrees = dx / 18, flipped when grabbed below the card's middle
+  tiltMax: 20,
+  depthY: 12, depthScale: .05, visible: 3,
+  longPress: 450, slop: 8,
+  throwMin: .16, throwMax: .30, throwFloorSpeed: 1400, buttonLift: -40,
+};
+class Deck {
+  constructor(el, o) {
+    this.el = el; this.o = o; this.items = o.items.slice(); this.i = 0; this.history = []; this.cards = new Map();
+    this.busy = false; this.drag = null; this.sync();
+    el.addEventListener('pointerdown', e => this.down(e));
+    addEventListener('pointermove', e => this.move(e));
+    addEventListener('pointerup', e => this.up(e));
+    addEventListener('pointercancel', e => this.up(e, true));
+  }
+  get top() { return this.items[this.i] || null; }
+  reset(items) { this.items = items.slice(); this.i = 0; this.history = []; this.cards.forEach(c => c.remove()); this.cards.clear(); this.busy = false; this.sync(); }
+  depth(d) { const S = DECK_SPEC; return `translate3d(0,${d * S.depthY}px,0) scale(${1 - d * S.depthScale})`; }
+  sync() {
+    const S = DECK_SPEC;
+    for (const [idx, c] of this.cards) if (idx < this.i || idx > this.i + S.visible) { c.remove(); this.cards.delete(idx); }
+    for (let d = S.visible; d >= 0; d--) {
+      const idx = this.i + d, item = this.items[idx]; if (!item) continue;
+      let c = this.cards.get(idx);
+      if (!c) {
+        c = document.createElement('div'); c.className = 'dcard'; c.innerHTML = this.o.render(item);
+        c.style.transform = this.depth(d + 1); c.style.opacity = 0; this.el.prepend(c); this.cards.set(idx, c);
+        c.getBoundingClientRect();
+      }
+      c.style.zIndex = 10 - d; c.classList.toggle('is-top', d === 0);
+      c.style.transition = ''; c.style.transform = this.depth(d); c.style.opacity = d >= S.visible ? 0 : 1;
+      c.setAttribute('aria-hidden', d === 0 ? 'false' : 'true');
+    }
+    this.o.onTop && this.o.onTop(this.top, this.i, this.items.length);
+    if (!this.top) this.o.onEnd && this.o.onEnd();
+  }
+  topEl() { return this.cards.get(this.i); }
+  setPose(c, x, y, r) { c.style.transform = `translate3d(${x}px,${y}px,0) rotate(${r}deg)`; }
+  stamps(c, dx) {
+    const p = Math.max(-1, Math.min(1, dx / DECK_SPEC.threshold));
+    c.querySelector('.stamp.yes').style.opacity = Math.max(0, p);
+    c.querySelector('.stamp.no').style.opacity = Math.max(0, -p);
+    this.o.onDrag && this.o.onDrag(p);
+    // the cards behind come forward as the top one goes
+    const prog = Math.min(1, Math.abs(p));
+    for (let d = 1; d <= DECK_SPEC.visible; d++) {
+      const n = this.cards.get(this.i + d); if (!n) continue;
+      n.style.transition = 'none'; n.style.transform = this.depth(d - prog);
+      n.style.opacity = d >= DECK_SPEC.visible ? prog : 1;
+    }
+  }
+  down(e) {
+    const c = this.topEl(); if (!c || this.busy || !c.contains(e.target) || e.button > 0) return;
+    if (e.target.closest('[data-nodrag]')) return;
+    const r = c.getBoundingClientRect();
+    const scale = r.height / c.offsetHeight; // the phone may be scaled down
+    this.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), scale, dx: 0, dy: 0,
+      sign: (e.clientY - r.top) < r.height / 2 ? 1 : -1, samples: [], armed: false, moved: false, peek: false };
+    this.drag.lp = setTimeout(() => this.peek(true), DECK_SPEC.longPress);
+    c.setPointerCapture && c.setPointerCapture(e.pointerId);
+  }
+  move(e) {
+    const g = this.drag; if (!g || e.pointerId !== g.id) return;
+    const dx = (e.clientX - g.x0) / g.scale, dy = (e.clientY - g.y0) / g.scale;
+    if (!g.moved && Math.hypot(dx, dy) > DECK_SPEC.slop) { g.moved = true; clearTimeout(g.lp); }
+    if (g.peek || !g.moved) return;
+    g.dx = dx; g.dy = dy; const now = performance.now();
+    g.samples.push({ t: now, x: dx, y: dy }); while (g.samples.length > 2 && now - g.samples[0].t > 90) g.samples.shift();
+    const c = this.topEl();
+    this.setPose(c, dx, dy, this.tilt(dx, g.sign)); this.stamps(c, dx);
+    const armed = Math.abs(dx) > DECK_SPEC.threshold;
+    if (armed !== g.armed) {
+      g.armed = armed;
+      if (armed) {
+        haptic('Impact, medium: crossed the line');
+        const s = c.querySelector(dx > 0 ? '.stamp.yes' : '.stamp.no');
+        if (!App.rm) { s.classList.remove('popped'); void s.offsetWidth; s.classList.add('popped'); }
+      }
+    }
+  }
+  tilt(dx, sign) {
+    if (App.rm) return 0;
+    const S = DECK_SPEC; return Math.max(-S.tiltMax, Math.min(S.tiltMax, dx / S.tiltDivisor * sign));
+  }
+  up(e, cancel) {
+    const g = this.drag; if (!g || e.pointerId !== g.id) return;
+    this.drag = null; clearTimeout(g.lp);
+    if (g.peek) { this.peek(false); return; }
+    const c = this.topEl();
+    if (!g.moved) { if (!cancel && performance.now() - g.t0 < 350) this.o.onTap && this.o.onTap(this.top, e); return; }
+    const s = g.samples, a = s[0], b = s[s.length - 1], dt = Math.max(1, b.t - a.t) / 1000;
+    const vx = s.length > 1 ? (b.x - a.x) / dt : 0, vy = s.length > 1 ? (b.y - a.y) / dt : 0;
+    const S = DECK_SPEC, dir = Math.sign(g.dx);
+    const flick = Math.abs(vx) > S.flickSpeed && Math.sign(vx) === dir && Math.abs(g.dx) > S.flickMin;
+    if (!cancel && (Math.abs(g.dx) > S.threshold || flick)) {
+      if (!g.armed) haptic('Impact, medium: card leaves');
+      this.leave(dir > 0, { x: g.dx, y: g.dy, r: this.tilt(g.dx, g.sign), vx, vy, sign: g.sign });
+    } else this.back(c, g, vx, vy);
+  }
+  back(c, g, vx, vy) {
+    this.busy = true; const from = { x: g.dx, y: g.dy, r: this.tilt(g.dx, g.sign) };
+    const upd = p => { this.setPose(c, p.x, p.y, p.r); this.stamps(c, p.x); };
+    const done = () => { this.busy = false; c.style.transform = ''; this.sync(); };
+    if (App.rm) tween({ from, to: { x: 0, y: 0, r: 0 }, dur: 200, onUpdate: upd, onDone: done });
+    else springTo({ from, to: { x: 0, y: 0, r: 0 }, v: { x: vx, y: vy, r: this.tilt(vx, g.sign) }, spring: SPRING.spring, onUpdate: upd, onDone: done });
+  }
+  leave(yes, st) {
+    const c = this.topEl(), item = this.top; if (!c) return;
+    this.busy = true; const S = DECK_SPEC, sign = yes ? 1 : -1;
+    const finish = () => {
+      c.remove(); this.cards.delete(this.i); this.history.push({ item, yes, idx: this.i }); this.i++;
+      this.busy = false; this.o.onDrag && this.o.onDrag(0); this.sync(); this.o.onDecide && this.o.onDecide(item, yes);
+    };
+    if (App.rm) { // fades where it was let go; the stamp stays, so the answer is still seen
+      this.stamps(c, sign * S.threshold);
+      tween({ from: { o: 1 }, to: { o: 0 }, dur: 180, onUpdate: p => c.style.opacity = p.o, onDone: finish }); return;
+    }
+    const W = this.el.clientWidth, tx = sign * (W * 1.55);
+    const speed = Math.max(Math.abs(st.vx || 0), S.throwFloorSpeed);
+    const dur = Math.min(S.throwMax, Math.max(S.throwMin, Math.abs(tx - st.x) / speed));
+    const ty = st.y + (st.vy || 0) * dur * .5, tr = sign * 26 * (st.sign || 1);
+    tween({ from: { x: st.x, y: st.y, r: st.r }, to: { x: tx, y: ty, r: tr }, dur: dur * 1000, curve: ease.out,
+      onUpdate: p => { this.setPose(c, p.x, p.y, p.r); this.stamps(c, Math.max(-S.threshold, Math.min(S.threshold, p.x))); }, onDone: finish });
+  }
+  swipe(yes) { // the buttons take the same path out as a drag
+    if (this.busy || !this.top) return; const c = this.topEl(); this.busy = true;
+    haptic('Impact, medium: card leaves');
+    const s = c.querySelector(yes ? '.stamp.yes' : '.stamp.no');
+    if (!App.rm) { s.classList.remove('popped'); void s.offsetWidth; s.classList.add('popped'); }
+    this.stamps(c, (yes ? 1 : -1) * DECK_SPEC.threshold);
+    setTimeout(() => this.leave(yes, { x: 0, y: 0, r: 0, vx: 0, vy: 0, sign: 1, }), App.rm ? 60 : 110);
+  }
+  undo() {
+    if (this.busy || !this.history.length) return; const h = this.history.pop();
+    this.i = h.idx; haptic('Selection: undo');
+    this.busy = true; this.sync(); const c = this.topEl(); const sign = h.yes ? 1 : -1;
+    c.style.opacity = 1; c.style.transition = 'none';
+    this.o.onUndo && this.o.onUndo(h.item, h.yes);
+    const upd = p => this.setPose(c, p.x, p.y, p.r);
+    const done = () => { this.busy = false; c.style.transform = ''; this.sync(); };
+    if (App.rm) { c.style.opacity = 0; tween({ from: { o: 0 }, to: { o: 1 }, dur: 200, onUpdate: p => c.style.opacity = p.o, onDone: done }); return; }
+    springTo({ from: { x: sign * 520, y: -60, r: sign * 22 }, to: { x: 0, y: 0, r: 0 }, spring: SPRING.arrive, onUpdate: upd, onDone: done });
+  }
+  peek(on) {
+    const c = this.topEl(); if (!c) return;
+    if (on) { if (!this.drag) return; this.drag.peek = true; haptic('Impact, soft: peek'); }
+    c.classList.toggle('peeking', on);
+    this.o.onPeek && this.o.onPeek(this.top, on);
+  }
+}
+
+const STR = {
+  en: {
+    title: 'Movie night', back: 'Movies', you: 'You', pass: 'Pass', watch: 'Would watch', undo: 'Undo',
+    stampYes: 'WATCH', stampNo: 'PASS', of: (a, b) => `${a}/${b}`,
+    matchBig: 'Everyone said yes', matchSmall: n => `${n}, all four of you`,
+    tonight: 'Watch it tonight', keepSwiping: 'Keep swiping',
+    tonightToast: n => `${n} is on for tonight at 21:00`,
+    peekHint: 'Let go to close', tapHint: 'Tap outside to close', where: 'Where to watch',
+    runtime: m => `${Math.floor(m / 60)} h ${m % 60} min`,
+    pendingYes: (names, w) => `${names} said yes too. Waiting on ${w}.`,
+    and: ' and ',
+    sumTitle: 'You’re through the deck', sumSub: (y, n) => `${y} yes, ${n} pass`,
+    sumMatches: 'Everyone said yes', sumNoMatch: 'No match yet. Keep an eye on this, the others are still going.',
+    sumAlmost: 'One away', sumAlmostSub: w => `Everyone but ${w}`,
+    sumWaiting: 'Still swiping', sumAllDone: 'Everyone has finished',
+    sumEnd: 'End for everyone', sumWatch: n => `Watch ${n} tonight`,
+  },
+  tr: {
+    title: 'Film gecesi', back: 'Filmler', you: 'Sen', pass: 'Geç', watch: 'İzlerim', undo: 'Geri al',
+    stampYes: 'İZLERİM', stampNo: 'GEÇ', of: (a, b) => `${a}/${b}`,
+    matchBig: 'Herkes evet dedi', matchSmall: n => `${n}, dördünüz de istiyorsunuz`,
+    tonight: 'Bu akşam bunu izleyelim', keepSwiping: 'Kaydırmaya devam',
+    tonightToast: n => `${n} bu akşam 21:00'de`,
+    peekHint: 'Bırakınca kapanır', tapHint: 'Kapatmak için dışarı dokun', where: 'Nereden izlenir',
+    runtime: m => `${Math.floor(m / 60)} sa ${m % 60} dk`,
+    pendingYes: (names, w) => `${names} da evet dedi. ${w} bekleniyor.`,
+    and: ' ile ',
+    sumTitle: 'Desteyi bitirdin', sumSub: (y, n) => `${y} evet, ${n} geç`,
+    sumMatches: 'Herkes evet dedi', sumNoMatch: 'Henüz eşleşme yok. Diğerleri hâlâ kaydırıyor, gözün burada olsun.',
+    sumAlmost: 'Bir kişi kaldı', sumAlmostSub: w => `${w} hariç herkes`,
+    sumWaiting: 'Hâlâ kaydırıyor', sumAllDone: 'Herkes bitirdi',
+    sumEnd: 'Herkes için bitir', sumWatch: n => `Bu akşam ${n}`,
+  },
+};
+
+// ---------- posters: drawn, not borrowed ----------
+function poster(f) {
+  const [b1, b2, ink, acc] = f.c, W = 690, H = 940; let m = '';
+  const R = (a, b) => a + Math.random() * (b - a);
+  switch (f.motif) {
+    case 'sun':
+      m = `<circle cx="345" cy="420" r="190" fill="${acc}"/>` + [0, 1, 2, 3, 4].map(i => `<rect x="0" y="${440 + i * 26}" width="690" height="${4 + i * 3}" fill="${b2}"/>`).join('') +
+        `<rect y="560" width="690" height="380" fill="${ink}"/>` + [0, 1, 2, 3, 4, 5].map(i => `<rect x="${250 - i * 12}" y="${590 + i * 34}" width="${190 + i * 24}" height="7" rx="3.5" fill="${acc}" opacity="${.7 - i * .1}"/>`).join('');
+      break;
+    case 'road':
+      m = `<circle cx="500" cy="250" r="64" fill="${acc}"/><circle cx="500" cy="250" r="110" fill="${acc}" opacity=".12"/>` +
+        Array.from({ length: 40 }, () => `<circle cx="${R(0, 690)}" cy="${R(60, 500)}" r="${R(1, 3)}" fill="#fff" opacity="${R(.3, .9)}"/>`).join('') +
+        `<path d="M0 580 L120 540 L260 570 L380 520 L520 560 L690 530 L690 940 L0 940Z" fill="${ink}"/><path d="M320 560 L370 560 L640 940 L50 940Z" fill="#000" opacity=".45"/>` +
+        [0, 1, 2, 3, 4].map(i => `<path d="M${342 - i * 2} ${600 + i * i * 22} l${4 + i * 3} 0 l${2 + i} ${20 + i * 10} l${-(8 + i * 5)} 0Z" fill="${acc}" opacity=".85"/>`).join('') +
+        `<circle cx="330" cy="585" r="5" fill="#ff5a4e"/><circle cx="356" cy="585" r="5" fill="#ff5a4e"/>`;
+      break;
+    case 'moons':
+      m = [[230, 380, 170, acc], [460, 320, 120, ink], [420, 560, 200, '#fff'], [180, 640, 90, ink], [560, 700, 70, acc]].map(([x, y, r, c], i) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" opacity="${i === 2 ? .55 : .9}" style="mix-blend-mode:multiply"/>`).join('');
+      break;
+    case 'orchard':
+      m = `<rect y="560" width="690" height="380" fill="${b2}"/>` + [0, 1, 2, 3].map(row => {
+        const y = 560 + row * row * 40 + row * 30, s = 26 + row * 22, n = 7 - row;
+        return Array.from({ length: n }, (_, i) => { const x = (i + .5) * 690 / n + (row % 2) * 20; return `<rect x="${x - s * .12}" y="${y - s * .2}" width="${s * .24}" height="${s * 1.1}" fill="${ink}"/><circle cx="${x}" cy="${y - s * .7}" r="${s}" fill="${ink}"/><circle cx="${x + s * .35}" cy="${y - s}" r="${s * .18}" fill="${acc}"/>`; }).join('');
+      }).join('');
+      break;
+    case 'grid':
+      m = `<defs><filter id="gl"><feGaussianBlur stdDeviation="30"/></filter></defs><circle cx="345" cy="420" r="170" fill="${acc}" filter="url(#gl)" opacity=".8"/><circle cx="345" cy="420" r="120" fill="${acc}"/>` +
+        `<rect y="520" width="690" height="420" fill="${ink}"/>` + Array.from({ length: 15 }, (_, i) => `<line x1="345" y1="520" x2="${-700 + i * 150}" y2="940" stroke="${acc}" stroke-width="2" opacity=".7"/>`).join('') +
+        [0, 1, 2, 3, 4, 5, 6].map(i => `<line x1="0" x2="690" y1="${520 + i * i * 9 + i * 8}" y2="${520 + i * i * 9 + i * 8}" stroke="${acc}" stroke-width="2" opacity=".7"/>`).join('');
+      break;
+    case 'bolt':
+      m = Array.from({ length: 14 * 19 }, (_, i) => { const x = (i % 14) * 52 + 10, y = Math.floor(i / 14) * 52 + 10; return `<circle cx="${x}" cy="${y}" r="${4 + 6 * Math.sin(x / 120 + y / 200) ** 2}" fill="${ink}" opacity=".18"/>`; }).join('') +
+        `<path d="M400 160 L220 520 L340 520 L260 820 L500 420 L370 420 L460 160Z" fill="${acc}" stroke="${ink}" stroke-width="10" stroke-linejoin="round"/>`;
+      break;
+    case 'leaves':
+      m = [[200, 300, -30, acc], [480, 260, 25, b2], [340, 520, 5, acc], [140, 660, -50, b2], [540, 640, 40, acc], [360, 820, -10, b2]].map(([x, y, r, c]) =>
+        `<g transform="translate(${x} ${y}) rotate(${r})"><ellipse rx="110" ry="190" fill="${c}" opacity=".9"/><path d="M0 -180 L0 180" stroke="${ink}" stroke-width="5"/>${[-1, 1].map(s => [-80, -20, 40, 100].map(yy => `<path d="M0 ${yy} L${s * 70} ${yy - 50}" stroke="${ink}" stroke-width="3"/>`).join('')).join('')}</g>`).join('') +
+        `<circle cx="560" cy="160" r="40" fill="#5b2a6e"/><circle cx="560" cy="160" r="40" fill="#8e44ad" opacity=".5"/>`;
+      break;
+    case 'peaks':
+      m = `<circle cx="480" cy="250" r="70" fill="${acc}"/><path d="M-50 700 L200 330 L400 640 L520 460 L740 760 L740 940 L-50 940Z" fill="${b2}"/><path d="M200 330 L250 405 L210 390 L180 420 L160 390Z" fill="#fff"/>` +
+        `<path d="M-50 800 L160 560 L330 760 L480 600 L740 860 L740 940 L-50 940Z" fill="${ink}" opacity=".85"/>`;
+      break;
+    case 'kites':
+      m = [[180, 260, acc, 0], [470, 200, '#FFC145', 1], [380, 420, '#5BC0BE', 2], [560, 380, acc, 3]].map(([x, y, c, i]) =>
+        `<path d="M${x} ${y - 60} L${x + 42} ${y} L${x} ${y + 70} L${x - 42} ${y}Z" fill="${c}"/><path d="M${x} ${y - 60} L${x} ${y + 70} M${x - 42} ${y} L${x + 42} ${y}" stroke="#fff" stroke-width="3" opacity=".7"/>` +
+        `<path d="M${x} ${y + 70} q 20 40 0 80 q -20 40 ${10 + i * 6} 90" fill="none" stroke="${ink}" stroke-width="3"/>`).join('') +
+        `<path d="M0 760 L0 700 L60 700 L60 660 L110 660 L110 720 L170 720 L170 640 L190 610 L210 640 L210 700 L280 700 L280 680 L330 680 L330 600 L345 560 L360 600 L360 690 L430 690 L430 650 L500 650 L500 710 L560 710 L560 670 L620 670 L620 720 L690 720 L690 940 L0 940Z" fill="${ink}"/>` +
+        `<rect y="800" width="690" height="140" fill="#2a6f97" opacity=".6"/>`;
+      break;
+    case 'train':
+      m = `<path d="M345 470 L690 940 L0 940Z" fill="${acc}" opacity=".10"/><path d="M330 480 L120 940 M360 480 L570 940" stroke="${acc}" stroke-width="5" opacity=".6"/>` +
+        [0, 1, 2, 3, 4, 5].map(i => `<rect x="${330 - i * 26 - i * i * 4}" y="${500 + i * i * 14 + i * 18}" width="${30 + i * 52 + i * i * 8}" height="${3 + i * 2}" fill="${acc}" opacity=".35"/>`).join('') +
+        `<defs><filter id="hl"><feGaussianBlur stdDeviation="14"/></filter></defs><circle cx="312" cy="450" r="30" fill="${acc}" filter="url(#hl)"/><circle cx="378" cy="450" r="30" fill="${acc}" filter="url(#hl)"/><circle cx="312" cy="450" r="12" fill="#fff"/><circle cx="378" cy="450" r="12" fill="#fff"/>`;
+      break;
+    case 'garden':
+      m = [[170, 640, 120], [400, 560, 160], [590, 680, 90]].map(([x, y, r]) =>
+        `<path d="M${x - r} ${y + 160} L${x - r} ${y} A${r} ${r} 0 0 1 ${x + r} ${y} L${x + r} ${y + 160}Z" fill="${acc}" opacity=".18" stroke="${acc}" stroke-width="5"/>` +
+        `<path d="M${x} ${y + 160} L${x} ${y - r * .2}" stroke="${acc}" stroke-width="4"/><path d="M${x - r * .4} ${y + 160} L${x - r * .4} ${y + r * .2}" stroke="${acc}" stroke-width="3"/>` +
+        `<circle cx="${x}" cy="${y - r * .25}" r="${r * .22}" fill="${acc}"/><circle cx="${x - r * .4}" cy="${y + r * .15}" r="${r * .14}" fill="#fff" opacity=".8"/>`).join('') + `<rect y="800" width="690" height="140" fill="${ink}"/>`;
+      break;
+    case 'window':
+      m = `<rect x="120" y="180" width="450" height="760" fill="${ink}"/>` + Array.from({ length: 6 * 9 }, (_, i) => {
+        const cx = i % 6, cy = Math.floor(i / 6), lit = (cx === 3 && cy === 4);
+        return `<rect x="${150 + cx * 70}" y="${220 + cy * 76}" width="44" height="50" rx="3" fill="${lit ? acc : '#1c2a4f'}" opacity="${lit ? 1 : .8}"/>`;
+      }).join('') + `<path d="M366 474 a8 8 0 1 1 0 .1Z M357 520 q9 -22 18 0Z" fill="${ink}"/><circle cx="550" cy="120" r="34" fill="#f4f1de" opacity=".9"/>`;
+      break;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b1}"/><stop offset="1" stop-color="${b2}"/></linearGradient>
+  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .14 0"/></filter></defs>
+  <rect width="${W}" height="${H}" fill="url(#bg)"/>${m}
+  <text x="345" y="${f.dark ? 120 : 120}" text-anchor="middle" font-family="Avenir Next Condensed, Futura, Helvetica Neue, Arial Narrow, sans-serif" font-weight="800" font-size="${f.title.length > 18 ? 46 : 60}" letter-spacing="3" fill="${f.tc || '#fff'}">${f.title.toUpperCase().replace('&', '&amp;')}</text>
+  <text x="345" y="905" text-anchor="middle" font-family="Avenir Next Condensed, Helvetica Neue, sans-serif" font-size="20" letter-spacing="6" fill="${f.tc || '#fff'}" opacity=".7">${f.year}</text>
+  <rect width="${W}" height="${H}" filter="url(#grain)"/></svg>`;
+  return `url('data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}')`;
+}
+
+const FILMS = [
+  { title: 'Salt & Copper', year: 2021, run: 108, rate: 7.6, motif: 'sun', c: ['#0E3B43', '#1F6F78', '#0B2A30', '#E8894A'], g: ['Drama', 'Dram'], w: ['On Netflix', "Netflix'te var"],
+    b: ['Two sisters run their late father’s fish shop for one summer and find out what he never told them.', 'İki kız kardeş, babalarından kalan balıkçıyı bir yaz boyunca işletir ve onun hiç anlatmadığı şeyleri öğrenir.'] },
+  { title: 'Gece Otobüsü', year: 2019, run: 97, rate: 7.1, motif: 'road', c: ['#1B1F4B', '#3A2C6B', '#0E1030', '#F6C453'], g: ['Road movie', 'Yol filmi'], w: ['On MUBI', "MUBI'de var"],
+    b: ['An overnight bus to İzmir, six strangers, and one suitcase nobody will claim.', 'İzmir’e giden bir gece otobüsü, altı yabancı ve kimsenin sahiplenmediği bir bavul.'] },
+  { title: 'Paper Moons', year: 2018, run: 101, rate: 6.8, motif: 'moons', c: ['#FBE3E6', '#F3B4C0', '#7A2E4A', '#FF6F91'], tc: '#7A2E4A', g: ['Comedy', 'Komedi'], w: ['Rent on Apple TV', "Apple TV'de kiralık"],
+    b: ['A wedding planner books three weddings on the same day. Hers is one of them.', 'Bir düğün organizatörü aynı güne üç düğün ayarlar. Biri de kendi düğünü.'] },
+  { title: 'The Quiet Orchard', year: 2020, run: 124, rate: 7.9, motif: 'orchard', c: ['#EFE9C2', '#C9C178', '#2F4A2A', '#E0A526'], tc: '#2F4A2A', g: ['Drama', 'Dram'], w: ['On Prime Video', "Prime Video'da var"],
+    b: ['A grandfather teaches his grandson to graft apple trees, one season at a time.', 'Bir dede, torununa elma ağacı aşılamayı mevsim mevsim öğretir.'] },
+  { title: 'Kites over Kadıköy', year: 2023, run: 94, rate: 7.4, motif: 'kites', c: ['#7FC8F8', '#FFE3B3', '#1E3A5F', '#F25C54'], g: ['Family', 'Aile'], w: ['On Netflix', "Netflix'te var"],
+    b: ['A neighbourhood kite contest, a grumpy champion, and a kid who builds hers from a shopping bag.', 'Mahallenin uçurtma yarışı, huysuz bir şampiyon ve uçurtmasını market poşetinden yapan bir kız.'] },
+  { title: 'Static', year: 2022, run: 113, rate: 6.9, motif: 'grid', c: ['#1A0B2E', '#3B1260', '#0A0418', '#22D3EE'], g: ['Sci-fi', 'Bilim kurgu'], w: ['On Disney+', "Disney+'ta var"],
+    b: ['A night-shift radio host starts getting calls from tomorrow.', 'Gece programı yapan bir radyocuya yarından telefonlar gelmeye başlar.'] },
+  { title: 'Grandma Goes Electric', year: 2019, run: 89, rate: 7.0, motif: 'bolt', c: ['#FFE066', '#FFB000', '#3A1F00', '#E63946'], tc: '#3A1F00', g: ['Comedy', 'Komedi'], w: ['On Netflix', "Netflix'te var"],
+    b: ['At 78, Nuran buys an electric guitar and joins her grandson’s band. He is not thrilled.', '78 yaşındaki Nuran elektro gitar alıp torununun grubuna girer. Torun pek memnun değil.'] },
+  { title: 'İncir Ağacının Altında', year: 2017, run: 116, rate: 8.1, motif: 'leaves', c: ['#2F3E2A', '#55704A', '#1A2416', '#C08457'], g: ['Drama', 'Dram'], w: ['On MUBI', "MUBI'de var"],
+    b: ['A family gathers under one fig tree for the last summer before the house is sold.', 'Ev satılmadan önceki son yaz, bir aile aynı incir ağacının altında toplanır.'] },
+  { title: 'Ice Road Hearts', year: 2020, run: 102, rate: 6.4, motif: 'peaks', c: ['#E4F0FA', '#9CC3E6', '#24476B', '#F7B32B'], tc: '#24476B', g: ['Romance', 'Romantik'], w: ['Rent on Apple TV', "Apple TV'de kiralık"],
+    b: ['Two rival truckers, one frozen road, and a snowstorm that will not let either of them win.', 'Rakip iki kamyoncu, donmuş bir yol ve ikisine de kazandırmayan bir kar fırtınası.'] },
+  { title: 'Last Train North', year: 2016, run: 109, rate: 7.3, motif: 'train', c: ['#140A0A', '#3B0D0D', '#050202', '#FFB347'], g: ['Thriller', 'Gerilim'], w: ['On Prime Video', "Prime Video'da var"],
+    b: ['A conductor has until the border to find out which passenger isn’t on the list.', 'Kondüktörün, listede olmayan yolcuyu bulmak için sınıra kadar vakti var.'] },
+  { title: 'The Glass Garden', year: 2024, run: 118, rate: 7.7, motif: 'garden', c: ['#0F3D33', '#1F6B5A', '#062019', '#B48CFF'], g: ['Fantasy', 'Fantastik'], w: ['On Disney+', "Disney+'ta var"],
+    b: ['In a greenhouse that keeps its own time, a botanist grows a flower that remembers.', 'Kendi saatinde yaşayan bir serada, bir botanikçi hatırlayan bir çiçek yetiştirir.'] },
+  { title: 'Small Hours', year: 2021, run: 99, rate: 7.5, motif: 'window', c: ['#0B1530', '#1C2D5A', '#050A18', '#FFCF6B'], g: ['Drama', 'Dram'], w: ['On Netflix', "Netflix'te var"],
+    b: ['Two neighbours who never sleep start leaving notes on the stairwell.', 'Hiç uyumayan iki komşu merdiven boşluğuna not bırakmaya başlar.'] },
+];
+FILMS.forEach((f, i) => { f.i = i; f.art = poster(f); });
+// what the others said: index -> set of member ids who said yes
+const OTHERS = HOUSE.filter(m => !m.you);
+const YES = { 0: ['ayse', 'elif'], 2: ['can'], 3: ['ayse', 'can', 'elif'].slice(0, 2), 4: ['ayse', 'can', 'elif'], 5: ['elif'], 6: ['ayse', 'can'], 7: ['ayse', 'can', 'elif'], 9: ['can', 'elif'], 10: ['ayse', 'elif'], 11: ['ayse', 'can', 'elif'] };
+const START = { ayse: 9, can: 5, elif: 12 };
+let prog, mine, matched, pendingSet, ticker;
+
+const L = () => App.lang === 'tr' ? 1 : 0;
+function cardHTML(f) {
+  return `<div class="art" style="background-image:${f.art}"></div>
+  <div class="stamp yes">${t('stampYes')}</div><div class="stamp no">${t('stampNo')}</div>
+  <div class="scrim"><div class="name">${f.title}</div>
+    <div class="facts"><span class="fact">${f.year}</span><span class="fact">${t('runtime', f.run)}</span><span class="fact">${IC.star}${f.rate.toFixed(1)}</span></div></div>
+  <button class="gbtn info" data-nodrag aria-label="Details">${IC.info}</button>`;
+}
+
+function renderMates() {
+  const total = FILMS.length, me = { ...HOUSE[0] };
+  const all = [{ m: me, n: deck ? deck.i : 0 }, ...OTHERS.map(m => ({ m, n: prog[m.id] }))];
+  $('#mates').innerHTML = all.map(({ m, n }) => {
+    const C = 2 * Math.PI * 15, off = C * (1 - n / total);
+    return `<div class="mate glass ${n >= total ? 'finished' : ''}" id="mate-${m.id}"><span class="ring"><svg viewBox="0 0 36 36"><circle class="track" cx="18" cy="18" r="15" fill="none" stroke-width="3"/><circle class="done" cx="18" cy="18" r="15" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg>${avatar(m, 26)}<span class="tick">${IC.check}</span></span>
+      <span class="who"><b>${m.you ? t('you') : m.name}</b><span>${t('of', n, total)}</span></span></div>`;
+  }).join('');
+}
+function updateMates() { // update in place, so the rings animate
+  const total = FILMS.length;
+  const all = [['me', deck.i], ...OTHERS.map(m => [m.id, prog[m.id]])];
+  for (const [id, n] of all) {
+    const el = $('#mate-' + id); if (!el) continue; const C = 2 * Math.PI * 15;
+    el.querySelector('circle.done').style.strokeDashoffset = C * (1 - n / total);
+    el.querySelector('.who span').textContent = t('of', n, total);
+    if (n >= total && !el.classList.contains('finished')) el.classList.add('finished');
+  }
+}
+
+let ambFlip = false;
+function setRoom(f) {
+  const a = $('#ambA'), b = $('#ambB'), on = ambFlip ? a : b, off = ambFlip ? b : a; ambFlip = !ambFlip;
+  if (!f) { on.classList.remove('on'); off.classList.remove('on'); return; }
+  const dark = App.scheme === 'dark', k = dark ? '99' : '55', k2 = dark ? '77' : '3a';
+  on.style.background = `radial-gradient(70% 42% at 50% 34%, ${f.c[3]}${k}, transparent 70%), radial-gradient(80% 45% at 50% 95%, ${f.c[1]}${k2}, transparent 70%)`;
+  on.classList.add('on'); off.classList.remove('on');
+}
+
+const deck = new Deck($('#deck'), {
+  items: FILMS, render: cardHTML,
+  onTop(f, i, n) {
+    $('#pos').textContent = f ? t('of', i + 1, n) : t('of', n, n);
+    setRoom(f); $('#undoBtn').disabled = i === 0;
+    if (prog) updateMates();
+  },
+  onDrag(p) { $('#edgeYes').style.opacity = Math.max(0, p) * .9; $('#edgeNo').style.opacity = Math.max(0, -p) * .9; },
+  onDecide(f, yes) {
+    mine[f.i] = yes; $('#undoBtn').disabled = false; hidePending();
+    if (!yes) return;
+    const said = YES[f.i] || [];
+    if (said.length === OTHERS.length) {
+      const behind = OTHERS.filter(m => prog[m.id] <= f.i);
+      if (!behind.length) showMatch(f);
+      else { pendingSet.add(f.i); showPending(OTHERS.filter(m => prog[m.id] > f.i).map(m => m.name), behind.map(m => m.name)); }
+    }
+  },
+  onUndo(f, yes) { delete mine[f.i]; matched.delete(f.i); pendingSet.delete(f.i); hidePending(); $('#summary').classList.remove('on'); showDeckChrome(true); },
+  onEnd() { if (mine) setTimeout(showSummary, 350); },
+  onPeek(f, on) { if (on) openPeek(f, false); else closePeek(); },
+  onTap(f) { openPeek(f, true); },
+});
+// the info button is a tap target that should not start a drag
+$('#deck').addEventListener('click', e => { if (e.target.closest('.info') && deck.top) openPeek(deck.top, true); });
+
+function openPeek(f, pinned) {
+  $('#peek').innerHTML = `<div class="grab"></div><h3>${f.title}</h3>
+    <div class="meta"><span class="chip">${f.year}</span><span class="chip">${IC.clock}${t('runtime', f.run)}</span><span class="chip" style="color:var(--amber)">${IC.star}<span style="color:var(--label)">${f.rate.toFixed(1)}</span></span><span class="chip">${f.g[L()]}</span></div>
+    <p>${f.b[L()]}</p>
+    <div class="row">${IC.play.replace('<svg', '<svg style="width:16px;height:16px;color:var(--ink)"')}<span><span class="sec">${t('where')}:</span> ${f.w[L()]}</span></div>
+    <div class="hint">${pinned ? t('tapHint') : t('peekHint')}</div>`;
+  $('#peek').classList.add('on'); $('#peekScrim').classList.add('on');
+}
+function closePeek() { $('#peek').classList.remove('on'); $('#peekScrim').classList.remove('on'); }
+$('#peekScrim').addEventListener('click', closePeek);
+
+let pendTimer;
+function showPending(yesNames, waitNames) {
+  const p = $('#pending'); p.textContent = t('pendingYes', yesNames.join(t('and')), waitNames.join(t('and')));
+  p.classList.add('on'); clearTimeout(pendTimer); pendTimer = setTimeout(hidePending, 3200);
+}
+function hidePending() { $('#pending').classList.remove('on'); }
+
+let matchQueue = [];
+function showMatch(f) {
+  if (matched.has(f.i)) return; matched.add(f.i);
+  if ($('#match').classList.contains('on')) { matchQueue.push(f); return; }
+  const M = $('#match'), hero = $('#matchHero'), faces = $('#matchFaces');
+  M.style.setProperty('--m1', f.c[3] + 'aa'); hero.style.backgroundImage = f.art;
+  $('#matchSmall').textContent = t('matchSmall', f.title); $('#matchTonight').textContent = t('tonight');
+  M.dataset.film = f.i;
+  const spots = [[-34, -26], [182, -34], [-40, 236], [190, 246]];
+  faces.innerHTML = HOUSE.map((m, i) => `<span style="position:absolute;left:${spots[i][0]}px;top:${spots[i][1]}px;transform:scale(0)" class="face">${avatar(m, 64)}<span class="yes-dot">${IC.check}</span></span>`).join('');
+  const words = $('.match .words'), acts = $('.match .acts');
+  M.classList.add('on'); haptic('Notification, success: everyone said yes');
+  if (App.rm) {
+    hero.style.transform = 'none'; $$('.face', faces).forEach(e => e.style.transform = 'none');
+    words.style.cssText = acts.style.cssText = 'opacity:1;transform:none'; return;
+  }
+  words.style.cssText = acts.style.cssText = 'opacity:0;transform:translateY(12px)';
+  springTo({ from: { s: .6, r: -6, o: 0 }, to: { s: 1, r: 0, o: 1 }, spring: SPRING.celebrate,
+    onUpdate: p => hero.style.transform = `scale(${p.s}) rotate(${p.r}deg)` });
+  $$('.face', faces).forEach((e, i) => setTimeout(() => springTo({ from: { s: 0 }, to: { s: 1 }, spring: SPRING.pop, onUpdate: p => e.style.transform = `scale(${p.s})` }), 180 + i * 70));
+  setTimeout(() => confetti($('.match canvas')), 120);
+  setTimeout(() => [words, acts].forEach((el, i) => setTimeout(() => {
+    el.style.transition = 'opacity .3s, transform .45s cubic-bezier(.22,1,.36,1)'; el.style.opacity = 1; el.style.transform = 'none';
+  }, i * 80)), 420);
+}
+function closeMatch() {
+  $('#match').classList.remove('on');
+  const next = matchQueue.shift(); if (next) { matched.delete(next.i); setTimeout(() => showMatch(next), 400); }
+}
+$('#matchKeep').addEventListener('click', closeMatch);
+$('#matchTonight').addEventListener('click', () => { const f = FILMS[+$('#match').dataset.film]; closeMatch(); toast(t('tonightToast', f.title)); });
+
+let toastT;
+function toast(s) { $('#toastText').textContent = s; $('#toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), 2800); }
+
+function showDeckChrome(on) { ['#answers', '#pos', '#mates'].forEach(s => $(s).style.display = on ? '' : 'none'); }
+function showSummary() {
+  if (deck.top) return;
+  showDeckChrome(false); setRoom(null);
+  const y = Object.values(mine).filter(Boolean).length, n = Object.values(mine).length - y;
+  const matches = FILMS.filter(f => mine[f.i] && (YES[f.i] || []).length === 3 && OTHERS.every(m => prog[m.id] > f.i));
+  const almost = FILMS.filter(f => mine[f.i] && (YES[f.i] || []).length === 2);
+  const still = OTHERS.filter(m => prog[m.id] < FILMS.length);
+  const shelf = (list, sub) => `<div class="shelf">${list.map(f => `<div class="p"><div class="img" style="background-image:${f.art}"></div><div class="n">${f.title}</div><div class="s">${sub(f)}</div></div>`).join('')}</div>`;
+  $('#summary').innerHTML = `
+    <div class="sum-head"><h2 class="t-title">${t('sumTitle')}</h2><p class="t-sub sec">${t('sumSub', y, n)}</p></div>
+    <div><h3 class="t-headline" style="margin:16px 4px 2px">${t('sumMatches')}</h3>${matches.length ? shelf(matches, f => `${f.year}, ${f.g[L()]}`) : `<p class="empty-note">${t('sumNoMatch')}</p>`}</div>
+    ${almost.length ? `<div><h3 class="t-headline" style="margin:8px 4px 2px">${t('sumAlmost')}</h3>${shelf(almost, f => t('sumAlmostSub', OTHERS.find(m => !(YES[f.i] || []).includes(m.id)).name))}</div>` : ''}
+    <div class="card sum-card"><h4>${still.length ? t('sumWaiting') : t('sumAllDone')}</h4>${OTHERS.map(m => `<div class="wait-row">${avatar(m, 28)}<span style="width:44px;font:600 14px -apple-system,system-ui">${m.name}</span><span class="bar"><i id="bar-${m.id}" style="width:${prog[m.id] / FILMS.length * 100}%"></i></span><span class="n" id="n-${m.id}">${t('of', prog[m.id], FILMS.length)}</span></div>`).join('')}</div>
+    <div class="sum-acts">${matches.length ? `<button class="pbtn" id="sumWatch">${IC.play}${t('sumWatch', matches[0].title)}</button>` : ''}<button class="sbtn" id="sumEnd">${t('sumEnd')}</button></div>`;
+  $('#summary').classList.add('on');
+  const w = $('#sumWatch'); if (w) w.onclick = () => toast(t('tonightToast', matches[0].title));
+  $('#sumEnd').onclick = () => toast(App.lang === 'tr' ? 'Tur herkes için bitti' : 'The round is over for everyone');
+}
+
+// the others keep swiping while you do
+function tick() {
+  const id = Math.random() < .6 ? 'can' : 'ayse';
+  if (prog[id] >= FILMS.length) return;
+  prog[id]++; updateMates();
+  if ($('#summary').classList.contains('on')) {
+    const b = $('#bar-' + id); if (b) { b.style.width = prog[id] / FILMS.length * 100 + '%'; $('#n-' + id).textContent = t('of', prog[id], FILMS.length); }
+  }
+  for (const i of [...pendingSet]) if (OTHERS.every(m => prog[m.id] > i)) { pendingSet.delete(i); if (!$('#summary').classList.contains('on')) showMatch(FILMS[i]); }
+}
+
+function start() {
+  prog = { ...START }; mine = {}; matched = new Set(); pendingSet = new Set(); matchQueue = [];
+  $('#summary').classList.remove('on'); $('#match').classList.remove('on'); showDeckChrome(true);
+  deck.reset(FILMS); renderMates(); updateMates();
+  clearInterval(ticker); ticker = setInterval(tick, 3400);
+}
+
+function paint() {
+  $$('.navbar .gbtn')[0].innerHTML = IC.back; $('#moreBtn').innerHTML = IC.more;
+  $('#undoBtn').innerHTML = IC.undo; $('#undoBtn').setAttribute('aria-label', t('undo'));
+  $('#noBtn').innerHTML = IC.x; $('#noBtn').setAttribute('aria-label', t('pass'));
+  $('#yesBtn').innerHTML = IC.heart; $('#yesBtn').setAttribute('aria-label', t('watch'));
+  if (prog) { renderMates(); updateMates(); }
+  deck.cards.forEach((c, idx) => { const f = deck.items[idx]; if (f && !c.classList.contains('peeking')) { const keepT = c.style.transform; c.innerHTML = cardHTML(f); c.style.transform = keepT; } });
+  if (deck.top) deck.o.onTop.call({}, deck.top, deck.i, deck.items.length);
+  if ($('#summary').classList.contains('on')) showSummary();
+}
+App.onCtl = (n) => { if (n === 'scheme' && deck.top) setRoom(deck.top); };
+onRerender(paint);
+$('#noBtn').onclick = () => deck.swipe(false);
+$('#yesBtn').onclick = () => deck.swipe(true);
+$('#undoBtn').onclick = () => deck.undo();
+addEventListener('keydown', e => { if (e.key === 'ArrowRight') deck.swipe(true); if (e.key === 'ArrowLeft') deck.swipe(false); if (e.key === 'Backspace' || (e.key === 'z' && (e.metaKey || e.ctrlKey))) deck.undo(); });
+$('#restart').onclick = start;
+$('#jumpMatch').onclick = () => { start(); for (let i = 0; i < 4; i++) { mine[i] = i % 2 === 0; deck.history.push({ item: FILMS[i], yes: mine[i], idx: i }); } deck.i = 4; deck.cards.forEach(c => c.remove()); deck.cards.clear(); deck.sync(); };
+$('#jumpEnd').onclick = () => { start(); FILMS.forEach((f, i) => { mine[i] = !!YES[i] && YES[i].length >= 2; deck.history.push({ item: f, yes: mine[i], idx: i }); }); prog.ayse = 11; deck.i = FILMS.length; deck.cards.forEach(c => c.remove()); deck.cards.clear(); deck.sync(); };
+
+mountChrome(); wireControls(); start(); fitPhone();
+</script>
+</body>
+</html>

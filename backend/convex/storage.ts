@@ -51,13 +51,17 @@ const refTable = v.union(
   v.literal("recipes"),
   v.literal("messages"),
   v.literal("issues"),
+  v.literal("issue_comments"),
   v.literal("reports"),
   v.literal("report_holds"),
+  v.literal("home_assets"),
+  v.literal("expenses"),
 );
 
 /** Every table with a `v.id("_storage")` field (schema.ts), plus the holds. */
 const REF_TABLES = [
-  "users", "tasks", "notes", "recipes", "messages", "issues", "reports", "report_holds",
+  "users", "tasks", "notes", "recipes", "messages", "issues", "issue_comments", "reports",
+  "report_holds", "home_assets", "expenses",
 ] as const;
 
 const pageResult = v.object({
@@ -110,6 +114,14 @@ export const refPage = internalQuery({
         }
         return { ids, continueCursor: p.continueCursor, isDone: p.isDone };
       }
+      case "issue_comments": {
+        const p = await ctx.db.query("issue_comments").paginate(opts);
+        for (const r of p.page) {
+          for (const id of r.photos ?? []) push(id);
+          for (const id of r.photo_thumbs ?? []) push(id);
+        }
+        return { ids, continueCursor: p.continueCursor, isDone: p.isDone };
+      }
       case "reports": {
         const p = await ctx.db.query("reports").paginate(opts);
         for (const r of p.page) {
@@ -118,9 +130,26 @@ export const refPage = internalQuery({
         }
         return { ids, continueCursor: p.continueCursor, isDone: p.isDone };
       }
+      case "expenses": {
+        // Receipt photos (2.1.0).
+        const p = await ctx.db.query("expenses").paginate(opts);
+        for (const r of p.page) {
+          for (const id of r.receipts ?? []) push(id);
+          for (const id of r.receipt_thumbs ?? []) push(id);
+        }
+        return { ids, continueCursor: p.continueCursor, isDone: p.isDone };
+      }
       case "report_holds": {
         const p = await ctx.db.query("report_holds").paginate(opts);
         for (const r of p.page) push(r.storage_id);
+        return { ids, continueCursor: p.continueCursor, isDone: p.isDone };
+      }
+      case "home_assets": {
+        const p = await ctx.db.query("home_assets").paginate(opts);
+        for (const r of p.page) {
+          for (const id of r.photos ?? []) push(id);
+          for (const id of r.photo_thumbs ?? []) push(id);
+        }
         return { ids, continueCursor: p.continueCursor, isDone: p.isDone };
       }
     }

@@ -72,6 +72,20 @@ public struct AppFeature: Sendable {
         /// The tabs were told to close what is open for the invite card.
         var inviteClosing = false
         var inviteCleared = false
+        /// The link of a full house whose card stepped aside for the paywall
+        /// ("Get Plus myself"): it comes back when the paywall closes, to look
+        /// again now that the person may have room to bring.
+        var inviteReturn: InviteReturn?
+
+        /// A full house's link waiting on the paywall it sent the person to.
+        struct InviteReturn: Equatable {
+            var token: String
+            var since: Date
+            /// The `houseSize` paywall was seen on screen: only its closing
+            /// brings the card back, never another paywall's.
+            var shown = false
+            static let lifetime: TimeInterval = 30 * 60
+        }
         public var nameAsk = NameAskFeature.State()
         /// "Later" on the name question, for this launch only: it asks again
         /// next launch until there is a name.
@@ -189,10 +203,13 @@ public struct AppFeature: Sendable {
         case releaseCheckFinished(ReleaseCheck)
         case updatePromptOpenTapped(URL)
         case updatePromptDismissed
+        /// A beat after the paywall left, so the card is not presented in the
+        /// action that dismisses a sheet.
+        case inviteReturnReady
     }
 
     private enum CancelID {
-        case authState, currentUser, deviceToken, deviceRegistration, foreground, restore, signOutWait, purchasesIdentity, pushTaps, joinDeadline, releaseCheck
+        case authState, currentUser, deviceToken, deviceRegistration, liveActivity, foreground, restore, signOutWait, purchasesIdentity, pushTaps, joinDeadline, releaseCheck, inviteReturn
     }
 
     @Dependency(\.auth) var authClient
@@ -200,6 +217,7 @@ public struct AppFeature: Sendable {
     @Dependency(\.date.now) var now
     @Dependency(\.push) var push
     @Dependency(\.devices) var devices
+    @Dependency(\.liveActivity) var liveActivity
     @Dependency(\.purchases) var purchases
     @Dependency(\.pro) var proClient
     @Dependency(\.calendarMirror) var calendarMirror
@@ -361,6 +379,11 @@ public struct AppFeature: Sendable {
                         // agreed to notifications. Registering does not prompt,
                         // but there is no point holding a token we cannot use.
                         listenForDeviceToken(onlyIfAlreadyAuthorized: true),
+
+                        // The tokens the server's Live Activities (shopping
+                        // trip, movie night, Tonight) are pushed through.
+                        .run { _ in await liveActivity.observe() }
+                            .cancellable(id: CancelID.liveActivity, cancelInFlight: true),
 
                         // A sign-out was parked on this restore (see
                         // `provisionalSignOutExpired`) and goes now, with the
@@ -714,6 +737,8 @@ public struct AppFeature: Sendable {
                 )
 
             case let .inviteLinkOpened(url):
+                // A tap on a Live Activity goes where the same news would.
+                if let tap = PushTap(liveURL: url) ?? PushTap(controlURL: url) { return .send(.pushTapped(tap)) }
                 guard let token = InviteLink.token(from: url) else { return .none }
                 let pending = PendingInvite(token: token, opened: now)
                 state.$pendingInviteRaw.withLock { $0 = pending.raw }
@@ -758,6 +783,42 @@ public struct AppFeature: Sendable {
             case .invite(.presented(.delegate(.proRequired))):
                 state.invite = nil
                 return .send(.main(.paywallRequested(.multipleHomes)))
+
+            case .invite(.presented(.delegate(.getPlusTapped))):
+                state.inviteReturn = state.invite.map { .init(token: $0.token, since: now) }
+                state.invite = nil
+                return .send(.main(.paywallRequested(.houseSize)))
+
+            case .main(.paywall(.presented(.task))):
+                if state.inviteReturn != nil, state.main?.paywall?.feature == .houseSize {
+                    state.inviteReturn?.shown = true
+                }
+                return .none
+
+            // Nothing drew the paywall: there is nothing to come back from.
+            case .main(.paywallNeverShown):
+                state.inviteReturn = nil
+                return .none
+
+            // The paywall that "Get Plus myself" opened has closed, bought or
+            // not: the card asks again, and says whatever is true now.
+            case .main(.paywall(.presented(.delegate(.dismiss)))), .main(.paywall(.dismiss)):
+                guard let pending = state.inviteReturn else { return .none }
+                guard pending.shown, now.timeIntervalSince(pending.since) < State.InviteReturn.lifetime else {
+                    state.inviteReturn = nil
+                    return .none
+                }
+                return .run { send in
+                    try await clock.sleep(for: .milliseconds(450))
+                    await send(.inviteReturnReady)
+                }
+                .cancellable(id: CancelID.inviteReturn, cancelInFlight: true)
+
+            case .inviteReturnReady:
+                guard let pending = state.inviteReturn else { return .none }
+                state.inviteReturn = nil
+                state.$pendingInviteRaw.withLock { $0 = PendingInvite(token: pending.token, opened: pending.since).raw }
+                return .none
 
             case .invite(.presented(.delegate(.dismissed))):
                 state.invite = nil
@@ -872,6 +933,7 @@ public struct AppFeature: Sendable {
         state.proCheckedFor = nil
         state.inviteClosing = false
         state.inviteCleared = false
+        state.inviteReturn = nil
         // The next account on this phone gets the tour. A person who already
         // has a home has it silently marked seen again (`updateOnboarding`).
         if clearCache { state.$hasCompletedOnboarding.withLock { $0 = false } }
@@ -932,7 +994,12 @@ public struct AppFeature: Sendable {
             // authorise as nobody, and the token belongs to whoever
             // signs in next.
             .cancel(id: CancelID.deviceRegistration),
+            .cancel(id: CancelID.liveActivity),
+            // Cards and tokens go whichever way the session ended (sign-out,
+            // a refused refresh, a deleted account); best effort.
+            .run { _ in await liveActivity.signedOut() },
             .cancel(id: CancelID.purchasesIdentity),
+            .cancel(id: CancelID.inviteReturn),
             // A tap waiting on a house, or on its way to the tabs, belonged to
             // the session that just ended.
             .cancel(id: PushTapCancel.delivery),

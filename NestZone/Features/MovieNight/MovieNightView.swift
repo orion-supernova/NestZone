@@ -6,10 +6,13 @@ public struct MovieNightView: View {
 
     @Environment(\.theme) private var theme
 
-    /// Bumped when the round's end screen has something agreed to show off.
-    @State private var celebration = 0
-    /// Bumped only when the match is yours to feel — see `swiped(_:isYes:)`
-    /// and `matchesChanged`.
+    /// The match being shown, if one is: the full moment or a quiet banner.
+    @State private var moment: MatchMoment?
+    /// The films the round had already agreed on when we last looked, so only
+    /// a new one is a moment. Nil until the round's first delivery, which is
+    /// what the screen opened on and not news.
+    @State private var knownMatches: Set<String>?
+    /// Bumped only when the match is yours to feel — see `matchesChanged`.
     @State private var matchFeel = 0
     /// When you last answered a card, so a match landing a moment later can be
     /// told apart from one somebody else's vote made.
@@ -36,12 +39,20 @@ public struct MovieNightView: View {
     public var body: some View {
         content
             .background(Backdrop(tint: theme.accent))
-            // Over the whole screen rather than the end-of-round grid, which
-            // arrives in the same breath as the burst it would have to catch.
-            .overlay { ConfettiBurst(trigger: celebration) }
-            .sensoryFeedback(.success, trigger: matchFeel)
-            .onChange(of: RoundEnd(isFinished: store.isDeckFinished, matches: store.matches.count)) {
-                matchesChanged(from: $0, to: $1)
+            // Over the whole screen, deck or end-of-round grid alike: a match
+            // is the house's, wherever you are in your own cards.
+            .overlay { matchOverlay }
+            // Not `.success`: the card that completed the match has just given one.
+            .sensoryFeedback(.impact(weight: .heavy), trigger: matchFeel)
+            .onAppear {
+                if store.detail != nil { knownMatches = Set(store.matches.map(\.externalID)) }
+            }
+            .onChange(of: store.poll?.id) {
+                knownMatches = nil
+                moment = nil
+            }
+            .onChange(of: MatchWatch(isLoaded: store.detail != nil, ids: store.matches.map(\.externalID))) {
+                matchesChanged($1)
             }
             .navigationTitle(Text(L10n.movienightTitle))
             .navigationBarTitleDisplayMode(.inline)
@@ -122,38 +133,103 @@ public struct MovieNightView: View {
                 position: store.position,
                 total: store.roundSize,
                 canUndo: store.canUndo,
+                style: Self.deckStyle,
+                fullBleed: true,
+                summary: { $0.label ?? "" },
+                tint: { item, pixels in
+                    guard let url = TMDbImageWidth.url(for: item.thumbnailURL, width: .w500) else { return nil }
+                    return await PosterTint.tint(for: url, pixels: pixels)
+                },
+                card: { MovieDeckCard(item: $0, size: $1, facts: store.facts[$0.externalID]) },
                 onSwipe: { item, isYes in swiped(item, isYes: isYes) },
                 onOpen: { store.send(.movieTapped($0)) },
                 onUndo: { store.send(.undoTapped) }
             )
+            // The top three cards ask for their details, once each.
+            .onChange(of: store.remaining.prefix(3).map(\.externalID), initial: true) { _, ids in
+                store.send(.cardsShown(ids))
+            }
         }
     }
 
-    /// Your answer to a card, and — when it was the last one and the household
-    /// already agrees on something — the moment that goes with finishing.
+    private static let deckStyle = DeckStyle(
+        yesStamp: L10n.movienightStampYes,
+        noStamp: L10n.movienightStampNo,
+        yesLabel: L10n.movienightWouldWatch,
+        noLabel: L10n.movienightPass,
+        positionLabel: { L10n.movienightPositionLabel($0, $1) }
+    )
+
+    /// Your answer to a card.
     private func swiped(_ item: PollItem, isYes: Bool) {
         store.send(.swiped(item, isYes: isYes))
         lastSwipeAt = .now
-        if store.isDeckFinished, !store.matches.isEmpty {
-            celebration += 1
-            matchFeel += 1
+    }
+
+    /// A film the household has just agreed on.
+    ///
+    /// Only one that lands while the round is on screen: the first delivery
+    /// is what the screen opened on, not a moment. Whoever's yes completed it
+    /// gets the whole thing and the haptic; a match somebody else's vote made
+    /// while you are mid-deck is a quiet banner, which does not take the card
+    /// out of your hand; and once your own deck is done there is nothing to
+    /// interrupt, so it is the whole moment for everyone, without the haptic,
+    /// because a phone should not tap its owner's hand for somebody else's vote.
+    private func matchesChanged(_ watch: MatchWatch) {
+        guard watch.isLoaded else { return }
+        let ids = Set(watch.ids)
+        defer { knownMatches = ids }
+        guard let known = knownMatches else { return }
+        guard let fresh = store.matches.first(where: { !known.contains($0.externalID) }) else { return }
+        let isOwn = lastSwipeAt.map { Date.now.timeIntervalSince($0) < 2 } ?? false
+        if isOwn { matchFeel += 1 }
+        withAnimation(Motion.arrive) {
+            moment = MatchMoment(item: fresh, isQuiet: !isOwn && !store.isDeckFinished)
         }
     }
 
-    /// A match landing on the end screen after it was already up.
-    ///
-    /// Opening the screen on a finished round is not the moment, and neither
-    /// is the round's first delivery, so both sides have to be finished. The
-    /// burst is for whoever is looking; the haptic only when your own last
-    /// answer, echoed back a moment later, is what made the match — a phone
-    /// should not tap its owner's hand for somebody else's vote.
-    private func matchesChanged(from old: RoundEnd, to new: RoundEnd) {
-        guard old.isFinished, new.isFinished, new.matches > old.matches else { return }
-        celebration += 1
-        if let lastSwipeAt, Date.now.timeIntervalSince(lastSwipeAt) < 2 {
-            matchFeel += 1
+    @ViewBuilder
+    private var matchOverlay: some View {
+        if let moment {
+            if moment.isQuiet {
+                MatchBanner(item: moment.item) {
+                    withAnimation(Motion.arrive) { self.moment = MatchMoment(item: moment.item, isQuiet: false) }
+                } onExpire: {
+                    withAnimation(Motion.exit) { self.moment = nil }
+                }
+                .id(moment.item.externalID)
+                .padding(.top, 8)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            } else {
+                ZStack {
+                    Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                    MatchReveal(
+                        art: RemoteImage(
+                            url: TMDbImageWidth.url(for: moment.item.thumbnailURL, width: .w500),
+                            targetSize: Self.revealSize
+                        ),
+                        artSize: Self.revealSize,
+                        title: moment.item.label ?? "",
+                        actions: {
+                            VStack(spacing: 10) {
+                                PrimaryButton(L10n.deckMatchOpenFilm, symbol: "film") {
+                                    store.send(.movieTapped(moment.item))
+                                    withAnimation(Motion.exit) { self.moment = nil }
+                                }
+                                SecondaryButton(L10n.deckMatchKeepSwiping) {
+                                    withAnimation(Motion.exit) { self.moment = nil }
+                                }
+                            }
+                        }
+                    )
+                }
+                .transition(.opacity)
+            }
         }
     }
+
+    private static let revealSize = CGSize(width: 210, height: 315)
 
     private var idle: some View {
         VStack(spacing: Metrics.sectionSpacing) {
@@ -278,162 +354,114 @@ public struct MovieNightView: View {
     }
 }
 
-/// What `MovieNightView` watches for the match moment: whether your deck is
-/// done, and how many films the household has agreed on.
-private struct RoundEnd: Equatable {
-    let isFinished: Bool
-    let matches: Int
+/// What `MovieNightView` watches for the match moment: whether the round has
+/// arrived, and the films the household has agreed on.
+private struct MatchWatch: Equatable {
+    let isLoaded: Bool
+    let ids: [String]
 }
 
-/// The card stack, and the controls that hover over it.
-///
-/// Only the top three cards are built. The old deck rendered every candidate —
-/// up to thirty full-size posters — behind the visible one.
-struct SwipeDeck: View {
-    let items: [PollItem]
-    /// Which card is on top, counting from one.
-    let position: Int
-    /// Every candidate in the round.
-    let total: Int
-    /// Whether there is a swipe to take back.
-    let canUndo: Bool
-    let onSwipe: (PollItem, Bool) -> Void
-    /// Opening a card rather than answering it. A yes or a no is a decision made
-    /// on a poster and a title alone; this is the way to the plot, the cast and
-    /// the rating before committing to either.
-    let onOpen: (PollItem) -> Void
-    let onUndo: () -> Void
+/// A match on show: the whole moment, or a banner that waits to be opened.
+private struct MatchMoment: Equatable {
+    let item: PollItem
+    let isQuiet: Bool
+}
 
-    /// Set by the hovering buttons. A tap has to leave the deck exactly the way
-    /// a drag does — the card owns its own offset, so the instruction is passed
-    /// down rather than the position being reached into.
-    @State private var command: Command?
-
-    struct Command: Equatable {
-        let id: String
-        let isYes: Bool
-    }
-
-    fileprivate static let visibleCards = 3
-    /// Height kept clear at the bottom for the floating controls.
-    fileprivate static let controlsRoom: CGFloat = 92
+/// A film card: the poster full-bleed and its title. More about the film is one
+/// tap away, which is what the glyph says.
+private struct MovieDeckCard: View {
+    let item: PollItem
+    let size: CGSize
+    /// Year, runtime, genres and rating, once they have arrived. The card is
+    /// complete without them.
+    let facts: MovieFacts?
 
     var body: some View {
-        GeometryReader { geometry in
-            let insets = geometry.safeAreaInsets
-            // Only the safe area itself, plus a hair. The counter hovers over
-            // the poster rather than being given a band of its own — reserving
-            // one costs about ninety points of card on a phone, which is most
-            // of the difference between a full-bleed deck and a stamp.
-            let topRoom = insets.top + 8
-            let bottomRoom = max(insets.bottom, 12) + Self.controlsRoom
-            let size = Self.poster(fitting: CGSize(
-                width: geometry.size.width - 32,
-                height: geometry.size.height - topRoom - bottomRoom
-            ))
+        ZStack(alignment: .bottom) {
+            RemoteImage(
+                url: TMDbImageWidth.url(for: item.thumbnailURL, width: .w500),
+                targetSize: size
+            )
+            .frame(width: size.width, height: size.height)
+            .clipped()
 
-            ZStack {
-                ForEach(
-                    Array(items.prefix(Self.visibleCards).enumerated().reversed()),
-                    id: \.element.id
-                ) { index, item in
-                    SwipeCard(
-                        item: item,
-                        size: size,
-                        command: $command,
-                        onSwipe: { isYes in onSwipe(item, isYes) },
-                        onOpen: { onOpen(item) }
-                    )
-                    // Cards behind peek out slightly, so the stack reads as a deck.
-                    .scaleEffect(1 - CGFloat(index) * 0.04)
-                    .offset(y: CGFloat(index) * 12)
-                    .zIndex(Double(Self.visibleCards - index))
-                    .allowsHitTesting(index == 0)
+            caption
+        }
+    }
+
+    /// The title, and the sign that the poster itself opens.
+    ///
+    /// A full-bleed card gives nothing away about being tappable, so the glyph
+    /// says it. The bar is drawn whether or not the candidate carries a title:
+    /// a card with no name is exactly the one worth opening.
+    private var caption: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.label ?? "")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                if let facts {
+                    HStack(spacing: 8) {
+                        if !facts.line.isEmpty { Text(verbatim: facts.line) }
+                        if let rating = facts.rating {
+                            Label { Text(verbatim: rating) } icon: { Image(systemName: "star.fill") }
+                        }
+                    }
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .lineLimit(1)
+                    // Arrives on its own, under a title that was already there.
+                    .transition(.opacity)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.top, topRoom)
-            .padding(.bottom, bottomRoom)
-            .animation(Motion.spring, value: items.map(\.id))
-            .overlay(alignment: .top) {
-                counter.padding(.top, insets.top + 6)
-            }
-            .overlay(alignment: .bottom) {
-                controls.padding(.bottom, max(insets.bottom, 12) + 12)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(Motion.fade, value: facts)
+
+            Image(systemName: "info.circle")
+                .font(.title3)
+                .foregroundStyle(.white.opacity(0.85))
         }
-        .ignoresSafeArea()
+        .padding(.horizontal, 18)
+        .padding(.bottom, 18)
+        .padding(.top, 48)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // A gradient rather than a flat black bar: the title stays readable
+        // over a bright poster without cutting a hard edge across the artwork.
+        .background(Palette.posterScrim)
     }
+}
 
-    /// Where you are in the round. A deck with no end in sight is the thing
-    /// that makes people stop swiping.
-    ///
-    /// Position over total, not what is left over what is left: the deck holds
-    /// only unanswered cards and shrinks as votes confirm, so counting down
-    /// with it moved both numbers at once. This one climbs to a total that
-    /// stays put.
-    private var counter: some View {
-        Text(L10n.movienightPosition(position, total))
-            .font(.footnote.weight(.semibold))
-            .monospacedDigit()
-            .contentTransition(.numericText())
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .glassEffect(.regular, in: .capsule)
-            .animation(Motion.spring, value: position)
-            .accessibilityLabel(Text(L10n.movienightPositionLabel(position, total)))
-            .accessibilityAddTraits(.updatesFrequently)
-    }
+/// A match somebody else's vote made while you are still swiping: a glass
+/// capsule that says so and leaves your card alone. Tap it for the whole
+/// moment; it goes by itself after a few seconds.
+private struct MatchBanner: View {
+    let item: PollItem
+    let onOpen: () -> Void
+    let onExpire: () -> Void
 
-    /// Tap targets for the same two answers the swipe gives.
-    ///
-    /// Not everyone discovers a drag gesture, and nobody should have to make
-    /// one to say no thirty times.
-    private var controls: some View {
-        GlassGroup(spacing: 10) {
-            HStack(spacing: 22) {
-                // Smaller, and first: taking a card back is the rarer thing to
-                // want, and it must not compete with the two answers for the
-                // thumb that is about to give one.
-                SwipeButton(
-                    symbol: "arrow.uturn.backward",
-                    tint: Palette.warning,
-                    label: L10n.movienightUndo,
-                    diameter: 52,
-                    isEnabled: canUndo
-                ) { onUndo() }
-
-                SwipeButton(
-                    symbol: "hand.thumbsdown.fill",
-                    tint: Palette.danger,
-                    label: L10n.movienightPass,
-                    isEnabled: !items.isEmpty
-                ) { fling(isYes: false) }
-
-                SwipeButton(
-                    symbol: "hand.thumbsup.fill",
-                    tint: Palette.success,
-                    label: L10n.movienightWouldWatch,
-                    isEnabled: !items.isEmpty
-                ) { fling(isYes: true) }
+    var body: some View {
+        Button(action: onOpen) {
+            VStack(spacing: 2) {
+                Text(L10n.deckMatchTitle)
+                    .font(.subheadline.weight(.bold))
+                Text(verbatim: item.label ?? "")
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryText)
+                    .lineLimit(1)
             }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 10)
+            .contentShape(.capsule)
         }
-    }
-
-    private func fling(isYes: Bool) {
-        guard let top = items.first else { return }
-        command = Command(id: top.id, isYes: isYes)
-    }
-
-    /// Fits a 2:3 poster into the space available, so a small phone gets a
-    /// shorter card rather than a cropped one.
-    fileprivate static func poster(fitting available: CGSize) -> CGSize {
-        let width = max(available.width, 0)
-        let height = max(available.height, 0)
-        let ratio: CGFloat = 3.0 / 2.0
-        return width * ratio <= height
-            ? CGSize(width: width, height: width * ratio)
-            : CGSize(width: min(height / ratio, width), height: height)
+        .buttonStyle(.pressable)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .padding(.top, 52)
+        .task {
+            try? await Task.sleep(for: .seconds(4))
+            onExpire()
+        }
     }
 }
 
@@ -450,14 +478,17 @@ private struct DeckSkeleton: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let size = SwipeDeck.poster(fitting: CGSize(
-                width: geometry.size.width - 32,
-                height: geometry.size.height - SwipeDeck.controlsRoom
-            ))
+            let size = DeckMetrics.card(
+                fitting: CGSize(
+                    width: geometry.size.width - 32,
+                    height: geometry.size.height - DeckMetrics.controlsRoom
+                ),
+                aspect: 1.5
+            )
 
             VStack(spacing: Metrics.sectionSpacing) {
                 ZStack {
-                    ForEach((0..<SwipeDeck.visibleCards).reversed(), id: \.self) { index in
+                    ForEach((0..<DeckMetrics.visibleCards).reversed(), id: \.self) { index in
                         RoundedRectangle(cornerRadius: 28, style: .continuous)
                             .fill(.quaternary)
                             .frame(width: size.width, height: size.height)
@@ -482,214 +513,6 @@ private struct DeckSkeleton: View {
         .transition(.opacity)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(message))
-    }
-}
-
-/// One of the two answers, as a floating glass button.
-private struct SwipeButton: View {
-    let symbol: String
-    let tint: Color
-    let label: LocalizedStringResource
-    var diameter: CGFloat = 68
-    /// Whether the button has anything to do. It owns how that looks rather
-    /// than leaving the caller to dim it, so every control in the row goes
-    /// inert the same way.
-    var isEnabled = true
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: diameter * 0.38, weight: .semibold))
-                // Grey, not a pale version of the tint. A washed-out orange
-                // still reads as orange — as the same button, rendered badly —
-                // where grey reads as a button with nothing behind it.
-                .foregroundStyle(isEnabled ? AnyShapeStyle(tint) : AnyShapeStyle(.tertiaryText))
-                .frame(width: diameter, height: diameter)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.pressable)
-        // The glass stops responding to touch as well as to taps: an
-        // interactive surface that lights up under a finger and then does
-        // nothing is worse than one that never offered.
-        .glassEffect(isEnabled ? .regular.interactive() : .regular, in: .circle)
-        .opacity(isEnabled ? 1 : 0.55)
-        .disabled(!isEnabled)
-        // Undo empties itself the moment it is used, so the change of state is
-        // the feedback for the tap. It should fade, not blink.
-        .animation(Motion.spring, value: isEnabled)
-        .accessibilityLabel(Text(label))
-    }
-}
-
-private struct SwipeCard: View {
-    let item: PollItem
-    let size: CGSize
-    @Binding var command: SwipeDeck.Command?
-    let onSwipe: (Bool) -> Void
-    let onOpen: () -> Void
-
-    @State private var offset: CGSize = .zero
-    @State private var isGone = false
-    /// Dragged past the threshold, so letting go now would answer. Set by the
-    /// finger alone, which is what lets the haptic key on it.
-    @State private var isArmed = false
-    /// Bumped each time a drag arms a side, so that side's stamp pops.
-    @State private var yesPops = 0
-    @State private var noPops = 0
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// How far the card must travel before the swipe counts.
-    private let threshold: CGFloat = 110
-
-    /// None under Reduce Motion: the card still follows the finger, which is
-    /// the person moving it, but it does not spin on its own.
-    private var rotation: Angle {
-        reduceMotion ? .zero : .degrees(Double(offset.width / 18))
-    }
-    private var yesOpacity: Double { Double(max(0, offset.width) / threshold) }
-    private var noOpacity: Double { Double(max(0, -offset.width) / threshold) }
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            RemoteImage(
-                url: TMDbImageWidth.url(for: item.thumbnailURL, width: .w500),
-                targetSize: size
-            )
-            .frame(width: size.width, height: size.height)
-            .clipped()
-
-            caption
-        }
-        .frame(width: size.width, height: size.height)
-        .clipShape(.rect(cornerRadius: 28, style: .continuous))
-        .shadow(color: .black.opacity(0.22), radius: 18, y: 10)
-        .overlay(alignment: .topLeading) { stamp(yes: true).opacity(yesOpacity) }
-        .overlay(alignment: .topTrailing) { stamp(yes: false).opacity(noOpacity) }
-        .offset(offset)
-        .rotationEffect(rotation)
-        // Under Reduce Motion the card does not fly off; it fades where it was
-        // let go.
-        .opacity(reduceMotion && isGone ? 0 : 1)
-        .gesture(
-            DragGesture()
-                .onChanged { value in
-                    offset = value.translation
-                    arm(value.translation.width)
-                }
-                .onEnded { value in
-                    if abs(value.translation.width) > threshold {
-                        depart(
-                            isYes: value.translation.width > 0,
-                            lift: value.translation.height
-                        )
-                    } else {
-                        isArmed = false
-                        withAnimation(Motion.spring) { offset = .zero }
-                    }
-                }
-        )
-        // A tap is not a swipe: the drag only engages once the finger has
-        // travelled, so lifting where you landed opens the film instead of
-        // answering for it.
-        .onTapGesture {
-            guard !isGone else { return }
-            onOpen()
-        }
-        // The hovering buttons speak to the top card through this, so a tap and
-        // a drag leave the deck by exactly the same path.
-        .onChange(of: command) { _, new in
-            guard let new, new.id == item.id, !isGone else { return }
-            command = nil
-            depart(isYes: new.isYes, lift: -40)
-        }
-        // The moment letting go would answer, once per crossing — the hand
-        // learns where the line is without looking for it.
-        .sensoryFeedback(.impact(weight: .medium), trigger: isArmed) { _, armed in armed }
-        // A card leaving taps once. A drag that already felt the line skips
-        // it: two of the same tap half a second apart read as one stutter.
-        .sensoryFeedback(.impact(weight: .medium), trigger: isGone) { [isArmed] _, gone in
-            gone && !isArmed
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(item.label ?? ""))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(Text(L10n.moviesDetailTitle))
-        // Activating the card does what tapping it does; the two answers stay
-        // on the rotor, where a drag cannot reach.
-        .accessibilityAction { onOpen() }
-        .accessibilityAction(named: Text(L10n.movienightWouldWatch)) { onSwipe(true) }
-        .accessibilityAction(named: Text(L10n.movienightPass)) { onSwipe(false) }
-    }
-
-    /// The title, and the sign that the poster itself opens.
-    ///
-    /// A full-bleed card gives nothing away about being tappable, so the glyph
-    /// says it. The bar is drawn whether or not the candidate carries a title —
-    /// a card with no name is exactly the one worth opening.
-    private var caption: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(item.label ?? "")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(.white)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            Image(systemName: "info.circle")
-                .font(.title3)
-                .foregroundStyle(.white.opacity(0.85))
-        }
-        .padding(.horizontal, 18)
-        .padding(.bottom, 18)
-        .padding(.top, 48)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        // A gradient rather than a flat black bar: the title stays readable
-        // over a bright poster without cutting a hard edge across the artwork.
-        .background(Palette.posterScrim)
-    }
-
-    /// Flings the card off in the direction of travel, then reports — so it
-    /// never snaps back before leaving.
-    private func depart(isYes: Bool, lift: CGFloat) {
-        if reduceMotion {
-            withAnimation(Motion.exit) { isGone = true }
-        } else {
-            withAnimation(.easeOut(duration: 0.24)) {
-                offset = CGSize(width: isYes ? 700 : -700, height: lift)
-                isGone = true
-            }
-        }
-        onSwipe(isYes)
-    }
-
-    /// Notes when a drag crosses the line in either direction. Arming pops
-    /// that side's stamp; drawing back under it disarms quietly.
-    private func arm(_ width: CGFloat) {
-        let armed = abs(width) > threshold
-        guard armed != isArmed else { return }
-        isArmed = armed
-        guard armed, !reduceMotion else { return }
-        if width > 0 { yesPops += 1 } else { noPops += 1 }
-    }
-
-    private func stamp(yes: Bool) -> some View {
-        Image(systemName: yes ? "hand.thumbsup.fill" : "hand.thumbsdown.fill")
-            .contentTransition(.symbolEffect(.replace))
-            .font(.system(size: 34, weight: .bold))
-            .foregroundStyle(.white)
-            .padding(14)
-            .background(yes ? Palette.success : Palette.danger, in: .circle)
-            // Stamped on as the line is crossed: in a size too big, then
-            // settling — `Motion.pop`'s spring, which keyframes need spelled
-            // as a `Spring`.
-            .keyframeAnimator(initialValue: CGFloat(1), trigger: yes ? yesPops : noPops) { mark, scale in
-                mark.scaleEffect(scale)
-            } keyframes: { _ in
-                MoveKeyframe(1.2)
-                SpringKeyframe(1, duration: 0.35, spring: .init(duration: 0.35, bounce: 0.5))
-            }
-            .padding(20)
     }
 }
 

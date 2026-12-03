@@ -20,6 +20,7 @@ public struct IssuePageFeature: Sendable {
         /// and reachable from Money only because money was spent on it.
         public var isGone = false
         @Presents public var alert: AlertState<Action.Alert>?
+        @Presents public var share: IssueShareFeature.State?
 
         public init(homeID: HomeID, currentUserID: UserID?, issueID: IssueID) {
             self.homeID = homeID
@@ -36,6 +37,7 @@ public struct IssuePageFeature: Sendable {
         case deleteFailed(AppError)
         case detail(IssueDetailFeature.Action)
         case alert(PresentationAction<Alert>)
+        case share(PresentationAction<IssueShareFeature.Action>)
         case delegate(Delegate)
 
         public enum Alert: Equatable {}
@@ -43,6 +45,7 @@ public struct IssuePageFeature: Sendable {
         public enum Delegate: Equatable {
             case openEvent(EventID, CalendarDay)
             case openShoppingList
+            case openAsset(AssetID)
         }
     }
 
@@ -128,11 +131,23 @@ public struct IssuePageFeature: Sendable {
             case .detail(.delegate(.openShoppingList)):
                 return .send(.delegate(.openShoppingList))
 
-            case .detail, .alert, .delegate:
+            case let .detail(.delegate(.openAsset(id))):
+                return .send(.delegate(.openAsset(id)))
+
+            case let .detail(.delegate(.shareRequested(id))):
+                guard let issue = state.detail?.current, issue.id == id, issue.isOpen else { return .none }
+                state.share = IssueShareFeature.State(
+                    homeID: state.homeID,
+                    items: [.init(id: issue.id, title: issue.title)]
+                )
+                return .none
+
+            case .detail, .alert, .share, .delegate:
                 return .none
             }
         }
         .ifLet(\.detail, action: \.detail) { IssueDetailFeature() }
         .ifLet(\.$alert, action: \.alert)
+        .ifLet(\.$share, action: \.share) { IssueShareFeature() }
     }
 }

@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="en" data-scheme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipes: list, detail, cooking</title>
+<style>
+/* ---------- the page around the phone (the house docs' quiet ground) ---------- */
+:root{--pg:#f4f2f8;--pg-card:#ffffffd9;--pg-ink:#17121f;--pg-muted:#5f596b;--pg-line:#0000000f;--pg-acc:#7B38ED;--pg-accbg:#7C3AED1a}
+html[data-scheme="dark"]{--pg:#0f0c16;--pg-card:#1b1724d9;--pg-ink:#f3f0f8;--pg-muted:#a39cb2;--pg-line:#ffffff14;--pg-acc:#B792F5;--pg-accbg:#B792F522}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--pg);color:var(--pg-ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.page{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:100vh}
+.stage{position:sticky;top:0;height:100vh;display:grid;place-items:center;overflow:hidden}
+.panel{padding:28px 28px 64px;border-left:1px solid var(--pg-line);max-height:100vh;overflow:auto}
+.panel h1{font:700 26px/1.2 ui-rounded,"SF Pro Rounded",-apple-system,system-ui;margin:0 0 6px;letter-spacing:-.01em}
+.panel h2{font:700 17px/1.3 ui-rounded,"SF Pro Rounded",-apple-system,system-ui;margin:28px 0 8px}
+.panel p{margin:0 0 10px;color:var(--pg-muted);max-width:60ch}
+.panel a{color:var(--pg-acc)}
+.panel ul{padding-left:18px;margin:6px 0 10px;color:var(--pg-muted)} .panel li{margin:4px 0}
+.panel b{color:var(--pg-ink)}
+.ctl-row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.seg-ctl{display:inline-flex;background:var(--pg-line);border-radius:999px;padding:3px}
+.seg-ctl button{all:unset;cursor:pointer;padding:5px 12px;border-radius:999px;font:600 13px -apple-system,system-ui;color:var(--pg-muted)}
+.seg-ctl button[aria-pressed="true"]{background:var(--pg-card);color:var(--pg-ink);box-shadow:0 1px 3px #0000001f}
+.seg-ctl button:focus-visible,.pg-btn:focus-visible{outline:2px solid var(--pg-acc);outline-offset:2px}
+.pg-btn{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;font:600 13px -apple-system,system-ui;background:var(--pg-accbg);color:var(--pg-acc)}
+.spec{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.spec td{padding:6px 0;border-top:1px solid var(--pg-line);vertical-align:top}
+.spec td:first-child{color:var(--pg-muted);padding-right:10px;width:42%}
+.spec code,.panel code{font:12px ui-monospace,Menlo,monospace;background:var(--pg-line);padding:1px 5px;border-radius:5px;color:var(--pg-ink)}
+.haptics{list-style:none;padding:0!important;margin:6px 0 0!important;min-height:120px}
+.haptics li{font-size:13px;display:flex;gap:8px;align-items:center;animation:hlog .25s ease-out}
+.haptics li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--pg-acc);flex:none}
+.haptics li:not(:first-child){opacity:.55}
+@keyframes hlog{from{transform:translateX(-6px);opacity:0}}
+@media (max-width:900px){.page{grid-template-columns:1fr}.stage{position:relative;height:auto;padding:20px 0}.panel{border-left:0;max-height:none}}
+
+/* ---------- the phone ---------- */
+.device{width:421px;height:880px;border-radius:68px;background:linear-gradient(145deg,#3a3a3f,#1b1b1e 40%,#2b2b30);padding:14px;box-shadow:0 0 0 1.5px #55555c inset,0 30px 80px -20px #0000006b,0 8px 24px #00000033;transform-origin:center;flex:none}
+.screen{position:relative;width:393px;height:852px;border-radius:55px;overflow:hidden;background:var(--bg);color:var(--label);font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;font-size:17px;line-height:1.29;isolation:isolate;user-select:none;-webkit-user-select:none}
+.island{position:absolute;top:11px;left:50%;width:126px;height:37px;margin-left:-63px;border-radius:20px;background:#000;z-index:100}
+.statusbar{position:absolute;inset:0 0 auto;height:54px;display:flex;justify-content:space-between;align-items:center;padding:6px 34px 0 50px;font:600 17px -apple-system,system-ui;z-index:99;color:var(--label);pointer-events:none}
+.statusbar.on-dark{color:#fff}
+.statusbar .icons{display:flex;gap:6px;align-items:center}
+.statusbar svg{height:12px;fill:currentColor}
+.home-ind{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:var(--label);opacity:.85;z-index:99;pointer-events:none}
+
+/* the screen's own tokens: NestZone's Palette, Basic theme */
+.screen{
+  --bg:#FFFFFF;--grouped:#F2F2F7;--label:#000;--label2:#52525A;--label3:#66666E;
+  --accent:#7C3AED;--accent-fill:#7C3AED;--ink:#7B38ED;--support:#4F46E5;--amber:#F59E0B;
+  --yes:#15803D;--no:#B91C1C;--yes-text:#15803D;--no-text:#B91C1C;
+  --glass:rgba(255,255,255,.58);--glass-brd:rgba(255,255,255,.8);--glass-hi:rgba(255,255,255,.65);--glass-sh:0 8px 28px rgba(20,10,40,.10);
+  --wash:rgba(255,255,255,.72);--sep:rgba(60,60,67,.16);--accessory:rgba(0,0,0,.48);--inset:rgba(0,0,0,.06);
+  --dim:rgba(0,0,0,.32);--wash-a:.11;
+}
+html[data-scheme="dark"] .screen{
+  --bg:#000;--grouped:#1C1C1E;--label:#fff;--label2:#C8C8D0;--label3:#B2B2BA;
+  --ink:#B792F5;--yes-text:#4ADE80;--no-text:#FCA5A5;
+  --glass:rgba(40,38,48,.52);--glass-brd:rgba(255,255,255,.14);--glass-hi:rgba(255,255,255,.10);--glass-sh:0 8px 28px rgba(0,0,0,.4);
+  --wash:rgba(18,15,26,.72);--sep:rgba(84,84,88,.5);--accessory:rgba(255,255,255,.6);--inset:rgba(255,255,255,.10);
+  --dim:rgba(0,0,0,.5);--wash-a:.20;
+}
+.backdrop{position:absolute;inset:0;background:linear-gradient(to bottom,color-mix(in srgb,var(--accent) calc(var(--wash-a)*100%),transparent),transparent 50%),var(--bg);z-index:-2}
+
+/* type: the system's text styles */
+.t-large{font:700 34px/41px ui-rounded,"SF Pro Rounded",-apple-system,system-ui;letter-spacing:.01em}
+.t-title{font:700 28px/34px ui-rounded,"SF Pro Rounded",-apple-system,system-ui}
+.t-title2{font:700 22px/28px ui-rounded,"SF Pro Rounded",-apple-system,system-ui}
+.t-title3{font:600 20px/25px -apple-system,system-ui}
+.t-headline{font:600 17px/22px -apple-system,system-ui}
+.t-body{font:400 17px/22px -apple-system,system-ui}
+.t-callout{font:400 16px/21px -apple-system,system-ui}
+.t-sub{font:400 15px/20px -apple-system,system-ui}
+.t-foot{font:400 13px/18px -apple-system,system-ui}
+.t-cap{font:400 12px/16px -apple-system,system-ui}
+.t-cap2{font:400 11px/13px -apple-system,system-ui}
+.sec{color:var(--label2)} .ter{color:var(--label3)} .ink{color:var(--ink)}
+.rounded{font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui}
+
+/* Liquid Glass, as close as CSS gets: blur, saturation, a lit rim */
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);border:.5px solid var(--glass-brd);box-shadow:inset 0 1px 0 var(--glass-hi),var(--glass-sh)}
+.card{background:var(--wash);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);border:.5px solid var(--glass-brd);border-radius:20px;box-shadow:inset 0 1px 0 var(--glass-hi),var(--glass-sh)}
+.gbtn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-grid;place-items:center;border-radius:999px;color:var(--label);transition:transform .18s cubic-bezier(.3,1.4,.5,1)}
+.gbtn:active{transform:scale(.92)}
+.gbtn:focus-visible,.pbtn:focus-visible,.sbtn:focus-visible,.tap:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.circle{width:44px;height:44px}
+.gbtn svg{width:20px;height:20px}
+.pbtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;height:50px;padding:0 22px;border-radius:999px;background:var(--accent-fill);color:#fff;font:600 17px -apple-system,system-ui;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 16px color-mix(in srgb,var(--accent) 35%,transparent);transition:transform .18s cubic-bezier(.3,1.4,.5,1)}
+.pbtn:active,.sbtn:active{transform:scale(.96)}
+.sbtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;height:50px;padding:0 22px;border-radius:999px;color:var(--ink);font:600 17px -apple-system,system-ui;transition:transform .18s cubic-bezier(.3,1.4,.5,1)}
+.pbtn svg,.sbtn svg{width:18px;height:18px}
+.tap{cursor:pointer}
+.plus-tag{display:inline-block;font:800 11px/1 -apple-system,system-ui;letter-spacing:.06em;padding:3px 6px;border-radius:999px;color:var(--ink);background:color-mix(in srgb,var(--accent) 14%,transparent);vertical-align:2px}
+
+/* the top bar of a pushed screen */
+.navbar{position:absolute;top:54px;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;z-index:20}
+.navbar .ttl{position:absolute;left:0;right:0;text-align:center;font:600 17px -apple-system,system-ui;pointer-events:none}
+
+/* avatars: initials on the member's tint */
+.av{display:inline-grid;place-items:center;border-radius:50%;color:#fff;font:600 13px ui-rounded,-apple-system,system-ui;flex:none;box-shadow:0 0 0 2px var(--bg)}
+
+/* a stamp-like pop that matches Motion.pop (spring duration .35, bounce .5) */
+@keyframes pop{0%{transform:scale(1.2)}40%{transform:scale(.94)}70%{transform:scale(1.03)}100%{transform:scale(1)}}
+@keyframes rise{from{transform:translateY(14px);opacity:0}}
+.rm *{scroll-behavior:auto!important}
+.toast{position:absolute;left:16px;right:16px;bottom:34px;z-index:60;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:20px;transform:translateY(140%);opacity:0;transition:transform .45s cubic-bezier(.2,.9,.25,1),opacity .2s}
+.toast.on{transform:none;opacity:1}
+.rm .toast{transition:opacity .2s;transform:none}
+.toast .grow{flex:1}
+.toast button{all:unset;cursor:pointer;color:var(--ink);font:600 15px -apple-system,system-ui}
+
+/* ---------- views and pushes ---------- */
+.view{position:absolute;inset:0;background:var(--bg);overflow:hidden;transition:transform .45s cubic-bezier(.32,.72,0,1),opacity .3s}
+.view.off-right{transform:translateX(100%)} .view.off-left{transform:translateX(-28%)}
+.view.under::after{content:"";position:absolute;inset:0;background:#000;opacity:.12;pointer-events:none}
+.rm .view{transition:opacity .25s}.rm .view.off-right,.rm .view.off-left{transform:none;opacity:0;pointer-events:none}
+.scroller{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain}
+.scroller::-webkit-scrollbar{display:none}
+/* list */
+.lhead{position:absolute;top:0;left:0;right:0;z-index:20;padding:58px 16px 10px 20px;transition:background .2s}
+.lhead.scrolled{background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);box-shadow:0 .5px 0 var(--sep)}
+.segwords{display:flex;align-items:baseline;gap:10px}
+.segwords span{font:700 17px/22px ui-rounded,"SF Pro Rounded",-apple-system,system-ui;color:var(--label3);opacity:.7}
+.segwords span.on{color:var(--label);opacity:1;font-size:26px;line-height:34px}
+.lhead .bar{position:absolute;right:16px;top:58px;display:flex;gap:8px}
+.lhead .bar .add{color:var(--ink)}
+.inner{display:flex;justify-content:center;margin-top:10px}
+.iswitch{position:relative;display:flex;padding:3px;border-radius:999px}
+.iswitch button{all:unset;cursor:pointer;position:relative;z-index:1;width:92px;text-align:center;padding:6px 0;font:600 13px -apple-system,system-ui;color:var(--label);transition:color .2s}
+.iswitch button[aria-selected="true"]{color:#fff}
+.iswitch .pill{position:absolute;top:3px;bottom:3px;left:3px;width:92px;border-radius:999px;background:var(--accent-fill);transition:transform .38s cubic-bezier(.3,1.3,.5,1)}
+.rm .iswitch .pill{transition:transform .2s ease}
+.lbody{padding:166px 16px 120px}
+.tonight{position:relative;height:270px;border-radius:28px;overflow:hidden;cursor:pointer;box-shadow:0 16px 32px -14px rgba(0,0,0,.45);transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
+.tonight:active{transform:scale(.98)}
+.tonight .art,.rc .art{position:absolute;inset:0;background-size:cover;background-position:center}
+.tonight .scrim{position:absolute;inset:auto 0 0;padding:70px 20px 18px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff}
+.tonight .scrim small{font:600 13px -apple-system,system-ui;opacity:.9;display:flex;gap:6px;align-items:center}
+.tonight .scrim b{display:block;font:700 30px/34px ui-rounded,"SF Pro Rounded",-apple-system,system-ui;margin-top:2px}
+.tonight .scrim span{font:400 15px -apple-system,system-ui;opacity:.9}
+.shead{display:flex;align-items:baseline;justify-content:space-between;margin:26px 4px 10px}
+.shead h3{margin:0;font:700 20px/25px ui-rounded,"SF Pro Rounded",-apple-system,system-ui}
+.shead span{font:400 15px -apple-system,system-ui;color:var(--ink)}
+.row{display:flex;gap:12px;overflow-x:auto;margin:0 -16px;padding:0 16px 8px;scrollbar-width:none}
+.rc{flex:none;cursor:pointer;transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
+.rc:active{transform:scale(.97)}
+.rc .ph{position:relative;border-radius:22px;overflow:hidden;box-shadow:0 10px 22px -12px rgba(0,0,0,.45)}
+.rc .n{font:600 15px/19px -apple-system,system-ui;margin-top:8px}
+.rc .m{font:400 13px/17px -apple-system,system-ui;color:var(--label2)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}
+.grid .col{display:flex;flex-direction:column;gap:14px}
+.tabbar{position:absolute;left:16px;right:16px;bottom:22px;height:62px;border-radius:31px;display:flex;justify-content:space-around;align-items:center;z-index:30;padding:0 6px}
+.tabbar span{display:flex;flex-direction:column;align-items:center;gap:2px;font:500 10px -apple-system,system-ui;color:var(--label);width:64px;padding:6px 0;border-radius:24px}
+.tabbar span svg{width:22px;height:22px}
+.tabbar span.on{color:var(--ink);background:var(--inset)}
+/* detail */
+.hero{position:relative;height:440px;overflow:hidden}
+.hero .art{position:absolute;inset:-40px 0 0;background-size:cover;background-position:center;will-change:transform}
+.dnav{position:absolute;top:54px;left:0;right:0;height:52px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;z-index:20}
+.dnavbg{position:absolute;inset:0 0 auto;height:106px;z-index:19;opacity:0;pointer-events:none}
+.dnav .ttl{position:absolute;left:70px;right:70px;text-align:center;font:600 17px -apple-system,system-ui;opacity:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dnav .gbtn.onphoto{color:#fff;background:rgba(0,0,0,.18);border-color:rgba(255,255,255,.25)}
+.sheetc{position:relative;margin-top:-30px;border-radius:30px 30px 0 0;background:var(--bg);padding:24px 20px 140px}
+.sheetc h1{margin:0}
+.byline{display:flex;align-items:center;gap:8px;margin-top:8px;font:400 15px -apple-system,system-ui;color:var(--label2)}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+.fact{border-radius:14px;padding:12px 10px;text-align:center}
+.fact svg{width:18px;height:18px;color:var(--ink)}
+.fact b{display:block;font:600 17px ui-rounded,-apple-system,system-ui;margin-top:2px;font-variant-numeric:tabular-nums}
+.fact span{font:400 12px -apple-system,system-ui;color:var(--label2)}
+.serves{display:flex;align-items:center;justify-content:space-between;margin-top:22px}
+.serves .lbl b{display:block;font:600 17px -apple-system,system-ui}
+.serves .lbl span{font:400 13px -apple-system,system-ui;color:var(--label2)}
+.stepper{display:flex;align-items:center;border-radius:999px;padding:3px}
+.stepper button{all:unset;cursor:pointer;width:40px;height:36px;display:grid;place-items:center;border-radius:999px;color:var(--ink)}
+.stepper button:active{background:var(--inset)}
+.stepper button svg{width:16px;height:16px}
+.stepper output{width:34px;text-align:center;font:700 20px ui-rounded,-apple-system,system-ui;font-variant-numeric:tabular-nums}
+.stepper output.bump{animation:pop .35s}
+.ings{margin-top:14px;border-radius:20px;overflow:hidden}
+.ing{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;border-top:.5px solid var(--sep)}
+.ing:first-child{border-top:0}
+.box{width:24px;height:24px;border-radius:50%;border:2px solid var(--accessory);display:grid;place-items:center;flex:none;transition:background .2s,border-color .2s}
+.box svg{width:14px;height:14px;color:#fff;transform:scale(0);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.ing.have .box{background:var(--yes);border-color:var(--yes)} .ing.have .box svg{transform:scale(1)}
+.ing .q{font:600 16px ui-rounded,-apple-system,system-ui;font-variant-numeric:tabular-nums;min-width:74px;color:var(--ink)}
+.ing .nm{font:400 16px/21px -apple-system,system-ui;flex:1}
+.ing.have .q,.ing.have .nm{color:var(--label3)}
+.ing .lack{font:500 12px -apple-system,system-ui;color:var(--label2)}
+.addmiss{margin-top:12px;width:100%}
+.steps{list-style:none;padding:0;margin:12px 0 0;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:14px;padding:10px 0;font:400 16px/23px -apple-system,system-ui}
+.steps li::before{content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink);font:700 14px/28px ui-rounded,-apple-system,system-ui;text-align:center}
+.tchip{display:inline-flex;align-items:center;gap:3px;padding:0 7px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink);font-weight:600;white-space:nowrap}
+.tchip svg{width:13px;height:13px}
+.startbar{position:absolute;left:20px;right:20px;bottom:30px;z-index:25}
+.startbar .pbtn{width:100%;height:56px;font-size:18px}
+/* cooking */
+.cook{position:absolute;inset:0;z-index:70;background:var(--bg);transform:translateY(100%);transition:transform .5s cubic-bezier(.32,.72,0,1)}
+.cook.on{transform:none}
+.rm .cook{transform:none;opacity:0;pointer-events:none;transition:opacity .25s}.rm .cook.on{opacity:1;pointer-events:auto}
+.cook .tint{position:absolute;inset:0;pointer-events:none}
+.ctop{position:absolute;top:54px;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;z-index:5}
+.ctop .ttl{font:600 17px -apple-system,system-ui}
+.awake{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 10px;border-radius:999px;font:600 12px -apple-system,system-ui;color:var(--label2)}
+.awake svg{width:15px;height:15px;color:var(--amber)}
+.progress{position:absolute;top:112px;left:20px;right:20px;display:flex;gap:5px;z-index:5}
+.progress i{flex:1;height:5px;border-radius:3px;background:var(--inset);overflow:hidden;position:relative}
+.progress i::after{content:"";position:absolute;inset:0;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .55s cubic-bezier(.22,1,.36,1)}
+.progress i.done::after{transform:scaleX(1)}
+.pills{position:absolute;top:126px;left:16px;right:16px;display:flex;gap:8px;z-index:6;height:40px;align-items:center}
+.tpill{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px 0 5px;border-radius:999px;font:600 14px ui-rounded,-apple-system,system-ui;font-variant-numeric:tabular-nums;animation:rise .35s cubic-bezier(.22,1,.36,1)}
+.tpill svg{width:24px;height:24px;transform:rotate(-90deg)}
+.tpill.done{background:var(--accent-fill);color:#fff;animation:pop .35s}
+.pager{position:absolute;top:170px;bottom:120px;left:0;right:0;overflow:hidden;touch-action:pan-y}
+.track{position:absolute;top:0;bottom:0;left:0;display:flex;will-change:transform}
+.pg{width:393px;flex:none;padding:6px 26px 0;position:relative;overflow-y:auto;scrollbar-width:none}
+.pg .lab{font:600 15px -apple-system,system-ui;color:var(--label2)}
+.pg .big{font:600 30px/38px ui-rounded,"SF Pro Rounded",-apple-system,system-ui;margin:8px 0 0;letter-spacing:-.005em;text-wrap:pretty}
+.pg .big .tok{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:0 10px;border-radius:12px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink);white-space:nowrap}
+.pg .big .tok svg{width:22px;height:22px}
+.pg .big .tok.running{background:var(--accent-fill);color:#fff}
+.uses{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.uses span{padding:6px 11px;border-radius:999px;background:var(--inset);font:500 14px -apple-system,system-ui}
+.uses span b{font-weight:700;font-family:ui-rounded,-apple-system,system-ui;color:var(--ink);margin-right:4px}
+.ring{display:flex;flex-direction:column;align-items:center;margin-top:22px;animation:rise .4s cubic-bezier(.22,1,.36,1)}
+.ring .dial{position:relative;width:190px;height:190px}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring .num{position:absolute;inset:0;display:grid;place-items:center;font:700 44px ui-rounded,-apple-system,system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ring .num small{display:block;font:500 13px -apple-system,system-ui;color:var(--label2);text-align:center;letter-spacing:0;margin-top:-6px}
+.ring.done .dial{animation:pop .5s}
+.ring .ctl{display:flex;gap:10px;margin-top:14px}
+.ring .ctl button{all:unset;cursor:pointer;height:38px;padding:0 16px;border-radius:999px;font:600 15px -apple-system,system-ui;color:var(--ink)}
+.gather .gi{display:flex;align-items:center;gap:14px;padding:11px 0;border-top:.5px solid var(--sep);cursor:pointer;font:400 19px/24px -apple-system,system-ui}
+.gather .gi:first-child{border-top:0}
+.gather .gi .q{font:600 19px ui-rounded,-apple-system,system-ui;color:var(--ink);min-width:86px;font-variant-numeric:tabular-nums}
+.gather .gi.have{color:var(--label3)} .gather .gi.have .q{color:var(--label3)}
+.gather .box{width:28px;height:28px}
+.cbot{position:absolute;left:20px;right:20px;bottom:36px;display:flex;gap:10px;z-index:5}
+.cbot .sbtn{flex:none;width:56px;height:56px;padding:0}
+.cbot .pbtn{flex:1;height:56px;font-size:18px}
+.finish{text-align:center;padding-top:40px}
+.finish .seal{width:120px;height:120px;border-radius:50%;margin:0 auto;display:grid;place-items:center;background:var(--accent-fill);color:#fff;box-shadow:0 18px 40px -12px color-mix(in srgb,var(--accent) 70%,transparent)}
+.finish .seal svg{width:60px;height:60px}
+.finish .seal.go{animation:seal .6s cubic-bezier(.3,1.5,.5,1)}
+@keyframes seal{from{transform:scale(.3) rotate(-20deg);opacity:0}}
+.rm .finish .seal.go{animation:none}
+.finish h2{font:800 34px/40px ui-rounded,"SF Pro Rounded",-apple-system,system-ui;margin:22px 0 6px}
+.finish p{margin:0 auto;max-width:300px;color:var(--label2);font:400 17px/23px -apple-system,system-ui}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="stage"><div class="device"><div class="screen" id="screen">
+    <div class="island"></div><div class="statusbar" id="sbar"></div>
+
+    <!-- Meals -->
+    <section class="view" id="vList">
+      <div class="backdrop"></div>
+      <div class="scroller" id="lscroll"><div class="lbody" id="lbody"></div></div>
+      <div class="lhead" id="lhead">
+        <div class="segwords"><span data-t="segCal"></span><span class="on" data-t="segMeals"></span><span data-t="segMovies"></span></div>
+        <div class="bar"><button class="gbtn glass circle" id="searchBtn"></button><button class="gbtn glass circle add" id="addBtn"></button></div>
+        <div class="inner"><div class="iswitch glass" id="isw"><span class="pill"></span><button aria-selected="true" data-i="0" data-t="ours"></button><button aria-selected="false" data-i="1" data-t="explore"></button></div></div>
+      </div>
+      <nav class="tabbar glass" id="tabbar"></nav>
+    </section>
+
+    <!-- a recipe -->
+    <section class="view off-right" id="vDetail">
+      <div class="scroller" id="dscroll">
+        <div class="hero"><div class="art" id="heroArt"></div></div>
+        <div class="sheetc" id="dbody"></div>
+      </div>
+      <div class="dnavbg glass" id="dnavbg"></div>
+      <div class="dnav"><button class="gbtn glass circle onphoto" id="backBtn"></button><div class="ttl" id="dtitle"></div><button class="gbtn glass circle onphoto" id="dmore"></button></div>
+      <div class="startbar"><button class="pbtn" id="startBtn"></button></div>
+    </section>
+
+    <!-- cooking -->
+    <section class="cook" id="cook">
+      <div class="tint" id="ctint"></div>
+      <div class="ctop"><button class="gbtn glass circle" id="cclose"></button><div class="ttl" id="ctitle"></div><span class="awake glass" id="awake"></span></div>
+      <div class="progress" id="cprog"></div>
+      <div class="pills" id="pills"></div>
+      <div class="pager" id="pager"><div class="track" id="track"></div></div>
+      <div class="cbot"><button class="sbtn glass" id="cprev"></button><button class="pbtn" id="cnext"></button></div>
+    </section>
+
+    <div class="toast card" id="toast"><span class="grow" id="toastText"></span><button id="toastUndo"></button></div>
+    <div class="home-ind"></div>
+  </div></div></div>
+
+  <aside class="panel">
+    <p style="margin-bottom:4px"><a href="index.html">Decide together</a></p>
+    <h1>Recipes</h1>
+    <p>Photo first. The list reads like a food magazine, a recipe opens on its picture, and cooking mode is big enough to read from across the counter.</p>
+    <div class="ctl-row">
+      <span class="seg-ctl" data-ctl="scheme"><button data-val="light">Light</button><button data-val="dark">Dark</button></span>
+      <span class="seg-ctl" data-ctl="lang"><button data-val="en">EN</button><button data-val="tr">TR</button></span>
+      <span class="seg-ctl" data-ctl="rm"><button data-val="off">Motion</button><button data-val="on">Reduce Motion</button></span>
+    </div>
+    <div class="ctl-row"><span class="seg-ctl" data-ctl="speed"><button data-val="1">Timers at real speed</button><button data-val="20">20× faster</button></span>
+      <button class="pg-btn" id="goCook">Open cooking mode</button></div>
+
+    <h2>Try this</h2>
+    <ul>
+      <li>Open "Tonight" and scroll: the photo moves at half speed, and the title moves into the bar once the photo has gone.</li>
+      <li>Change servings. Amounts count to their new value; nothing bounces, because amounts are data. It starts at 3, from who's home for dinner tonight.</li>
+      <li>Tick what you already have, then "Add missing to Shopping". The toast offers Undo.</li>
+      <li>Start cooking. Swipe or use the buttons between steps; the edges rubber-band. Tap a time in the text to start its timer, then move on: it follows you as a pill.</li>
+    </ul>
+
+    <h2>Motion, for SwiftUI</h2>
+    <table class="spec">
+      <tr><td>Hero parallax</td><td>Photo offset <code>scrollY × 0.5</code> (<code>onScrollGeometryChange</code>), 40 pt bleed. Title moves to the bar between 330 and 380 pt of scroll, a fade, no movement.</td></tr>
+      <tr><td>Push</td><td>The system push. Reduce Motion: cross-fade.</td></tr>
+      <tr><td>Servings</td><td>Each amount counts over 0.55 s, <code>Motion.dataDraw</code> (no bounce), <code>.contentTransition(.numericText())</code>. The stepper's number pops (a control, not data). <code>.selection</code>.</td></tr>
+      <tr><td>Check off</td><td>The tick scales in on <code>Motion.release</code>; the row dims. <code>.selection</code>.</td></tr>
+      <tr><td>Cooking mode</td><td>Full-screen cover from below. Screen kept on (<code>isIdleTimerDisabled</code>), said once in the bar.</td></tr>
+      <tr><td>Step pager</td><td>Follows the finger 1:1, rubber-band 0.35 past the ends. Turns past 80 pt or 500 pt/s; settles on <code>Motion.spring</code> with the release velocity. <code>.selection</code> per step.</td></tr>
+      <tr><td>Progress</td><td>Segments fill on <code>Motion.dataDraw</code>.</td></tr>
+      <tr><td>Timer</td><td>Ring drains linearly; at zero the dial pops once and <code>.warning</code> fires (a local notification when the app is away). No ticking motion while it runs: one moving thing on the screen.</td></tr>
+      <tr><td>Finish</td><td>A seal stamps in (0.6 s, overshoot), <code>.success</code>. No confetti: nobody else achieved anything yet.</td></tr>
+    </table>
+
+    <h2>Haptics</h2>
+    <ul class="haptics" id="haptics"></ul>
+
+    <h2>For the owner to judge</h2>
+    <ul>
+      <li>Magazine list (big Tonight, a quick row, a two-column grid) against the rows Meals has now: worth the scroll?</li>
+      <li>Times in the step text as tappable timers, or a separate timer button per step?</li>
+      <li>Servings starting from "Home for dinner?": helpful, or surprising?</li>
+      <li>Cooking mode on the dish's colour, or plain?</li>
+    </ul>
+  </aside>
+</div>
+<script>
+// ---------- shared: language, appearance, Reduce Motion, haptics, springs ----------
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const App = { lang: 'en', scheme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+  rm: matchMedia('(prefers-reduced-motion: reduce)').matches, listeners: [] };
+
+function t(k, ...a) {
+  let s = STR[App.lang][k]; if (s === undefined) s = STR.en[k]; if (s === undefined) return k;
+  return typeof s === 'function' ? s(...a) : s;
+}
+function onRerender(f) { App.listeners.push(f); }
+function applyI18n() {
+  $$('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
+  $$('[data-th]').forEach(e => e.innerHTML = t(e.dataset.th));
+  document.documentElement.lang = App.lang;
+  App.listeners.forEach(f => f());
+}
+function setCtl(name, val) {
+  if (name === 'lang') { App.lang = val; applyI18n(); }
+  if (name === 'scheme') { App.scheme = val; document.documentElement.dataset.scheme = val; }
+  if (name === 'rm') { App.rm = val === 'on'; document.documentElement.classList.toggle('rm', App.rm); }
+  $$(`[data-ctl="${name}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.val === val)));
+  if (App.onCtl) App.onCtl(name, val);
+}
+function wireControls() {
+  $$('[data-ctl]').forEach(g => g.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (b) setCtl(g.dataset.ctl, b.dataset.val);
+  }));
+  setCtl('scheme', App.scheme); setCtl('rm', App.rm ? 'on' : 'off'); setCtl('lang', App.lang);
+}
+
+// A haptic can't be felt in a browser, so it is written down beside the phone.
+function haptic(kind) {
+  const ul = $('#haptics'); if (!ul) return;
+  const li = document.createElement('li'); li.textContent = kind; ul.prepend(li);
+  while (ul.children.length > 6) ul.lastChild.remove();
+  if (navigator.vibrate) navigator.vibrate(kind.includes('success') ? [12, 60, 18] : 8);
+}
+
+// Scale the phone to the window.
+function fitPhone() {
+  const d = $('.device'); if (!d) return;
+  const narrow = innerWidth <= 900;
+  const s = Math.min(1, (innerHeight - 40) / 880, narrow ? (innerWidth - 20) / 421 : 9);
+  d.style.transform = `scale(${s})`;
+  d.parentElement.style.minHeight = narrow ? (880 * s + 40) + 'px' : '';
+  d.style.margin = narrow ? `${(880 * s - 880) / 2}px 0` : '';
+}
+addEventListener('resize', fitPhone);
+
+// SwiftUI springs, as stiffness and damping for a unit mass.
+//   spring(response r, dampingFraction z):  k = (2pi / r)^2,  c = 2 z sqrt(k)
+const SPRING = {
+  spring:    { k: 341.5, c: 30.3 },  // Motion.spring  response .34 damping .82
+  arrive:    { k: 194.9, c: 23.7 },  // Motion.arrive  response .45 damping .85
+  pop:       { k: 322.3, c: 17.9 },  // Motion.pop     duration .35 bounce .5
+  release:   { k: 385.5, c: 23.6 },  // Motion.release duration .32 bounce .4
+  celebrate: { k: 157.9, c: 13.8 },  // Motion.celebrate response .5 damping .55
+  travel:    { k: 194.9, c: 27.9 },  // Motion.travel  duration .45 bounce 0
+};
+// Animates every key of `from` to `to` on one spring, carrying velocity `v` (units per second).
+function springTo({ from, to, v = {}, spring = SPRING.spring, onUpdate, onDone }) {
+  const x = { ...from }, vel = {}; for (const k in to) vel[k] = v[k] || 0;
+  let last = performance.now(), raf, dead = false;
+  function frame(now) {
+    if (dead) return;
+    let dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const steps = Math.ceil(dt / (1 / 240)); const h = dt / steps;
+    for (let i = 0; i < steps; i++) for (const k in to) {
+      const a = -spring.k * (x[k] - to[k]) - spring.c * vel[k];
+      vel[k] += a * h; x[k] += vel[k] * h;
+    }
+    onUpdate(x);
+    let rest = true; for (const k in to) if (Math.abs(x[k] - to[k]) > 0.05 || Math.abs(vel[k]) > 0.5) rest = false;
+    if (rest) { for (const k in to) x[k] = to[k]; onUpdate(x); onDone && onDone(); return; }
+    raf = requestAnimationFrame(frame);
+  }
+  raf = requestAnimationFrame(frame);
+  return () => { dead = true; cancelAnimationFrame(raf); };
+}
+const ease = { out: p => 1 - Math.pow(1 - p, 3), inOut: p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2, lin: p => p };
+function tween({ from, to, dur, curve = ease.out, onUpdate, onDone }) {
+  const t0 = performance.now(); let raf, dead = false;
+  function frame(now) {
+    if (dead) return;
+    const p = Math.min(1, (now - t0) / dur), e = curve(p), x = {};
+    for (const k in to) x[k] = from[k] + (to[k] - from[k]) * e;
+    onUpdate(x); if (p < 1) raf = requestAnimationFrame(frame); else onDone && onDone();
+  }
+  raf = requestAnimationFrame(frame);
+  return () => { dead = true; cancelAnimationFrame(raf); };
+}
+
+// Confetti: for something the house achieved, never for money.
+function confetti(canvas, { x = .5, y = .38, count = 90 } = {}) {
+  if (App.rm) return;
+  const W = canvas.width = canvas.clientWidth * 2, H = canvas.height = canvas.clientHeight * 2;
+  const ctx = canvas.getContext('2d');
+  const cols = ['#7C3AED', '#F59E0B', '#34D399', '#FB7185', '#38BDF8', '#FDE047'];
+  const ps = Array.from({ length: count }, () => {
+    const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, s = 900 + Math.random() * 1500;
+    return { x: W * x, y: H * y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: Math.random() * 6.28, vr: (Math.random() - .5) * 14,
+      w: 10 + Math.random() * 10, h: 6 + Math.random() * 8, c: cols[Math.random() * cols.length | 0], round: Math.random() < .3 };
+  });
+  const t0 = performance.now(); let last = t0;
+  (function frame(now) {
+    const dt = Math.min(.033, (now - last) / 1000); last = now; const age = (now - t0) / 1000;
+    ctx.clearRect(0, 0, W, H);
+    for (const p of ps) {
+      p.vy += 2600 * dt; p.vx *= (1 - 1.6 * dt); p.vy *= (1 - .9 * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+      ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, (2.4 - age) / .6)); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+      ctx.fillStyle = p.c;
+      if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.h / 2, 0, 6.28); ctx.fill(); } else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, Math.abs(Math.cos(p.r * 1.3)) * p.h + 1);
+      ctx.restore();
+    }
+    if (age < 2.4) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
+  })(t0);
+}
+
+// The house. Tints the way MemberTint spreads them round the wheel.
+const HOUSE = [
+  { id: 'me', name: 'Deniz', tr: 'Deniz', you: true, c1: '#8B5CF6', c2: '#6366F1' },
+  { id: 'ayse', name: 'Ayşe', c1: '#F472B6', c2: '#E11D48' },
+  { id: 'can', name: 'Can', c1: '#22C55E', c2: '#0D9488' },
+  { id: 'elif', name: 'Elif', c1: '#F59E0B', c2: '#EA580C' },
+];
+function avatar(m, size = 32) {
+  const fs = Math.round(size * .4);
+  return `<span class="av" style="width:${size}px;height:${size}px;font-size:${fs}px;background:linear-gradient(135deg,${m.c1},${m.c2})" aria-hidden="true">${m.name[0]}</span>`;
+}
+const STATUS = `<span>9:41</span><span class="icons">
+<svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+<svg viewBox="0 0 16 12"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.2-1.3A10.3 10.3 0 0 0 8 .4 10.3 10.3 0 0 0 .8 3.3L2 4.6a8.6 8.6 0 0 1 6-2.4zm0 3.6c1.3 0 2.5.5 3.4 1.3l1.3-1.3A6.5 6.5 0 0 0 8 4a6.5 6.5 0 0 0-4.7 1.8l1.3 1.3C5.5 6.3 6.7 5.8 8 5.8zm0 3.5c.5 0 .9.2 1.2.5L8 11.2 6.8 9.8c.3-.3.7-.5 1.2-.5z"/></svg>
+<svg viewBox="0 0 27 12" style="height:12px"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="19" height="8" rx="2"/><rect x="24" y="4" width="2" height="4" rx="1" opacity=".4"/></svg></span>`;
+function mountChrome() {
+  $$('.statusbar').forEach(s => s.innerHTML = STATUS);
+}
+// Small glyphs, drawn the way SF Symbols are (one stroke weight, round caps).
+const IC = {
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.4C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.1 4.4 2.5.8-1.4 2.3-2.5 4.4-2.5 3.6 0 5.7 3.7 4.2 7.1C19.5 16.4 12 21 12 21z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.2v.1" stroke-linecap="round" stroke-width="2.4"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
+  cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2.5l2.2 11h10.6L20.5 8H7"/><circle cx="9.5" cy="19.5" r="1.4" fill="currentColor"/><circle cx="17" cy="19.5" r="1.4" fill="currentColor"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>',
+  house: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l9 8h-2.5v9h-5v-6h-3v6h-5v-9H3z"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
+  timer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13.5" r="8"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  people: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.6"/><path d="M2 19.5c.5-3.8 3.4-6 7-6s6.5 2.2 7 6z"/><circle cx="17" cy="9" r="2.8" opacity=".6"/><path d="M17 13.4c2.7.2 4.6 2 5 4.9h-4.4c-.2-1.9-.9-3.5-2.1-4.7z" opacity=".6"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  pot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M2 10h2M20 10h2M9 6.5c0-1 1-1 1-2M14 6.5c0-1 1-1 1-2"/></svg>',
+  bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12.5H6z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/></svg>',
+  fork: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v7a2 2 0 0 0 2 2v9M5 3v5M9 3v5M17 21V3c-2.2 1.2-3 3.8-3 7v4h3"/></svg>',
+};
+
+// ---------- food, drawn from above ----------
+function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function food(d) {
+  const r = rng(d.seed || 7), W = 690, H = 860, cx = 345, cy = 400; let g = '';
+  const table = d.table || ['#C9A27E', '#B88B63'];
+  // the table: wood boards, or linen
+  g += `<rect width="${W}" height="${H}" fill="${table[0]}"/>`;
+  if (d.linen) for (let i = 0; i < 30; i++) g += `<rect x="${i * 24}" y="0" width="10" height="${H}" fill="${table[1]}" opacity=".25"/><rect x="0" y="${i * 30}" width="${W}" height="10" fill="${table[1]}" opacity=".25"/>`;
+  else for (let i = 0; i < 6; i++) { g += `<rect x="0" y="${i * 150}" width="${W}" height="146" fill="${table[1]}" opacity="${.15 + r() * .25}"/><rect x="0" y="${i * 150 + 146}" width="${W}" height="4" fill="#000" opacity=".12"/>`; for (let k = 0; k < 4; k++) g += `<path d="M0 ${i * 150 + 20 + k * 30} q ${200 + r() * 200} ${r() * 20 - 10} ${W} ${r() * 10}" stroke="#000" stroke-width="2" opacity=".06" fill="none"/>`; }
+  // napkin and cutlery for a sit-down look
+  g += `<rect x="560" y="120" width="160" height="260" rx="10" fill="${d.napkin || '#F4EEE4'}" transform="rotate(8 640 250)" opacity=".95"/>`;
+  g += `<rect x="610" y="150" width="14" height="230" rx="7" fill="#d9d9de" transform="rotate(8 640 250)"/>`;
+  const dish = d.dish || 'plate', R = d.r || 220;
+  g += `<ellipse cx="${cx + 12}" cy="${cy + 22}" rx="${R + 14}" ry="${R + 10}" fill="#000" opacity=".22" filter="url(#soft)"/>`;
+  if (dish === 'plate') g += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#plate)"/><circle cx="${cx}" cy="${cy}" r="${R * .72}" fill="#fff" opacity=".6"/><circle cx="${cx}" cy="${cy}" r="${R * .72}" fill="none" stroke="#000" stroke-opacity=".05" stroke-width="4"/>`;
+  if (dish === 'bowl') g += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${d.bowl || '#F4F1EA'}"/><circle cx="${cx}" cy="${cy}" r="${R * .86}" fill="#000" opacity=".12"/>`;
+  if (dish === 'pan') g += `<rect x="${cx + R - 20}" y="${cy - 22}" width="230" height="44" rx="22" fill="#222"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="#2a2a2c"/><circle cx="${cx}" cy="${cy}" r="${R * .9}" fill="#1a1a1c"/>`;
+  if (dish === 'board') g += `<rect x="${cx - R - 40}" y="${cy - R * .7}" width="${2 * R + 80}" height="${R * 1.4}" rx="26" fill="#B07A45"/><rect x="${cx - R - 40}" y="${cy - R * .7}" width="${2 * R + 80}" height="${R * 1.4}" rx="26" fill="none" stroke="#000" stroke-opacity=".15" stroke-width="6"/>`;
+  g += d.top(cx, cy, R, r);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><defs><radialGradient id="plate"><stop offset=".7" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E7E3DC"/></radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="14"/></filter><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .1 0"/></filter>
+    <radialGradient id="sheen" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>${g}<rect width="${W}" height="${H}" filter="url(#grain)"/></svg>`;
+  return `url('data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}')`;
+}
+const dots = (r, cx, cy, R, n, col, s1, s2) => Array.from({ length: n }, () => { const a = r() * 6.28, d = Math.sqrt(r()) * R; return `<circle cx="${cx + Math.cos(a) * d}" cy="${cy + Math.sin(a) * d}" r="${s1 + r() * (s2 - s1)}" fill="${col}"/>`; }).join('');
+const leaves = (r, cx, cy, R, n, col) => Array.from({ length: n }, () => { const a = r() * 6.28, d = Math.sqrt(r()) * R, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d; return `<ellipse cx="${x}" cy="${y}" rx="${8 + r() * 6}" ry="${4 + r() * 3}" fill="${col}" transform="rotate(${r() * 180} ${x} ${y})"/>`; }).join('');
+const lemon = (x, y) => `<path d="M${x} ${y} a50 50 0 0 1 100 0Z" fill="#FDE047"/><path d="M${x + 8} ${y} a42 42 0 0 1 84 0Z" fill="#FEF9C3"/>${[30, 60, 90, 120, 150].map(a => `<line x1="${x + 50}" y1="${y}" x2="${x + 50 + Math.cos(a * Math.PI / 180) * 40}" y2="${y - Math.sin(a * Math.PI / 180) * 40}" stroke="#FDE047" stroke-width="3"/>`).join('')}`;
+
+const DISHES = {
+  cook: [
+    { n: ['Mercimek çorbası', 'Mercimek çorbası'], m: 35, who: 'Elif', c: ['#F97316', '#FDBA74'], dish: 'bowl', seed: 3,
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R * .84}" fill="#E8742C"/><circle cx="${x}" cy="${y}" r="${R * .84}" fill="url(#sheen)"/><path d="M${x - 60} ${y - 10} q 40 -50 90 -10 q 40 30 0 60" stroke="#B91C1C" stroke-width="10" fill="none" opacity=".75" stroke-linecap="round"/>${dots(r, x, y, R * .7, 30, '#7F1D1D', 2, 5)}${leaves(r, x + 30, y + 30, 40, 9, '#3F6212')}` + lemon(x - 260, y + 210),
+      b: ['Red lentils, a lot of onion, butter with chilli on top. Twenty minutes of work.', 'Kırmızı mercimek, bol soğan, üstüne pul biberli tereyağı. Yirmi dakikalık iş.'] },
+    { n: ['Pasta al limone', 'Limonlu makarna'], m: 20, who: 'Ayşe', c: ['#FACC15', '#FEF08A'], dish: 'plate', seed: 11,
+      top: (x, y, R, r) => Array.from({ length: 60 }, () => { const a = r() * 6.28, d = r() * R * .5; const x1 = x + Math.cos(a) * d, y1 = y + Math.sin(a) * d; return `<path d="M${x1} ${y1} q ${r() * 120 - 60} ${r() * 120 - 60} ${r() * 160 - 80} ${r() * 160 - 80}" stroke="${r() < .5 ? '#F6D365' : '#EFC050'}" stroke-width="9" fill="none" stroke-linecap="round"/>`; }).join('') + dots(r, x, y, R * .45, 60, '#FFFBEB', 2, 4) + leaves(r, x, y, R * .4, 10, '#4D7C0F') + lemon(x + 120, y + 250),
+      b: ['Spaghetti, lemon zest, parmesan and black pepper. The one for a lazy Tuesday.', 'Spagetti, limon kabuğu, parmesan, karabiber. Tembel salı akşamlarının makarnası.'] },
+    { n: ['Karnıyarık', 'Karnıyarık'], m: 55, who: 'Ayşe', c: ['#6D28D9', '#DC2626'], dish: 'plate', seed: 5, match: true,
+      top: (x, y, R, r) => [-1, 0, 1].map(i => { const ex = x + i * 95, ey = y + i * 12; return `<g transform="rotate(${-18 + i * 4} ${ex} ${ey})"><ellipse cx="${ex}" cy="${ey}" rx="44" ry="150" fill="#3B0764"/><ellipse cx="${ex}" cy="${ey}" rx="34" ry="132" fill="#6B21A8"/><ellipse cx="${ex}" cy="${ey + 6}" rx="26" ry="110" fill="#9A3412"/>${dots(r, ex, ey, 26, 26, '#7C2D12', 3, 7)}${dots(r, ex, ey, 22, 8, '#DC2626', 5, 9)}<rect x="${ex - 6}" y="${ey - 170}" width="12" height="34" rx="6" fill="#4D7C0F"/></g>`; }).join('') + `<path d="M${x - 140} ${y + 150} q 60 30 120 0" stroke="#16A34A" stroke-width="12" fill="none" stroke-linecap="round"/>`,
+      b: ['Fried aubergines split and filled with minced meat, tomato and pepper, baked till soft.', 'Kızarmış patlıcanın içine kıymalı harç, üstüne domates biber, fırında yumuşayana kadar.'] },
+    { n: ['Menemen', 'Menemen'], m: 15, who: 'Can', c: ['#EF4444', '#FDE047'], dish: 'pan', seed: 9,
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R * .86}" fill="#DC4A1F"/>${Array.from({ length: 9 }, () => { const a = r() * 6.28, d = r() * R * .6; return `<path d="M${x + Math.cos(a) * d} ${y + Math.sin(a) * d} q 30 -20 60 0 q 20 30 -10 50 q -40 10 -50 -50Z" fill="#FCD34D" opacity=".95"/>`; }).join('')}${leaves(r, x, y, R * .7, 14, '#15803D')}${dots(r, x, y, R * .75, 30, '#991B1B', 3, 6)}`,
+      b: ['Tomatoes, green peppers, eggs. Onion or no onion is a whole other debate.', 'Domates, biber, yumurta. Soğanlı mı soğansız mı, o ayrı bir tartışma.'] },
+    { n: ['Thai green curry', 'Tay yeşil köri'], m: 30, who: null, c: ['#65A30D', '#BEF264'], dish: 'bowl', bowl: '#1F2937', seed: 13,
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R * .84}" fill="#84A43A"/><circle cx="${x}" cy="${y}" r="${R * .84}" fill="url(#sheen)"/>${dots(r, x, y, R * .7, 14, '#F5F0E1', 10, 18)}${dots(r, x, y, R * .7, 10, '#B45309', 9, 14)}${leaves(r, x, y, R * .7, 14, '#14532D')}${Array.from({ length: 5 }, () => { const a = r() * 6.28, d = r() * R * .5, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; return `<rect x="${px}" y="${py}" width="46" height="9" rx="4.5" fill="#DC2626" transform="rotate(${r() * 180} ${px} ${py})"/>`; }).join('')}`,
+      b: ['Chicken, aubergine and basil in coconut milk. Rice on the side, lime to finish.', 'Hindistancevizi sütünde tavuk, patlıcan, fesleğen. Yanında pilav, üstüne misket limonu.'] },
+    { n: ['Mantı', 'Mantı'], m: 70, who: 'Elif', c: ['#F5F5F4', '#DC2626'], dish: 'plate', seed: 21, match: true,
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R * .66}" fill="#F8F6F1"/>${Array.from({ length: 40 }, () => { const a = r() * 6.28, d = Math.sqrt(r()) * R * .55, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; return `<rect x="${px - 12}" y="${py - 12}" width="24" height="24" rx="8" fill="#EADBC0" stroke="#C9B48F" stroke-width="2" transform="rotate(${r() * 90 + 45} ${px} ${py})"/>`; }).join('')}<path d="M${x - 110} ${y - 30} q 60 -40 120 0 q 60 40 100 -10" stroke="#C2410C" stroke-width="16" fill="none" opacity=".85" stroke-linecap="round"/>${dots(r, x, y, R * .5, 40, '#9A3412', 2, 4)}${leaves(r, x, y, R * .5, 8, '#166534')}`,
+      b: ['Tiny dumplings, garlic yoghurt, butter with red pepper. Worth every fold.', 'Minicik mantılar, sarımsaklı yoğurt, biberli tereyağı. Her kıvrımına değer.'] },
+  ],
+  order: [
+    { n: ['Pizza', 'Pizza'], m: [30, 40], c: ['#DC2626', '#FCD34D'], dish: 'board', r: 210, seed: 4, price: '₺₺',
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R}" fill="#E8B36A"/><circle cx="${x}" cy="${y}" r="${R * .86}" fill="#C2361B"/>${dots(r, x, y, R * .75, 16, '#FFF7E6', 16, 30)}${leaves(r, x, y, R * .75, 10, '#166534')}${[0, 60, 120].map(a => `<line x1="${x - Math.cos(a * Math.PI / 180) * R}" y1="${y - Math.sin(a * Math.PI / 180) * R}" x2="${x + Math.cos(a * Math.PI / 180) * R}" y2="${y + Math.sin(a * Math.PI / 180) * R}" stroke="#7C2D12" stroke-width="3" opacity=".5"/>`).join('')}`,
+      b: ['Thin crust, wood oven, the place on the corner or the one that delivers till 2.', 'İnce hamur, odun fırını. Köşedeki mi, yoksa gece ikiye kadar getiren mi?'] },
+    { n: ['Sushi', 'Suşi'], m: [40, 55], c: ['#F97316', '#0F172A'], dish: 'board', r: 200, seed: 8, price: '₺₺₺', table: ['#1F2937', '#111827'],
+      top: (x, y, R, r) => Array.from({ length: 8 }, (_, i) => { const px = x - 165 + (i % 4) * 110, py = y - 60 + Math.floor(i / 4) * 120; return `<circle cx="${px}" cy="${py}" r="44" fill="#111"/><circle cx="${px}" cy="${py}" r="36" fill="#FAFAF9"/><circle cx="${px}" cy="${py}" r="14" fill="${i % 2 ? '#F97316' : '#16A34A'}"/>`; }).join('') + `<ellipse cx="${x + 170}" cy="${y + 150}" rx="40" ry="22" fill="#84CC16"/>`,
+      b: ['Maki, nigiri, a bit too much wasabi. Someone always wants the salmon one.', 'Maki, nigiri, biraz fazla vasabi. Somonluyu kapan kazanır.'] },
+    { n: ['Lahmacun', 'Lahmacun'], m: [25, 35], c: ['#B91C1C', '#84CC16'], dish: 'board', r: 220, seed: 12, price: '₺', match: true,
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R}" fill="#E8C089"/><circle cx="${x}" cy="${y}" r="${R * .92}" fill="#B4472B"/>${dots(r, x, y, R * .88, 120, '#7F1D1D', 2, 5)}${leaves(r, x - 40, y - 30, 90, 30, '#4D7C0F')}${dots(r, x + 60, y + 50, 50, 10, '#FCE7F3', 6, 10)}` + lemon(x + 110, y + 260),
+      b: ['Thin, crisp, with parsley and lemon. Rolled up, two each, minimum.', 'İnce, çıtır, maydanoz ve limonla. Dürüm yapılır, kişi başı en az iki.'] },
+    { n: ['Burgers', 'Burger'], m: [30, 45], c: ['#D97706', '#FDE68A'], dish: 'board', r: 200, seed: 15, price: '₺₺',
+      top: (x, y, R, r) => `<circle cx="${x - 40}" cy="${y}" r="130" fill="#B45309"/><circle cx="${x - 40}" cy="${y}" r="118" fill="#D98B2B"/><circle cx="${x - 40}" cy="${y}" r="118" fill="url(#sheen)"/>${dots(r, x - 40, y, 95, 26, '#FEF3C7', 3, 5)}` + Array.from({ length: 14 }, (_, i) => `<rect x="${x + 110 + (i % 4) * 18}" y="${y - 90 + i * 10}" width="14" height="${90 + r() * 30}" rx="5" fill="#FBBF24" transform="rotate(${r() * 30 - 15} ${x + 120} ${y})"/>`).join(''),
+      b: ['Smash patties, cheese, pickles, the extra fries nobody ordered and everybody eats.', 'İnce köfte, peynir, turşu. Kimsenin istemediği ama herkesin yediği ekstra patates.'] },
+    { n: ['Pho', 'Pho'], m: [35, 50], c: ['#B45309', '#FCD34D'], dish: 'bowl', seed: 17, price: '₺₺',
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R * .84}" fill="#C88A3D"/><circle cx="${x}" cy="${y}" r="${R * .84}" fill="url(#sheen)"/>${Array.from({ length: 24 }, () => `<path d="M${x - 120 + r() * 80} ${y - 40 + r() * 80} q 60 ${r() * 60 - 30} 160 ${r() * 40 - 20}" stroke="#FFFBEB" stroke-width="7" fill="none" opacity=".85"/>`).join('')}${dots(r, x + 40, y - 50, 60, 5, '#9F4A3A', 22, 30)}${leaves(r, x - 60, y + 60, 50, 14, '#15803D')}`,
+      b: ['Beef broth that cooked all day, rice noodles, a fistful of herbs.', 'Bütün gün kaynamış et suyu, pirinç eriştesi, bir avuç yeşillik.'] },
+  ],
+  out: [
+    { n: ['Meyhane', 'Meyhane'], m: 12, c: ['#0EA5E9', '#F8FAFC'], dish: 'none', seed: 30, match: true, linen: true, table: ['#F1F5F9', '#0EA5E9'],
+      top: (x, y, R, r) => [[-150, -170, '#F8F6F1', '#9F1239'], [40, -190, '#fff', '#65A30D'], [190, -40, '#fff', '#F59E0B'], [-180, 40, '#fff', '#DC2626'], [-10, 30, '#F8F6F1', '#E7E5E4'], [160, 170, '#fff', '#7C2D12'], [-80, 220, '#fff', '#16A34A']].map(([dx, dy, p, f]) => `<circle cx="${x + dx + 6}" cy="${y + dy + 8}" r="78" fill="#000" opacity=".14"/><circle cx="${x + dx}" cy="${y + dy}" r="78" fill="${p}"/><circle cx="${x + dx}" cy="${y + dy}" r="52" fill="${f}"/>${dots(r, x + dx, y + dy, 46, 10, '#fff', 2, 5)}`).join('') + `<circle cx="${x + 250}" cy="${y + 260}" r="40" fill="#E0F2FE" opacity=".8"/><circle cx="${x + 250}" cy="${y + 260}" r="30" fill="#fff"/>`,
+      b: ['Twelve minutes away. Cold meze, hot ones later, nobody in a hurry.', 'On iki dakika ötede. Soğuklar, sonra aralar; kimsenin acelesi yok.'] },
+    { n: ['Ramen bar', 'Ramen'], m: 20, c: ['#F59E0B', '#1C1917'], dish: 'bowl', bowl: '#1C1917', seed: 33, table: ['#3F2A1E', '#2A1B12'],
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R * .84}" fill="#D9A05B"/>${Array.from({ length: 20 }, () => `<path d="M${x - 140 + r() * 60} ${y + 20 + r() * 70} q 70 ${r() * 40 - 20} 180 ${r() * 30 - 15}" stroke="#FDE68A" stroke-width="8" fill="none"/>`).join('')}${[[-70, -60], [10, -80]].map(([dx, dy]) => `<ellipse cx="${x + dx}" cy="${y + dy}" rx="44" ry="34" fill="#FFF"/><circle cx="${x + dx}" cy="${y + dy}" r="20" fill="#F59E0B"/>`).join('')}<rect x="${x + 70}" y="${y - 150}" width="70" height="140" fill="#14532D" transform="rotate(14 ${x + 100} ${y - 80})"/>${dots(r, x, y + 40, 60, 16, '#4ADE80', 3, 6)}`,
+      b: ['Twenty minutes on the tram. Loud, steamy, quick.', 'Tramvayla yirmi dakika. Gürültülü, buharlı, hızlı.'] },
+    { n: ['Ocakbaşı', 'Ocakbaşı'], m: 8, c: ['#B91C1C', '#F97316'], dish: 'plate', r: 230, seed: 36,
+      top: (x, y, R, r) => `<rect x="${x - 180}" y="${y - 26}" width="360" height="52" rx="26" fill="#7C2D12"/>${dots(r, x, y, 20, 0, '#000', 1, 1)}${Array.from({ length: 12 }, (_, i) => `<rect x="${x - 170 + i * 28}" y="${y - 26}" width="4" height="52" fill="#451A03" opacity=".6"/>`).join('')}<circle cx="${x - 90}" cy="${y + 110}" r="40" fill="#DC2626"/><circle cx="${x - 90}" cy="${y + 110}" r="40" fill="url(#sheen)"/><path d="M${x + 30} ${y + 90} q 60 -10 110 30 q -50 20 -110 -30Z" fill="#16A34A"/>${dots(r, x + 20, y - 110, 70, 50, '#F5DEB3', 3, 5)}`,
+      b: ['Eight minutes’ walk. Adana, grilled peppers, bread that soaks it all up.', 'Sekiz dakika yürüme. Adana, közlenmiş biber, hepsini toplayan lavaş.'] },
+    { n: ['Tapas', 'Tapas'], m: 15, c: ['#C2410C', '#FDE68A'], dish: 'none', seed: 39, table: ['#7C2D12', '#5B1F0C'],
+      top: (x, y, R, r) => [[-130, -120, '#B45309'], [100, -140, '#DC2626'], [-60, 100, '#65A30D'], [150, 90, '#FBBF24']].map(([dx, dy, f]) => `<circle cx="${x + dx}" cy="${y + dy}" r="96" fill="#C2410C"/><circle cx="${x + dx}" cy="${y + dy}" r="80" fill="#9A3412"/><circle cx="${x + dx}" cy="${y + dy}" r="66" fill="${f}"/>${dots(r, x + dx, y + dy, 56, 12, '#FEF3C7', 3, 8)}`).join(''),
+      b: ['Small plates to share, a quarter of an hour away.', 'Paylaşmalık küçük tabaklar, çeyrek saat ötede.'] },
+  ],
+};
+for (const k in DISHES) DISHES[k].forEach((d, i) => { d.kind = k; d.i = i; if (d.dish === 'none') d.dish = 'x'; d.art = food(d); });
+
+const STR = {
+  en: {
+    segCal: 'Calendar', segMeals: 'Meals', segMovies: 'Movies', ours: 'Ours', explore: 'Explore',
+    tonight: 'Tonight', tonightLine: (w, n) => `${w} cooks, for ${n}, at 19:30`,
+    quick: 'Under 30 minutes', all: 'Everything we cook', seeAll: 'See all', min: m => `${m} min`,
+    tabs: ['Today', 'Lists', 'Plans', 'House', 'Messages'],
+    by: n => `${n}’s recipe`, cooked: n => `cooked ${n} times`, from: 'From Explore',
+    time: 'Time', level: 'Effort', levelV: ['Easy', 'Some work', 'A project'], kcal: 'Serves',
+    servings: 'Servings', servingsHint: n => `${n} home for dinner tonight`,
+    ingredients: 'Ingredients', haveHint: 'Tick what you already have.', missing: n => n ? `Add ${n} missing to Shopping` : 'You have everything',
+    added: n => `${n} added to Shopping`, undo: 'Undo', removed: 'Taken off the list again',
+    steps: 'Method', start: 'Start cooking', awake: 'Screen stays on',
+    gather: 'Get everything out', stepOf: (a, b) => `Step ${a} of ${b}`, next: 'Next step', finish: 'Finish', begin: 'Start step 1',
+    left: 'left', pause: 'Pause', resume: 'Resume', plus1: '+1 min', stop: 'Stop', done: 'Done',
+    timerDone: l => `${l}: time’s up`,
+    finTitle: 'Enjoy!', finText: n => `Marked as cooked. That’s ${n} times for this one.`, finBtn: 'Done',
+    uses: 'For this step',
+  },
+  tr: {
+    segCal: 'Takvim', segMeals: 'Yemekler', segMovies: 'Filmler', ours: 'Bizim', explore: 'Keşfet',
+    tonight: 'Bu akşam', tonightLine: (w, n) => `${w} pişiriyor, ${n} kişilik, 19:30'da`,
+    quick: '30 dakikadan kısa', all: 'Evde pişirdiklerimiz', seeAll: 'Tümü', min: m => `${m} dk`,
+    tabs: ['Bugün', 'Listeler', 'Planlar', 'Ev', 'Mesajlar'],
+    by: n => `${n}'nin tarifi`, cooked: n => `${n} kez pişti`, from: 'Keşfet’ten',
+    time: 'Süre', level: 'Zahmet', levelV: ['Kolay', 'Biraz uğraş', 'Proje işi'], kcal: 'Kişilik',
+    servings: 'Kaç kişilik', servingsHint: n => `Bu akşam evde ${n} kişi var`,
+    ingredients: 'Malzemeler', haveHint: 'Evde olanları işaretle.', missing: n => n ? `Eksik ${n} şeyi alışverişe ekle` : 'Her şey var',
+    added: n => `${n} şey alışveriş listesine eklendi`, undo: 'Geri al', removed: 'Listeden geri çıkarıldı',
+    steps: 'Yapılışı', start: 'Pişirmeye başla', awake: 'Ekran açık kalıyor',
+    gather: 'Önce malzemeleri çıkar', stepOf: (a, b) => `Adım ${a} / ${b}`, next: 'Sonraki adım', finish: 'Bitir', begin: '1. adıma geç',
+    left: 'kaldı', pause: 'Durdur', resume: 'Devam', plus1: '+1 dk', stop: 'Kapat', done: 'Tamam',
+    timerDone: l => `${l}: süre doldu`,
+    finTitle: 'Afiyet olsun!', finText: n => `Pişti olarak işaretlendi. Bu tarif ${n}. kez pişiyor.`, finBtn: 'Tamam',
+    uses: 'Bu adımda',
+  },
+};
+const L = () => App.lang === 'tr' ? 1 : 0;
+const D = Object.fromEntries(DISHES.cook.map(d => [d.n[0], d]));
+// q: amount for `base` servings; u: unit [en, tr]; have: on hand at the start
+const RECIPES = [
+  { id: 'karniyarik', d: D['Karnıyarık'], who: 'Ayşe', cooked: 4, level: 1, base: 4,
+    ing: [
+      { q: 6, n: ['aubergines', 'patlıcan'] }, { q: 300, u: ['g', 'g'], n: ['minced beef', 'dana kıyma'] },
+      { q: 2, n: ['onions', 'soğan'], have: 1 }, { q: 3, n: ['tomatoes', 'domates'] }, { q: 4, n: ['green peppers', 'sivri biber'] },
+      { q: 3, u: ['cloves', 'diş'], n: ['garlic', 'sarımsak'], have: 1 }, { q: 1, u: ['tbsp', 'yemek kaşığı'], n: ['tomato paste', 'domates salçası'], have: 1 },
+      { q: .5, u: ['bunch', 'demet'], n: ['parsley', 'maydanoz'] }, { q: null, n: ['Olive oil, for frying', 'Kızartmalık zeytinyağı'], have: 1 },
+    ],
+    steps: [
+      { t: ['Peel the aubergines in stripes, salt them and leave them for {15}.', 'Patlıcanları alacalı soy, tuzla ve {15} beklet.'], l: ['Salting', 'Tuzda'], u: [0] },
+      { t: ['Pat them dry and fry until golden all over, about {8}.', 'Kurula, her yanı kızarana kadar {8} kadar kızart.'], l: ['Frying', 'Kızartma'], u: [0, 8] },
+      { t: ['Soften the onion, add the mince and cook it through. Stir in the garlic, paste, one tomato and the peppers for {5}.', 'Soğanı kavur, kıymayı ekle ve pişir. Sarımsak, salça, bir domates ve biberi ekleyip {5} çevir.'], l: ['Filling', 'Harç'], u: [2, 1, 5, 3, 4] },
+      { t: ['Split each aubergine down the middle and fill it. A slice of tomato and a pepper on top.', 'Patlıcanları ortadan yar, harcı doldur. Üstüne birer dilim domates ve biber.'], u: [0, 3, 4] },
+      { t: ['Pour half a glass of hot water around them and bake at 180°C for {25}.', 'Etrafına yarım su bardağı sıcak su gezdir, 180 derecede {25} pişir.'], l: ['Oven', 'Fırın'], u: [7] },
+    ] },
+  { id: 'manti', d: D['Mantı'], who: 'Elif', cooked: 2, level: 2, base: 4,
+    ing: [{ q: 400, u: ['g', 'g'], n: ['flour', 'un'], have: 1 }, { q: 1, n: ['egg', 'yumurta'], have: 1 }, { q: 250, u: ['g', 'g'], n: ['minced lamb', 'kuzu kıyma'] }, { q: 1, n: ['onion', 'soğan'], have: 1 }, { q: 500, u: ['g', 'g'], n: ['yoghurt', 'yoğurt'] }, { q: 2, u: ['cloves', 'diş'], n: ['garlic', 'sarımsak'], have: 1 }, { q: 50, u: ['g', 'g'], n: ['butter', 'tereyağı'] }, { q: 1, u: ['tsp', 'çay kaşığı'], n: ['chilli flakes', 'pul biber'], have: 1 }],
+    steps: [
+      { t: ['Make a stiff dough with the flour, egg and a little water. Rest it for {30}.', 'Un, yumurta ve biraz suyla sert bir hamur yoğur. {30} dinlendir.'], l: ['Dough', 'Hamur'], u: [0, 1] },
+      { t: ['Roll it thin, cut small squares, a pea of filling in each, pinch shut.', 'İnce aç, küçük kareler kes, her birine nohut kadar iç koy, kapat.'], u: [2, 3] },
+      { t: ['Boil in salted water for {12}.', 'Tuzlu suda {12} haşla.'], l: ['Boiling', 'Haşlama'], u: [] },
+      { t: ['Garlic yoghurt over the top, then butter sizzled with chilli.', 'Üstüne sarımsaklı yoğurt, sonra pul biberle kızdırılmış tereyağı.'], u: [4, 5, 6, 7] },
+    ] },
+  { id: 'mercimek', d: D['Mercimek çorbası'], who: 'Elif', cooked: 9, level: 0, base: 4,
+    ing: [{ q: 250, u: ['g', 'g'], n: ['red lentils', 'kırmızı mercimek'] }, { q: 1, n: ['onion', 'soğan'], have: 1 }, { q: 1, n: ['carrot', 'havuç'] }, { q: 1, u: ['l', 'l'], n: ['stock', 'et suyu'] }, { q: 30, u: ['g', 'g'], n: ['butter', 'tereyağı'] }],
+    steps: [{ t: ['Soften the onion and carrot in butter for {5}.', 'Soğan ve havucu tereyağında {5} kavur.'], l: ['Onions', 'Soğan'], u: [1, 2, 4] }, { t: ['Add lentils and stock, simmer for {20}.', 'Mercimeği ve suyu ekle, {20} kaynat.'], l: ['Simmer', 'Kaynama'], u: [0, 3] }, { t: ['Blend smooth. Butter and chilli on top.', 'Blenderdan geçir. Üstüne biberli tereyağı.'], u: [4] }] },
+  { id: 'pasta', d: D['Pasta al limone'], who: 'Ayşe', cooked: 6, level: 0, base: 4,
+    ing: [{ q: 400, u: ['g', 'g'], n: ['spaghetti', 'spagetti'] }, { q: 2, n: ['lemons', 'limon'] }, { q: 80, u: ['g', 'g'], n: ['parmesan', 'parmesan'] }, { q: 40, u: ['g', 'g'], n: ['butter', 'tereyağı'], have: 1 }],
+    steps: [{ t: ['Cook the spaghetti for {9}. Keep a cup of the water.', 'Spagettiyi {9} haşla. Bir bardak suyunu ayır.'], l: ['Pasta', 'Makarna'], u: [0] }, { t: ['Toss with butter, zest, juice, cheese and a splash of water until glossy.', 'Tereyağı, limon kabuğu, suyu, peynir ve biraz suyla parlayana kadar karıştır.'], u: [1, 2, 3] }] },
+  { id: 'menemen', d: D['Menemen'], who: 'Can', cooked: 12, level: 0, base: 2,
+    ing: [{ q: 4, n: ['eggs', 'yumurta'], have: 1 }, { q: 3, n: ['tomatoes', 'domates'] }, { q: 2, n: ['green peppers', 'sivri biber'] }],
+    steps: [{ t: ['Soften the peppers, add the tomatoes and cook for {6}.', 'Biberleri kavur, domatesi ekleyip {6} pişir.'], l: ['Tomatoes', 'Domates'], u: [1, 2] }, { t: ['Crack in the eggs and stir gently. Off the heat while they still shine.', 'Yumurtaları kır, yavaşça karıştır. Daha parlarken ocaktan al.'], u: [0] }] },
+  { id: 'curry', d: D['Thai green curry'], who: null, cooked: 0, level: 1, base: 4,
+    ing: [{ q: 500, u: ['g', 'g'], n: ['chicken thighs', 'tavuk but'] }, { q: 400, u: ['ml', 'ml'], n: ['coconut milk', 'hindistancevizi sütü'] }, { q: 3, u: ['tbsp', 'yemek kaşığı'], n: ['green curry paste', 'yeşil köri ezmesi'] }, { q: 1, n: ['aubergine', 'patlıcan'] }],
+    steps: [{ t: ['Fry the paste in a little coconut cream for {2}.', 'Köri ezmesini biraz hindistancevizi kremasıyla {2} kavur.'], l: ['Paste', 'Ezme'], u: [2] }, { t: ['Add chicken, the rest of the milk and the aubergine. Simmer for {15}.', 'Tavuğu, kalan sütü ve patlıcanı ekle. {15} kaynat.'], l: ['Simmer', 'Kaynama'], u: [0, 1, 3] }] },
+];
+RECIPES.forEach(r => r.time = r.d.m);
+
+// ---------- amounts ----------
+function fmtQ(q, lang) {
+  if (q == null) return '';
+  if (q >= 20) return String(Math.round(q / 10) * 10);
+  const h = Math.round(q * 2) / 2, i = Math.floor(h), half = h - i >= .5;
+  if (lang === 'tr') return half ? (i ? `${i},5` : 'yarım') : String(i || 'bir tutam');
+  return half ? (i ? `${i}½` : '½') : String(i || 'a pinch');
+}
+function amount(ing, sv, base, lang) {
+  if (ing.q == null) return '';
+  const q = ing.q * sv / base, u = ing.u ? ing.u[lang === 'tr' ? 1 : 0] : '';
+  // things you count come whole: nobody buys four and a half aubergines
+  return u ? `${fmtQ(q, lang)} ${u}` : String(Math.max(1, Math.round(q)));
+}
+
+// ---------- the Meals list ----------
+const TABICONS = [IC.sun, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>', IC.cal, IC.house, '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5c5 0 9 3.4 9 7.6s-4 7.6-9 7.6c-1 0-2-.1-2.9-.4L4.5 20l1.2-3.6C4 15 3 13.2 3 11.1 3 6.9 7 3.5 12 3.5z"/></svg>'];
+function renderList() {
+  const r0 = RECIPES[0], lang = L();
+  const quick = RECIPES.filter(r => r.time <= 35);
+  const card = (r, w, h) => `<div class="rc tap" data-open="${r.id}" style="width:${w}"><div class="ph" style="height:${h}px"><div class="art" style="background-image:${r.d.art};background-size:150%"></div></div><div class="n">${r.d.n[lang]}</div><div class="m">${t('min', r.time)}${r.who ? ', ' + r.who : ''}</div></div>`;
+  const cols = [[], []]; RECIPES.slice(1).forEach((r, i) => cols[i % 2].push(card(r, '100%', [210, 160, 180, 220, 170][i % 5])));
+  $('#lbody').innerHTML = `
+    <div class="tonight" data-open="${r0.id}" role="button" tabindex="0"><div class="art" style="background-image:${r0.d.art};background-size:130%"></div>
+      <div class="scrim"><small>${IC.clock.replace('<svg', '<svg style="width:14px;height:14px"')}${t('tonight')}</small><b>${r0.d.n[lang]}</b><span>${t('tonightLine', r0.who, 3)}</span></div></div>
+    <div class="shead"><h3>${t('quick')}</h3><span>${t('seeAll')}</span></div>
+    <div class="row">${quick.map(r => card(r, '150px', 190)).join('')}</div>
+    <div class="shead"><h3>${t('all')}</h3></div>
+    <div class="grid"><div class="col">${cols[0].join('')}</div><div class="col">${cols[1].join('')}</div></div>`;
+  $('#tabbar').innerHTML = t('tabs').map((n, i) => `<span class="${i === 2 ? 'on' : ''}">${TABICONS[i]}${n}</span>`).join('');
+}
+$('#lbody').addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) openRecipe(o.dataset.open); });
+$('#lscroll').addEventListener('scroll', e => $('#lhead').classList.toggle('scrolled', e.target.scrollTop > 4));
+$('#isw').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $$('#isw button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  $('#isw .pill').style.transform = `translateX(${b.dataset.i * 92}px)`; haptic('Selection: inner switch');
+});
+
+// ---------- a recipe ----------
+let R, sv = 3, have = new Set(), lastAdded = [];
+function openRecipe(id, instant) {
+  R = RECIPES.find(r => r.id === id) || RECIPES[0]; sv = 3; have = new Set(R.ing.map((g, i) => g.have ? i : -1).filter(i => i >= 0));
+  renderDetail(); $('#dscroll').scrollTop = 0; onDetailScroll();
+  if (instant) { $('#vList').classList.add('off-left', 'under'); $('#vDetail').classList.remove('off-right'); return; }
+  $('#vList').classList.add('off-left', 'under'); $('#vDetail').classList.remove('off-right');
+}
+function closeRecipe() { $('#vList').classList.remove('off-left', 'under'); $('#vDetail').classList.add('off-right'); }
+function stepText(s, lang, asTokens) {
+  return s.t[lang].replace(/\{(\d+)\}/g, (_, m) => asTokens ? `<button class="tok" data-min="${m}">${IC.timer}${t('min', m)}</button>` : `<span class="tchip">${IC.timer}${t('min', m)}</span>`);
+}
+function renderDetail() {
+  const lang = L(), miss = R.ing.filter((g, i) => !have.has(i)).length;
+  $('#heroArt').style.backgroundImage = R.d.art; $('#dtitle').textContent = R.d.n[lang];
+  $('#dbody').innerHTML = `
+    <h1 class="t-title">${R.d.n[lang]}</h1>
+    <div class="byline">${R.who ? avatar(HOUSE.find(m => m.name === R.who), 24) + t('by', R.who) + ', ' + t('cooked', R.cooked) : t('from')}</div>
+    <div class="facts"><div class="fact card">${IC.clock}<b>${t('min', R.time)}</b><span>${t('time')}</span></div>
+      <div class="fact card">${IC.pot}<b>${t('levelV')[R.level]}</b><span>${t('level')}</span></div>
+      <div class="fact card">${IC.people}<b id="factSv">${sv}</b><span>${t('kcal')}</span></div></div>
+    <div class="serves"><div class="lbl"><b>${t('servings')}</b><span>${t('servingsHint', 3)}</span></div>
+      <div class="stepper glass"><button id="svMinus" aria-label="-">${IC.minus}</button><output id="svOut">${sv}</output><button id="svPlus" aria-label="+">${IC.plus}</button></div></div>
+    <h3 class="t-title3" style="margin:26px 0 2px">${t('ingredients')}</h3><div class="t-foot sec">${t('haveHint')}</div>
+    <div class="ings card" id="ings">${R.ing.map((g, i) => `<div class="ing ${have.has(i) ? 'have' : ''}" data-i="${i}" role="checkbox" aria-checked="${have.has(i)}" tabindex="0"><span class="box">${IC.check}</span><span class="q" data-q="${i}">${amount(g, sv, R.base, App.lang)}</span><span class="nm">${g.n[lang]}</span></div>`).join('')}</div>
+    <button class="sbtn glass addmiss" id="addMiss">${IC.cart}<span id="missTxt">${t('missing', miss)}</span></button>
+    <h3 class="t-title3" style="margin:28px 0 0">${t('steps')}</h3>
+    <ol class="steps">${R.steps.map(s => `<li><span>${stepText(s, lang, false)}</span></li>`).join('')}</ol>`;
+  $('#svMinus').onclick = () => setServings(sv - 1); $('#svPlus').onclick = () => setServings(sv + 1);
+  $('#ings').onclick = e => { const row = e.target.closest('.ing'); if (!row) return; const i = +row.dataset.i; have.has(i) ? have.delete(i) : have.add(i); row.classList.toggle('have'); row.setAttribute('aria-checked', String(have.has(i))); haptic('Selection: check off'); updateMiss(); };
+  $('#addMiss').onclick = addMissing;
+}
+function updateMiss() { $('#missTxt').textContent = t('missing', R.ing.filter((g, i) => !have.has(i)).length); }
+function setServings(n) {
+  n = Math.max(1, Math.min(12, n)); if (n === sv) return; const from = sv; sv = n; haptic('Selection: servings');
+  const o = $('#svOut'); o.textContent = n; $('#factSv').textContent = n; if (!App.rm) { o.classList.remove('bump'); void o.offsetWidth; o.classList.add('bump'); }
+  R.ing.forEach((g, i) => {
+    const el = $(`[data-q="${i}"]`); if (!el || g.q == null) return;
+    if (App.rm) { el.textContent = amount(g, n, R.base, App.lang); return; }
+    tween({ from: { s: from }, to: { s: n }, dur: 550, curve: ease.out, onUpdate: p => el.textContent = amount(g, p.s, R.base, App.lang), onDone: () => el.textContent = amount(g, n, R.base, App.lang) });
+  });
+}
+function addMissing() {
+  const miss = R.ing.map((g, i) => i).filter(i => !have.has(i)); if (!miss.length) return;
+  lastAdded = miss; miss.forEach(i => have.add(i));
+  $$('#ings .ing').forEach(r => { if (miss.includes(+r.dataset.i)) r.classList.add('have'); });
+  updateMiss(); haptic('Notification, success: added to Shopping');
+  toast(t('added', miss.length), t('undo'), () => { lastAdded.forEach(i => have.delete(i)); $$('#ings .ing').forEach(r => { if (lastAdded.includes(+r.dataset.i)) r.classList.remove('have'); }); updateMiss(); toast(t('removed')); });
+}
+function onDetailScroll() {
+  const st = $('#dscroll').scrollTop;
+  $('#heroArt').style.transform = App.rm ? 'none' : `translate3d(0,${st * .5}px,0)`;
+  const k = Math.max(0, Math.min(1, (st - 330) / 50));
+  $('#dnavbg').style.opacity = k; $('#dtitle').style.opacity = k;
+  $$('.dnav .gbtn').forEach(b => b.classList.toggle('onphoto', k < .5));
+  $('#sbar').classList.toggle('on-dark', !$('#vDetail').classList.contains('off-right') && k < .5 && !$('#cook').classList.contains('on'));
+}
+$('#dscroll').addEventListener('scroll', onDetailScroll);
+$('#backBtn').onclick = () => { closeRecipe(); $('#sbar').classList.remove('on-dark'); };
+
+let toastT;
+function toast(s, act, fn) {
+  $('#toastText').textContent = s; const b = $('#toastUndo'); b.textContent = act || ''; b.style.display = act ? '' : 'none'; b.onclick = () => { $('#toast').classList.remove('on'); fn && fn(); };
+  $('#toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), 3200);
+}
+
+// ---------- cooking mode ----------
+let page = 0, pages = 0, timers = {}, speed = 20, x = 0, cancelSpring;
+function openCook() {
+  if (!R) { R = RECIPES[0]; have = new Set(R.ing.map((g, i) => g.have ? i : -1).filter(i => i >= 0)); }
+  timers = {}; page = 0; pages = R.steps.length + 2; // gather, steps, finish
+  renderCook(); go(0, 0, true); $('#cook').classList.add('on'); $('#sbar').classList.remove('on-dark');
+  haptic('Impact, light: cooking mode');
+}
+function closeCook() { $('#cook').classList.remove('on'); onDetailScroll(); }
+function renderCook() {
+  const lang = L();
+  $('#ctitle').textContent = R.d.n[lang]; $('#awake').innerHTML = IC.sun + t('awake');
+  $('#ctint').style.background = `radial-gradient(90% 50% at 50% 0%, ${R.d.c[0]}${App.scheme === 'dark' ? '44' : '2a'}, transparent 70%)`;
+  $('#cprog').innerHTML = Array.from({ length: pages - 1 }, (_, i) => `<i class="${i < page ? 'done' : ''}"></i>`).join('');
+  const gather = `<div class="pg"><div class="lab">${t('gather')}</div><div class="gather" style="margin-top:10px">${R.ing.map((g, i) => `<div class="gi ${have.has(i) ? 'have' : ''}" data-i="${i}"><span class="box" style="${have.has(i) ? 'background:var(--yes);border-color:var(--yes)' : ''}">${IC.check.replace('<svg', `<svg style="transform:scale(${have.has(i) ? 1 : 0})"`)}</span><span class="q">${amount(g, sv, R.base, App.lang)}</span><span>${g.n[lang]}</span></div>`).join('')}</div>
+    <button class="sbtn glass addmiss" id="cAddMiss" style="margin-top:14px">${IC.cart}<span>${t('missing', R.ing.filter((g, i) => !have.has(i)).length)}</span></button></div>`;
+  const steps = R.steps.map((s, k) => `<div class="pg" data-step="${k + 1}"><div class="lab">${t('stepOf', k + 1, R.steps.length)}</div><p class="big">${stepText(s, lang, true)}</p>
+    ${s.u && s.u.length ? `<div class="uses">${s.u.map(i => `<span>${R.ing[i].q != null ? `<b>${amount(R.ing[i], sv, R.base, App.lang)}</b>` : ''}${R.ing[i].n[lang]}</span>`).join('')}</div>` : ''}<div class="ringslot"></div></div>`).join('');
+  const fin = `<div class="pg"><div class="finish"><div class="seal" id="seal">${IC.check}</div><h2>${t('finTitle')}</h2><p>${t('finText', R.cooked + 1)}</p></div></div>`;
+  $('#track').innerHTML = gather + steps + fin; $('#track').style.width = pages * 393 + 'px';
+  $('#cprev').innerHTML = IC.back; $('#cclose').innerHTML = IC.close;
+  $$('#track .gi').forEach(r => r.onclick = () => { const i = +r.dataset.i; have.has(i) ? have.delete(i) : have.add(i); haptic('Selection: check off'); renderCook(); setX(-page * 393); });
+  const am = $('#cAddMiss'); if (am) am.onclick = () => { const miss = R.ing.map((g, i) => i).filter(i => !have.has(i)); if (!miss.length) return; miss.forEach(i => have.add(i)); haptic('Notification, success: added to Shopping'); renderCook(); setX(-page * 393); toast(t('added', miss.length)); };
+  $$('#track .tok').forEach(b => b.onclick = e => { e.stopPropagation(); const k = +b.closest('.pg').dataset.step; startTimer(k, +b.dataset.min); });
+  Object.keys(timers).forEach(k => drawTimer(+k)); drawPills(); updateBottom();
+}
+function setX(v) { x = v; $('#track').style.transform = `translate3d(${v}px,0,0)`; }
+function go(p, v = 0, instant) {
+  p = Math.max(0, Math.min(pages - 1, p)); const changed = p !== page; page = p;
+  if (changed) haptic('Selection: step');
+  $$('#cprog i').forEach((e, i) => e.classList.toggle('done', i < page));
+  cancelSpring && cancelSpring();
+  if (instant || App.rm) setX(-p * 393);
+  else cancelSpring = springTo({ from: { x }, to: { x: -p * 393 }, v: { x: v }, spring: SPRING.spring, onUpdate: q => setX(q.x) });
+  updateBottom(); drawPills();
+  if (page === pages - 1) { const s = $('#seal'); s.classList.remove('go'); void s.offsetWidth; s.classList.add('go'); haptic('Notification, success: cooked'); }
+}
+function updateBottom() {
+  const last = page === pages - 1;
+  $('#cnext').textContent = page === 0 ? t('begin') : last ? t('finBtn') : page === pages - 2 ? t('finish') : t('next');
+  $('#cprev').style.visibility = page === 0 || last ? 'hidden' : 'visible';
+}
+$('#cnext').onclick = () => page === pages - 1 ? (closeCook()) : go(page + 1);
+$('#cprev').onclick = () => go(page - 1);
+$('#cclose').onclick = closeCook;
+$('#startBtn').onclick = openCook;
+// the pager follows the finger
+(() => {
+  let d = null; const pg = $('#pager');
+  pg.addEventListener('pointerdown', e => { if (e.target.closest('button,.gi')) return; cancelSpring && cancelSpring(); const sc = pg.getBoundingClientRect().width / 393; d = { x0: e.clientX, base: x, sc, s: [{ t: performance.now(), x: e.clientX }] }; });
+  addEventListener('pointermove', e => {
+    if (!d) return; let dx = (e.clientX - d.x0) / d.sc; const nx = d.base + dx, min = -(pages - 1) * 393;
+    let v = nx; if (nx > 0) v = nx * .35; if (nx < min) v = min + (nx - min) * .35;
+    setX(v); d.s.push({ t: performance.now(), x: e.clientX }); if (d.s.length > 5) d.s.shift();
+  });
+  addEventListener('pointerup', e => {
+    if (!d) return; const a = d.s[0], b = d.s[d.s.length - 1], vx = (b.x - a.x) / d.sc / Math.max(.001, (b.t - a.t) / 1000), dx = (e.clientX - d.x0) / d.sc; d = null;
+    if (Math.abs(dx) < 4) return;
+    let p = page; if (dx < -80 || vx < -500) p++; else if (dx > 80 || vx > 500) p--; go(p, vx);
+  });
+})();
+// timers
+function startTimer(k, min) {
+  if (timers[k] && timers[k].left > 0) return;
+  timers[k] = { total: min * 60, left: min * 60, run: true, label: R.steps[k - 1].l ? R.steps[k - 1].l[L()] : t('stepOf', k, R.steps.length) };
+  haptic('Impact, light: timer started'); drawTimer(k); drawPills();
+}
+function fmt(s) { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+function drawTimer(k) {
+  const tm = timers[k], slot = $(`#track .pg[data-step="${k}"] .ringslot`); if (!slot || !tm) return;
+  const C = 2 * Math.PI * 86, done = tm.left <= 0;
+  if (!slot.firstChild) slot.innerHTML = `<div class="ring"><div class="dial"><svg viewBox="0 0 190 190"><circle cx="95" cy="95" r="86" fill="none" stroke="var(--inset)" stroke-width="12"/><circle class="arc" cx="95" cy="95" r="86" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}"/></svg><div class="num"><div><span class="mm"></span><small></small></div></div></div><div class="ctl"><button class="glass" data-a="pause"></button><button class="glass" data-a="plus"></button><button class="glass" data-a="stop"></button></div></div>`;
+  const r = slot.firstChild; r.classList.toggle('done', done);
+  r.querySelector('.arc').style.strokeDashoffset = C * (1 - tm.left / tm.total);
+  r.querySelector('.mm').textContent = done ? t('done') : fmt(tm.left); r.querySelector('small').textContent = done ? tm.label : t('left');
+  const [bp, b1, bs] = r.querySelectorAll('.ctl button');
+  bp.textContent = tm.run ? t('pause') : t('resume'); b1.textContent = t('plus1'); bs.textContent = t('stop');
+  bp.style.display = done ? 'none' : '';
+  bp.onclick = () => { tm.run = !tm.run; drawTimer(k); }; b1.onclick = () => { tm.left += 60; tm.total += 60; tm.run = true; r.classList.remove('done'); drawTimer(k); drawPills(); };
+  bs.onclick = () => { delete timers[k]; slot.innerHTML = ''; drawPills(); };
+  $$(`#track .pg[data-step="${k}"] .tok`).forEach(b => b.classList.toggle('running', !done));
+}
+function drawPills() {
+  const C = 2 * Math.PI * 9;
+  $('#pills').innerHTML = Object.entries(timers).filter(([k]) => +k !== page).map(([k, tm]) => `<button class="tpill ${tm.left <= 0 ? 'done' : 'glass'}" data-k="${k}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="${tm.left <= 0 ? 'rgba(255,255,255,.4)' : 'var(--inset)'}" stroke-width="3"/><circle cx="12" cy="12" r="9" fill="none" stroke="${tm.left <= 0 ? '#fff' : 'var(--accent)'}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - tm.left / tm.total)}"/></svg>${tm.label} ${tm.left <= 0 ? t('done') : fmt(tm.left)}</button>`).join('');
+  $$('#pills .tpill').forEach(b => b.onclick = () => go(+b.dataset.k));
+}
+setInterval(() => {
+  let any = false;
+  for (const k in timers) { const tm = timers[k]; if (!tm.run || tm.left <= 0) continue; any = true; tm.left -= .25 * speed;
+    if (tm.left <= 0) { tm.left = 0; haptic('Notification, warning: timer done'); toast(t('timerDone', tm.label)); }
+    drawTimer(+k); }
+  if (any) drawPills();
+}, 250);
+
+function paint() {
+  $('#searchBtn').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>';
+  $('#addBtn').innerHTML = IC.plus; $('#backBtn').innerHTML = IC.back; $('#dmore').innerHTML = IC.more;
+  $('#startBtn').innerHTML = IC.play + t('start');
+  renderList(); if (R) { const st = $('#dscroll').scrollTop; renderDetail(); $('#dscroll').scrollTop = st; }
+  if ($('#cook').classList.contains('on')) { renderCook(); setX(-page * 393); }
+}
+App.onCtl = (n, v) => { if (n === 'speed') speed = +v; if (n === 'scheme' && R && $('#cook').classList.contains('on')) renderCook(); };
+onRerender(paint);
+$('#goCook').onclick = () => { if (!R || $('#vDetail').classList.contains('off-right')) openRecipe('karniyarik', true); openCook(); };
+mountChrome(); wireControls(); setCtl('speed', '20'); fitPhone();
+const hash = location.hash.slice(1); if (hash) setTimeout(() => openRecipe(hash), 250);
+addEventListener('hashchange', () => { const h = location.hash.slice(1); if (h) openRecipe(h); });
+</script>
+</body>
+</html>

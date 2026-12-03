@@ -15,8 +15,9 @@ public enum HubModule: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
 
     /// Whether the whole module is NestZone Plus, so a house without it sees
-    /// it locked or read-only.
-    public var requiresPlus: Bool { self == .calendar || self == .finance || self == .maintenance }
+    /// it locked or read-only. The Calendar is free; what it adds for Plus is
+    /// per control (`ProFeature.calendarPlus`).
+    public var requiresPlus: Bool { self == .maintenance }
 
     /// The tab group this module lives in. One answer per module, so a module
     /// is never on two tabs and never on none.

@@ -70,6 +70,8 @@ extension AppError: LocalizedError {
             message
         case .cancelled:
             nil
+        case .proRequired(.houseSize):
+            String(localized: L10n.joinHouseFull)
         case .proRequired:
             String(localized: L10n.proRequiredMessage)
         case let .refused(refusal):

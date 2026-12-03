@@ -597,7 +597,7 @@ public struct HomeFeature: Sendable {
                     }
                     .cancellable(id: CancelID.tasks, cancelInFlight: true),
 
-                    state.pro.isPro ? eventsEffect(homeID) : .send(.partFailed(.upcoming)),
+                    eventsEffect(homeID),
 
                     .run { send in
                         for try await members in homesClient.members(homeID) {
@@ -627,17 +627,15 @@ public struct HomeFeature: Sendable {
             case let .proChanged(isPro):
                 let homeID = state.homeID
                 if isPro {
-                    return .merge(eventsEffect(homeID), billsEffect(homeID), issuesEffect(homeID))
+                    return .merge(billsEffect(homeID), issuesEffect(homeID))
                 }
-                // Let go of the reads and what they brought: the calendar, the
-                // bills and the problems are read-only history now, and Today
-                // does not draw them.
-                state.upcoming = []
+                // Let go of the reads and what they brought: the bills and the
+                // problems are read-only history now, and Today does not draw
+                // them. The calendar is free and stays.
                 state.bills = []
                 state.issues = []
-                state.loaded.formUnion([.upcoming, .bills, .issues])
+                state.loaded.formUnion([.bills, .issues])
                 return .merge(
-                    .cancel(id: CancelID.events),
                     .cancel(id: CancelID.bills),
                     .cancel(id: CancelID.issues)
                 )

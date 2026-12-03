@@ -10,12 +10,12 @@
 // counts it, and it cannot be edited from anywhere but the owner's own
 // calendar.
 //
-// Plus: sharing is the `calendar` feature, the same gate as adding events.
-// `setCalendars` with calendars and `replace` refuse for a free house; `mine`,
-// `inRange`, `stop` and `setCalendars([])` never do (Pro never gates reads or
-// removals). A house that loses Plus needs no code of its own here: `replace`
-// starts refusing, so nothing is refreshed, and the daily `sweep` clears rows
-// as they end and every share not synced for 30 days.
+// Free: sharing and copying calendars is what an iPhone already does between
+// two people. Calendar Plus is what it cannot (find a time, date polls, ...).
+// No write or read here refuses for a free house. Only `freeSlots` and
+// `clashes` are Calendar Plus, and they never refuse either: the app decides
+// who sees them. The daily `sweep` clears rows as they end and every share
+// not synced for 30 days.
 //
 // Privacy: a calendar at `busy` never stores a title or location (the server
 // drops them whatever the phone sent), and `inRange` reads the level off the
@@ -24,11 +24,10 @@
 
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
-import { MutationCtx } from "./_generated/server";
+import { MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import { requireHomeMember, requireUser } from "./lib/auth";
-import { requirePro } from "./lib/pro";
 import { blockedBy } from "./lib/moderation";
 import {
   MAX_ITEM_SPAN_MS,
@@ -39,6 +38,8 @@ import {
   itemFingerprint,
   shareOf,
 } from "./lib/calendarShare";
+import { expand, seriesFor } from "./events";
+import { addDays, awayInRange, dayOf, dayStart as awayDayStart, houseOffset } from "./lib/away";
 
 // ---------------------------------------------------------------------------
 // Limits
@@ -193,7 +194,6 @@ export const setCalendars = mutation({
     const user = await requireUser(ctx);
     const home = await requireHomeMember(ctx, args.homeId);
     const calendars = cleanCalendars(args.calendars);
-    if (calendars.length > 0) await requirePro(ctx, home, "calendar");
 
     const now = Date.now();
     const windowDays = clampWindowDays(args.windowDays);
@@ -322,7 +322,6 @@ export const replace = mutation({
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     const home = await requireHomeMember(ctx, args.homeId);
-    await requirePro(ctx, home, "calendar");
 
     const share = await shareOf(ctx, home._id, user._id);
     const calendar = share?.calendars.find((c) => c.key === args.calendarKey);
@@ -574,6 +573,328 @@ export const housemates = query({
         allow_copy: s.allow_copy === true,
         calendars: s.calendars.length,
       }));
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Find a time for everyone (Calendar Plus)
+
+const MINUTE_MS = 60 * 1000;
+/** The widest window `freeSlots` searches. Two weeks is what "find a time" means. */
+const FREE_WINDOW_MS = 14 * DAY_MS;
+/** Shared rows one `freeSlots` reads per person, across their calendars. */
+const FREE_ROWS_PER_PERSON = 500;
+
+const freeSlot = v.object({
+  start: v.number(),
+  end: v.number(),
+  /** Chosen people the house knows nothing about for this slot: no shared
+   *  calendar, or a share whose synced window ends before the slot does. */
+  unknown: v.array(v.id("users")),
+});
+
+/** Local midnight of the day containing `at`, for a fixed offset. */
+function localMidnight(at: number, tzOffsetMinutes: number): number {
+  const shift = tzOffsetMinutes * MINUTE_MS;
+  return Math.floor((at + shift) / DAY_MS) * DAY_MS - shift;
+}
+
+function clampInt(value: number | undefined, fallback: number, min: number, max: number): number {
+  if (value === undefined || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+/** One reason a person is taken at some time, as the house knows it. */
+type Hold =
+  | { kind: "busy"; start: number; end: number }
+  | { kind: "event"; start: number; end: number; eventId: Id<"events">; title: string }
+  | { kind: "away"; start: number; end: number; from: string; to: string };
+
+/**
+ * What holds each of `members` between `from` and `to`, and how far ahead the
+ * house can see each one's own calendars. The one reading `freeSlots` and
+ * `clashes` share, so "free" and "clashes" can never disagree.
+ *
+ * - The house's events they are on: its attendees, or the whole house when
+ *   it names none, less anybody who said they are not going; expanded the
+ *   way `events:inRange` does, recurrence and skipped dates included.
+ *   `excludeEventId` is left out (an event being edited never clashes with
+ *   itself).
+ * - Their shared calendars (`busy` and `details` alike; titles never read).
+ * - The days they said they are away (away.ts), whole days in the caller's
+ *   fixed `tz` (minutes east of UTC).
+ *
+ * All-day items hold nobody (a birthday or a bin day is not a busy day),
+ * except a house event of kind `trip`, and away, which is all-day by nature.
+ * `knownUntil` has an entry only for a person with a synced share.
+ */
+async function holdsFor(
+  ctx: QueryCtx,
+  home: Doc<"homes">,
+  members: Id<"users">[],
+  from: number,
+  to: number,
+  tz: number,
+  excludeEventId?: Id<"events">,
+): Promise<{ holds: Map<Id<"users">, Hold[]>; knownUntil: Map<Id<"users">, number> }> {
+  const houseMembers = home.members ?? [];
+  const chosen = new Set(members);
+  const holds = new Map<Id<"users">, Hold[]>(members.map((m) => [m, []]));
+  const hold = (who: Id<"users">, h: Hold) => {
+    if (h.end > h.start) holds.get(who)?.push(h);
+  };
+
+  // The house's own events.
+  const series = await seriesFor(ctx, home._id, from, to);
+  for (const event of series) {
+    if (event._id === excludeEventId) continue;
+    if (event.is_all_day && event.kind !== "trip") continue;
+    const declined = new Set(
+      (event.rsvps ?? []).filter((r) => r.status === "declined").map((r) => r.user_id),
+    );
+    const named = event.attendees ?? [];
+    const held = (named.length > 0 ? named : houseMembers).filter(
+      (m) => chosen.has(m) && !declined.has(m),
+    );
+    if (held.length === 0) continue;
+    const length = Math.max(0, event.ends_at - event.starts_at);
+    for (const start of expand(event, from, to)) {
+      for (const m of held) {
+        hold(m, { kind: "event", start, end: start + length, eventId: event._id, title: event.title ?? "" });
+      }
+    }
+  }
+
+  // Their shared calendars. Known only as far ahead as the last sync sent.
+  const shares = await ctx.db
+    .query("calendar_shares")
+    .withIndex("by_home", (q) => q.eq("home_id", home._id))
+    .take(SHARES_PER_HOME);
+  const knownUntil = new Map<Id<"users">, number>();
+  for (const m of members) {
+    const share = shares.find((s) => s.user_id === m);
+    if (!share || share.calendars.length === 0 || share.synced_at === undefined) continue;
+    knownUntil.set(m, share.synced_at + share.window_days * DAY_MS);
+    let room = FREE_ROWS_PER_PERSON;
+    for (const calendar of share.calendars) {
+      if (room <= 0) break;
+      const rows = await ctx.db
+        .query("shared_busy")
+        .withIndex("by_user_home_calendar_ends", (q) =>
+          q
+            .eq("user_id", m)
+            .eq("home_id", home._id)
+            .eq("calendar_key", calendar.key)
+            .gt("ends_at", from)
+            .lt("ends_at", to + MAX_ITEM_SPAN_MS),
+        )
+        .take(room);
+      room -= rows.length;
+      for (const r of rows) {
+        if (r.is_all_day === true || r.starts_at >= to) continue;
+        hold(m, { kind: "busy", start: r.starts_at, end: r.ends_at });
+      }
+    }
+  }
+
+  // The days they are away, whole days on the caller's clock.
+  const away = await awayInRange(ctx, home, dayOf(from, tz), dayOf(to, tz));
+  for (const r of away) {
+    if (!chosen.has(r.user_id)) continue;
+    hold(r.user_id, {
+      kind: "away",
+      start: awayDayStart(r.from, tz),
+      end: awayDayStart(addDays(r.to, 1), tz),
+      from: r.from,
+      to: r.to,
+    });
+  }
+
+  return { holds, knownUntil };
+}
+
+/**
+ * Times in the next two weeks when every chosen member is free, as far as the
+ * house knows: from the house's own events they are on (expanded the way
+ * `events:inRange` does, recurrence and skipped dates included) and from the
+ * calendars they share with the house (`busy` and `details` both count as
+ * busy; titles are never read). A suggestion, not a promise, so it never
+ * refuses for a free house; the app decides who sees it.
+ *
+ * What holds a person is `holdsFor`'s: house events, shared calendars and
+ * the days they said they are away. A slot whose chosen people include someone the house cannot see
+ * (no shared calendar, or a share whose synced window ends before the slot)
+ * is still offered, with them in its `unknown`, so the app can say "Mert
+ * doesn't share his calendar" rather than pretend.
+ *
+ * Candidates start on a `stepMinutes` grid (30 by default) from
+ * `dayStartMinute` to `dayEndMinute` of each local day (08:00–22:00 by
+ * default), in the caller's fixed `timeZoneOffsetMinutes` (minutes east of
+ * UTC, like `events.tz_offset`; a daylight-saving change inside the window
+ * shifts the grid by an hour that once). Never before now, never past
+ * `from` + 14 days. Up to `limit` slots (20, at most 60), at most `perDay`
+ * a day (3, at most 48) so the answer spans the fortnight; `truncated` says
+ * there were more.
+ */
+export const freeSlots = query({
+  args: {
+    homeId: v.id("homes"),
+    from: v.number(),
+    to: v.number(),
+    durationMinutes: v.number(),
+    /** Default: every member. Anyone not in the house is dropped. */
+    memberIds: v.optional(v.array(v.id("users"))),
+    dayStartMinute: v.optional(v.number()),
+    dayEndMinute: v.optional(v.number()),
+    timeZoneOffsetMinutes: v.optional(v.number()),
+    stepMinutes: v.optional(v.number()),
+    limit: v.optional(v.number()),
+    perDay: v.optional(v.number()),
+  },
+  returns: v.object({
+    slots: v.array(freeSlot),
+    /** The people the slots were found for, in the order asked. */
+    members: v.array(v.id("users")),
+    /** Chosen people who share no calendar with this house at all. */
+    unknown: v.array(v.id("users")),
+    truncated: v.boolean(),
+  }),
+  handler: async (ctx, args) => {
+    await requireUser(ctx);
+    const home = await requireHomeMember(ctx, args.homeId);
+    const houseMembers = home.members ?? [];
+    const inHouse = new Set(houseMembers);
+    const members = [...new Set(args.memberIds ?? houseMembers)].filter((m) => inHouse.has(m));
+    const empty = { slots: [], members, unknown: [], truncated: false };
+    if (members.length === 0) return empty;
+    if (!Number.isFinite(args.from) || !Number.isFinite(args.to)) return empty;
+
+    const duration = clampInt(args.durationMinutes, 60, 15, 12 * 60);
+    const step = clampInt(args.stepMinutes, 30, 15, 120);
+    const tz = clampInt(args.timeZoneOffsetMinutes, 0, -14 * 60, 14 * 60);
+    const dayStart = clampInt(args.dayStartMinute, 8 * 60, 0, 24 * 60);
+    let dayEnd = clampInt(args.dayEndMinute, 22 * 60, 0, 24 * 60);
+    if (dayEnd <= dayStart) dayEnd = 24 * 60;
+    const limit = clampInt(args.limit, 20, 1, 60);
+    const perDay = clampInt(args.perDay, 3, 1, 48);
+
+    const now = Date.now();
+    const from = Math.max(args.from, now);
+    const to = Math.min(args.to, from + FREE_WINDOW_MS);
+    if (to <= from) return empty;
+
+    const { holds, knownUntil } = await holdsFor(ctx, home, members, from, to, tz);
+    const unknown = members.filter((m) => !knownUntil.has(m));
+
+    const slots: (typeof freeSlot.type)[] = [];
+    let truncated = false;
+    const length = duration * MINUTE_MS;
+    search: for (let day = localMidnight(from, tz); day < to; day += DAY_MS) {
+      let today = 0;
+      for (let minute = dayStart; minute + duration <= dayEnd; minute += step) {
+        const start = day + minute * MINUTE_MS;
+        const end = start + length;
+        if (start < from) continue;
+        if (end > to) break search;
+        const free = members.every((m) =>
+          (holds.get(m) ?? []).every((h) => end <= h.start || h.end <= start),
+        );
+        if (!free) continue;
+        if (slots.length >= limit) {
+          truncated = true;
+          break search;
+        }
+        if (today >= perDay) {
+          truncated = true;
+          continue search;
+        }
+        slots.push({
+          start,
+          end,
+          unknown: members.filter((m) => (knownUntil.get(m) ?? 0) < end),
+        });
+        today += 1;
+      }
+    }
+    return { slots, members, unknown, truncated };
+  },
+});
+
+const clashReason = v.union(
+  v.object({ kind: v.literal("busy"), start: v.number(), end: v.number() }),
+  v.object({
+    kind: v.literal("event"),
+    start: v.number(),
+    end: v.number(),
+    event_id: v.id("events"),
+    title: v.string(),
+  }),
+  v.object({
+    kind: v.literal("away"),
+    start: v.number(),
+    end: v.number(),
+    from: v.string(),
+    to: v.string(),
+  }),
+);
+
+/**
+ * Who is already taken between `start` and `end`: for the event composer's
+ * "heads-up, Mert is busy then". The people are `attendeeIds` (only current
+ * members), or the whole house when none are given. Each person with
+ * something overlapping comes back once, with every reason:
+ * `busy` (a shared calendar, times only), `event` (a house event they are on,
+ * with its title, which the house can already see), or `away` (the days they
+ * said they are away, as `from`/`to` house days and the instants those cover
+ * on the caller's clock). `excludeEventId` leaves out the event being
+ * edited. Same rules as `freeSlots` (`holdsFor`): all-day items only for a
+ * `trip`, declined events hold nobody. At most a 14-day span. Never refuses
+ * for a free house; live or one-shot alike.
+ */
+export const clashes = query({
+  args: {
+    homeId: v.id("homes"),
+    start: v.number(),
+    end: v.number(),
+    attendeeIds: v.optional(v.array(v.id("users"))),
+    excludeEventId: v.optional(v.id("events")),
+    /** Minutes east of UTC, for whole away days. Default: the house's own. */
+    timeZoneOffsetMinutes: v.optional(v.number()),
+  },
+  returns: v.array(v.object({ user_id: v.id("users"), reasons: v.array(clashReason) })),
+  handler: async (ctx, args) => {
+    await requireUser(ctx);
+    const home = await requireHomeMember(ctx, args.homeId);
+    if (!Number.isFinite(args.start) || !Number.isFinite(args.end) || args.end <= args.start) {
+      return [];
+    }
+    const start = args.start;
+    const end = Math.min(args.end, start + FREE_WINDOW_MS);
+    const inHouse = new Set(home.members ?? []);
+    const people = [...new Set(args.attendeeIds?.length ? args.attendeeIds : (home.members ?? []))]
+      .filter((m) => inHouse.has(m));
+    if (people.length === 0) return [];
+    const tz =
+      args.timeZoneOffsetMinutes !== undefined
+        ? clampInt(args.timeZoneOffsetMinutes, 0, -14 * 60, 14 * 60)
+        : await houseOffset(ctx, home._id);
+
+    const { holds } = await holdsFor(ctx, home, people, start, end, tz, args.excludeEventId);
+    const out: { user_id: Id<"users">; reasons: (typeof clashReason.type)[] }[] = [];
+    for (const m of people) {
+      const reasons = (holds.get(m) ?? [])
+        .filter((h) => h.start < end && start < h.end)
+        .sort((a, b) => a.start - b.start)
+        .map((h): typeof clashReason.type =>
+          h.kind === "event"
+            ? { kind: "event", start: h.start, end: h.end, event_id: h.eventId, title: h.title }
+            : h.kind === "away"
+              ? { kind: "away", start: h.start, end: h.end, from: h.from, to: h.to }
+              : { kind: "busy", start: h.start, end: h.end },
+        );
+      if (reasons.length > 0) out.push({ user_id: m, reasons });
+    }
+    return out;
   },
 });
 

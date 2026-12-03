@@ -56,7 +56,7 @@ public struct CaptureFeature: Sendable {
         /// The chip last used to add something, as the fallback when nothing
         /// in the line says otherwise. Per device, like every habit.
         @Shared(.captureLastKind) public var lastKind: String
-        /// Whether the house has Plus. Without it the Event and Expense chips
+        /// Whether the house has Plus. Without it the Expense and Problem chips
         /// are locked: the line is never filed there, and tapping one opens the
         /// paywall.
         @Shared(.pro) public var pro: ProStatus

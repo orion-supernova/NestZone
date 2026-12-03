@@ -33,7 +33,9 @@
         "prepTime": 10,
         "cookTime": 15,
         "servings": 2,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-menemen",
+        "imageCredit": {"author": "やましこ", "source": "Wikimedia Commons", "license": "CC BY-SA 2.0", "url": "https://commons.wikimedia.org/wiki/File:Menemen_(49657982813).jpg"}
     },
     {
         "id": "fluffy_pancakes",
@@ -69,7 +71,9 @@
         "prepTime": 10,
         "cookTime": 15,
         "servings": 4,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-fluffy_pancakes",
+        "imageCredit": {"author": "Shisma", "source": "Wikimedia Commons", "license": "CC BY 4.0", "url": "https://commons.wikimedia.org/wiki/File:Pancake_stack_with_honey.jpg"}
     },
     {
         "id": "overnight_oats",
@@ -100,7 +104,9 @@
         "prepTime": 10,
         "cookTime": 0,
         "servings": 4,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-overnight_oats",
+        "imageCredit": {"author": "Sannidhishetty", "source": "Wikimedia Commons", "license": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:Tropical_Fruit_%26_Nut_Overnight_Oats_Bowl.jpg"}
     },
     {
         "id": "caesar_salad",
@@ -133,7 +139,9 @@
         "prepTime": 15,
         "cookTime": 5,
         "servings": 2,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-caesar_salad",
+        "imageCredit": {"author": "Missvain", "source": "Wikimedia Commons", "license": "CC0", "url": "https://commons.wikimedia.org/wiki/File:NY_Pie_-_December_2024_-_Sarah_Stierch_11.jpg"}
     },
     {
         "id": "chicken_teriyaki",
@@ -166,7 +174,9 @@
         "prepTime": 10,
         "cookTime": 20,
         "servings": 4,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-chicken_teriyaki",
+        "imageCredit": {"author": "Fastily", "source": "Wikimedia Commons", "license": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:Chicken_Teriyaki_1_2016-10-21.jpg"}
     },
     {
         "id": "vegetable_stir_fry",
@@ -200,7 +210,9 @@
         "prepTime": 15,
         "cookTime": 10,
         "servings": 3,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-vegetable_stir_fry",
+        "imageCredit": {"author": "Brian Snelson", "source": "Wikimedia Commons", "license": "CC BY 2.0", "url": "https://commons.wikimedia.org/wiki/File:Stir_fry_%C3%A0_la_Gabi-showcasingbabycorn.jpg"}
     },
     {
         "id": "greek_salad",
@@ -233,7 +245,9 @@
         "prepTime": 15,
         "cookTime": 0,
         "servings": 4,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-greek_salad",
+        "imageCredit": {"author": "Scudsvlad", "source": "Wikimedia Commons", "license": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:Horiatiki_salad.jpg"}
     },
     {
         "id": "chicken_soup",
@@ -268,7 +282,9 @@
         "prepTime": 20,
         "cookTime": 90,
         "servings": 6,
-        "difficulty": "medium"
+        "difficulty": "medium",
+        "image": "recipe-chicken_soup",
+        "imageCredit": {"author": "Eli Hodapp", "source": "Wikimedia Commons", "license": "CC BY 2.0", "url": "https://commons.wikimedia.org/wiki/File:Chicken_noodle_soup_(cropped).jpg"}
     },
     {
         "id": "beef_tacos",
@@ -301,7 +317,9 @@
         "prepTime": 15,
         "cookTime": 15,
         "servings": 4,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-beef_tacos",
+        "imageCredit": {"author": "BOSTON66", "source": "Wikimedia Commons", "license": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:Ground_Beef_Crispy_Tacos.jpg"}
     },
     {
         "id": "salmon_quinoa_bowl",
@@ -335,7 +353,9 @@
         "prepTime": 20,
         "cookTime": 25,
         "servings": 4,
-        "difficulty": "medium"
+        "difficulty": "medium",
+        "image": "recipe-salmon_quinoa_bowl",
+        "imageCredit": {"author": "Ella Olsson", "source": "Wikimedia Commons", "license": "CC BY 2.0", "url": "https://commons.wikimedia.org/wiki/File:Salmon_and_Quinoa_dish_(39791934733).jpg"}
     },
     {
         "id": "mac_and_cheese",
@@ -367,7 +387,9 @@
         "prepTime": 15,
         "cookTime": 35,
         "servings": 6,
-        "difficulty": "medium"
+        "difficulty": "medium",
+        "image": "recipe-mac_and_cheese",
+        "imageCredit": {"author": "Texasfoodgawker", "source": "Wikimedia Commons", "license": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:Original_Mac_n_Cheese_.jpg"}
     },
     {
         "id": "chocolate_chip_cookies",
@@ -400,7 +422,9 @@
         "prepTime": 15,
         "cookTime": 11,
         "servings": 36,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-chocolate_chip_cookies",
+        "imageCredit": {"author": "Ashley Bilodeau", "source": "Wikimedia Commons", "license": "CC BY-SA 2.0", "url": "https://commons.wikimedia.org/wiki/File:Plates_of_chocolate_chip_cookies_with_walnuts.jpg"}
     },
     {
         "id": "thai_green_curry",
@@ -433,7 +457,9 @@
         "prepTime": 20,
         "cookTime": 25,
         "servings": 4,
-        "difficulty": "medium"
+        "difficulty": "medium",
+        "image": "recipe-thai_green_curry",
+        "imageCredit": {"author": "Takeaway", "source": "Wikimedia Commons", "license": "CC BY-SA 3.0", "url": "https://commons.wikimedia.org/wiki/File:Thai_green_chicken_curry_and_roti.jpg"}
     },
     {
         "id": "banana_smoothie",
@@ -462,7 +488,9 @@
         "prepTime": 5,
         "cookTime": 0,
         "servings": 2,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-banana_smoothie",
+        "imageCredit": {"author": "Ajaybhandariphotography", "source": "Wikimedia Commons", "license": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:ABP_3800.jpg"}
     },
     {
         "id": "grilled_cheese_sandwich",
@@ -490,7 +518,9 @@
         "prepTime": 5,
         "cookTime": 8,
         "servings": 2,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-grilled_cheese_sandwich",
+        "imageCredit": {"author": "Mack Male", "source": "Wikimedia Commons", "license": "CC BY-SA 2.0", "url": "https://commons.wikimedia.org/wiki/File:Simple_grilled_cheese.jpg"}
     },
     {
         "id": "authentic_carbonara",
@@ -524,7 +554,9 @@
         "prepTime": 10,
         "cookTime": 15,
         "servings": 4,
-        "difficulty": "medium"
+        "difficulty": "medium",
+        "image": "recipe-authentic_carbonara",
+        "imageCredit": {"author": "jeffreyw", "source": "Wikimedia Commons", "license": "CC BY 2.0", "url": "https://commons.wikimedia.org/wiki/File:Spaghetti_Carbonara_2015.jpg"}
     },
     {
         "id": "margherita_pizza",
@@ -558,7 +590,9 @@
         "prepTime": 120,
         "cookTime": 12,
         "servings": 2,
-        "difficulty": "medium"
+        "difficulty": "medium",
+        "image": "recipe-margherita_pizza",
+        "imageCredit": {"author": "stu_spivack", "source": "Wikimedia Commons", "license": "CC BY-SA 2.0", "url": "https://commons.wikimedia.org/wiki/File:Pizza_Margherita_stu_spivack.jpg"}
     },
     {
         "id": "chicken_tikka_masala",
@@ -598,7 +632,9 @@
         "prepTime": 45,
         "cookTime": 30,
         "servings": 4,
-        "difficulty": "medium"
+        "difficulty": "medium",
+        "image": "recipe-chicken_tikka_masala",
+        "imageCredit": {"author": "Francesc Fort", "source": "Wikimedia Commons", "license": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:Taj_Mahal_-_Chicken_Tikka_Massala.jpg"}
     },
     {
         "id": "turkish_kuru_fasulye",
@@ -636,7 +672,9 @@
         "prepTime": 20,
         "cookTime": 60,
         "servings": 6,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-turkish_kuru_fasulye",
+        "imageCredit": {"author": "E4024", "source": "Wikimedia Commons", "license": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:Kuru_fasulye_g%C3%BCve%C3%A7.jpg"}
     },
     {
         "id": "japanese_ramen",
@@ -673,7 +711,9 @@
         "prepTime": 60,
         "cookTime": 180,
         "servings": 2,
-        "difficulty": "hard"
+        "difficulty": "hard",
+        "image": "recipe-japanese_ramen",
+        "imageCredit": {"author": "Andy Li", "source": "Wikimedia Commons", "license": "CC0", "url": "https://commons.wikimedia.org/wiki/File:Tonkotsu_ramen_(M)_-_Goemon_Ramen_Bar_2025-09-01.jpg"}
     },
     {
         "id": "tacos_al_pastor",
@@ -711,7 +751,9 @@
         "prepTime": 30,
         "cookTime": 20,
         "servings": 4,
-        "difficulty": "medium"
+        "difficulty": "medium",
+        "image": "recipe-tacos_al_pastor",
+        "imageCredit": {"author": "ChefCarlsson", "source": "Wikimedia Commons", "license": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:Tacos_Al_Pastor.jpg"}
     },
     {
         "id": "pad_thai",
@@ -750,7 +792,9 @@
         "prepTime": 25,
         "cookTime": 15,
         "servings": 2,
-        "difficulty": "medium"
+        "difficulty": "medium",
+        "image": "recipe-pad_thai",
+        "imageCredit": {"author": "Takeaway", "source": "Wikimedia Commons", "license": "CC BY-SA 3.0", "url": "https://commons.wikimedia.org/wiki/File:Phat_Thai_kung_Chang_Khien_street_stall.jpg"}
     },
     {
         "id": "french_onion_soup",
@@ -789,7 +833,9 @@
         "prepTime": 20,
         "cookTime": 90,
         "servings": 4,
-        "difficulty": "medium"
+        "difficulty": "medium",
+        "image": "recipe-french_onion_soup",
+        "imageCredit": {"author": "jeffreyw", "source": "Wikimedia Commons", "license": "CC BY 2.0", "url": "https://commons.wikimedia.org/wiki/File:Mmm...onion_soup_(5344349906).jpg"}
     },
     {
         "id": "turkish_baklava",
@@ -825,7 +871,9 @@
         "prepTime": 60,
         "cookTime": 45,
         "servings": 12,
-        "difficulty": "hard"
+        "difficulty": "hard",
+        "image": "recipe-turkish_baklava",
+        "imageCredit": {"author": "Garrett Ziegler", "source": "Wikimedia Commons", "license": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:F%C4%B1st%C4%B1kl%C4%B1_Baklava.jpg"}
     },
     {
         "id": "sushi_rolls_california",
@@ -860,7 +908,9 @@
         "prepTime": 45,
         "cookTime": 0,
         "servings": 4,
-        "difficulty": "hard"
+        "difficulty": "hard",
+        "image": "recipe-sushi_rolls_california",
+        "imageCredit": {"author": "Tim Reckmann", "source": "Wikimedia Commons", "license": "CC BY 2.0", "url": "https://commons.wikimedia.org/wiki/File:California_Sushi_mit_Kaviar_(26545022496).jpg"}
     },
     {
         "id": "avocado_toast_deluxe",
@@ -895,7 +945,9 @@
         "prepTime": 10,
         "cookTime": 5,
         "servings": 2,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-avocado_toast_deluxe",
+        "imageCredit": {"author": "Andy Li", "source": "Wikimedia Commons", "license": "CC0", "url": "https://commons.wikimedia.org/wiki/File:Smashed_Avocado_On_Toast_(with_one_poached_egg)_-_Jonny%27s_2026-01-06.jpg"}
     },
     {
         "id": "classic_brownies",
@@ -930,7 +982,9 @@
         "prepTime": 15,
         "cookTime": 35,
         "servings": 16,
-        "difficulty": "easy"
+        "difficulty": "easy",
+        "image": "recipe-classic_brownies",
+        "imageCredit": {"author": "Ɱ", "source": "Wikimedia Commons", "license": "CC BY-SA 3.0", "url": "https://commons.wikimedia.org/wiki/File:Chocolatebrownie.JPG"}
     },
     {
         "id": "turkish_lahmacun",
@@ -967,7 +1021,9 @@
         "prepTime": 45,
         "cookTime": 12,
         "servings": 6,
-        "difficulty": "medium"
+        "difficulty": "medium",
+        "image": "recipe-turkish_lahmacun",
+        "imageCredit": {"author": "E4024", "source": "Wikimedia Commons", "license": "CC BY-SA 4.0", "url": "https://commons.wikimedia.org/wiki/File:Lahmacun_and_lemon.jpg"}
     },
     {
         "id": "shakshuka",
@@ -1010,6 +1066,8 @@
         "prepTime": 15,
         "cookTime": 25,
         "servings": 4,
-        "difficulty": "medium"
+        "difficulty": "medium",
+        "image": "recipe-shakshuka",
+        "imageCredit": {"author": "Calliopejen1", "source": "Wikimedia Commons", "license": "CC BY-SA 3.0", "url": "https://commons.wikimedia.org/wiki/File:Shakshuka_by_Calliopejen1.jpg"}
     }
 ]

@@ -109,6 +109,8 @@ public struct CalendarFeature: Sendable {
         public var rsvpInFlight: Set<EventID> = []
 
         @Presents public var destination: Destination.State?
+        /// "When suits everyone?" polls still open, live.
+        public var polls: [TimePoll] = []
         @Presents public var alert: AlertState<Action.Alert>?
 
         /// An event to open as soon as the window delivers it.
@@ -483,9 +485,7 @@ public struct CalendarFeature: Sendable {
         /// on having heard from the server at all, so the empty state cannot
         /// flash during a load.
         public var hasLoadedOnce = false
-        /// Whether this house has ever had an event, as far as this screen has
-        /// seen: what a house without Plus is told, to decide between the
-        /// read-only calendar and the locked one.
+        /// Whether this screen has ever received an event for this house.
         public var sawEvents = false
         public var isBlank: Bool { hasLoadedOnce && occurrences.isEmpty && !isFiltering && month.isCurrent }
     }
@@ -497,6 +497,11 @@ public struct CalendarFeature: Sendable {
         case history(EventHistoryFeature)
         /// A housemate's own calendar item: read-only, and reportable.
         case sharedItem(SharedItemDetailFeature)
+        /// Calendar Plus: the free stretches in everyone's calendars.
+        case findTime(FindTimeFeature)
+        case pollComposer(PollComposerFeature)
+        case poll(TimePollFeature)
+        case away(AwayFeature)
     }
 
     public enum Action: BindableAction {
@@ -504,6 +509,8 @@ public struct CalendarFeature: Sendable {
         public enum Delegate: Equatable {
             /// Settings → Calendar, as a screen on this tab's stack.
             case openSettings
+            /// "N more bills": Money, on its Bills face.
+            case openBills
             /// A pull down on the screen: the same pass as "Sync now".
             case syncRequested
         }
@@ -524,8 +531,6 @@ public struct CalendarFeature: Sendable {
         case sharedItemTapped(String)
         case membersUpdated([User])
         case loadFailed(AppError)
-        /// There is something still to come, for a house without Plus.
-        case eventsAhead
 
         case modeSelected(State.Mode)
         case monthStepped(by: Int)
@@ -546,6 +551,12 @@ public struct CalendarFeature: Sendable {
         case filtersCleared
 
         case addTapped
+        /// The + menu's Plus tools. A free house is sent to the paywall.
+        case findTimeTapped
+        case pollComposeTapped
+        case awayTapped
+        case pollsUpdated([TimePoll])
+        case pollTapped(TimePollID)
         case historyTapped
         /// The ⋯ menu's "Calendar settings".
         case settingsTapped
@@ -577,7 +588,7 @@ public struct CalendarFeature: Sendable {
         public enum Alert: Equatable {}
     }
 
-    private enum CancelID: Hashable { case events, shared, sharers, ownShare, members, undo }
+    private enum CancelID: Hashable { case events, shared, sharers, ownShare, members, undo, polls }
 
     /// How long a delete stays undoable. The same window the ledger and the
     /// shopping list use, so the gesture means one thing app-wide.
@@ -587,39 +598,21 @@ public struct CalendarFeature: Sendable {
     @Dependency(\.calendarShare) var calendarShare
     @Dependency(\.deviceCalendar) var deviceCalendar
     @Dependency(\.homes) var homes
+    @Dependency(\.calendarPlus) var calendarPlus
     @Dependency(\.paywall) var paywall
-    @Dependency(\.continuousClock) var clock
-    /// The calendar is Plus: a house without it reads what is there and the
-    /// controls that write ask for the paywall instead.
     @Shared(.pro) var pro: ProStatus
-
+    @Dependency(\.continuousClock) var clock
     public init() {}
 
     public var body: some ReducerOf<Self> {
         BindingReducer()
 
         Reduce { state, action in
-            if !pro.isPro, Self.writes(action) {
-                return .run { _ in paywall.request(.calendar) }
-            }
             switch action {
-            case .eventsAhead:
-                state.sawEvents = true
-                return .none
-
             case .task:
                 let homeID = state.homeID
                 state.deviceAccess = deviceCalendar.access()
-                // One look ahead for a house without Plus, whose calendar is
-                // only drawn read-only when it has something in it.
-                let ahead: Effect<Action> = pro.isPro ? .none : .run { send in
-                    for try await upcoming in events.upcoming(homeID, 1) {
-                        if !upcoming.isEmpty { await send(.eventsAhead) }
-                        break
-                    }
-                } catch: { _, _ in }
                 return .merge(
-                    ahead,
                     subscribe(state.homeID, state.month, state.mode, shared: state.wantsShared),
                     // Who shares, so the read of their items can be skipped when
                     // nobody left to show does.
@@ -646,8 +639,77 @@ public struct CalendarFeature: Sendable {
                             await send(.membersUpdated(members))
                         }
                     } catch: { _, _ in }
-                        .cancellable(id: CancelID.members, cancelInFlight: true)
+                        .cancellable(id: CancelID.members, cancelInFlight: true),
+                    // Open polls are read whatever the house has: a house that
+                    // lapses still sees what it started.
+                    .run { send in
+                        await Backoff.retrying(clock: clock) { delivered in
+                            for try await polls in calendarPlus.polls(homeID) {
+                                delivered()
+                                await send(.pollsUpdated(polls.open))
+                            }
+                        }
+                    }
+                    .cancellable(id: CancelID.polls, cancelInFlight: true)
                 )
+
+            case let .pollsUpdated(polls):
+                state.polls = polls
+                return .none
+
+            case .findTimeTapped:
+                guard pro.isPro else { return .run { _ in paywall.request(.calendarPlus) } }
+                state.destination = .findTime(FindTimeFeature.State(
+                    homeID: state.homeID,
+                    members: state.members,
+                    currentUserID: state.currentUserID
+                ))
+                return .none
+
+            case .pollComposeTapped:
+                guard pro.isPro else { return .run { _ in paywall.request(.calendarPlus) } }
+                state.destination = .pollComposer(PollComposerFeature.State(homeID: state.homeID))
+                return .none
+
+            // Open to a lapsed house too: it can still take a run back.
+            case .awayTapped:
+                state.destination = .away(AwayFeature.State(
+                    homeID: state.homeID,
+                    currentUserID: state.currentUserID,
+                    members: state.members
+                ))
+                return .none
+
+            case let .pollTapped(id):
+                state.destination = .poll(TimePollFeature.State(
+                    homeID: state.homeID,
+                    pollID: id,
+                    currentUserID: state.currentUserID,
+                    members: state.members,
+                    poll: state.polls.first { $0.id == id }
+                ))
+                return .none
+
+            case let .destination(.presented(.findTime(.delegate(.picked(slot, people))))):
+                state.destination = .compose(EventComposerFeature.State(
+                    homeID: state.homeID,
+                    members: state.members,
+                    currentUserID: state.currentUserID,
+                    day: CalendarDay(slot.start.date),
+                    seed: EventComposerFeature.State.Seed(
+                        kind: .general,
+                        title: "",
+                        startsAt: slot.start.date,
+                        endsAt: slot.end.date,
+                        attendees: people
+                    )
+                ))
+                return .none
+
+            case .destination(.presented(.pollComposer(.delegate(.saved)))),
+                 .destination(.presented(.poll(.delegate(.finished)))):
+                state.destination = nil
+                return .none
 
             // MARK: Live pushes
 
@@ -753,7 +815,7 @@ public struct CalendarFeature: Sendable {
                         history.detail = detail
                     }
                     state.destination = .history(history)
-                case .sharedItem, .none:
+                case .sharedItem, .findTime, .pollComposer, .poll, .away, .none:
                     break
                 }
                 return .none
@@ -1327,14 +1389,3 @@ public struct CalendarFeature: Sendable {
 // Navigation state is `Equatable` so parent states compare cleanly; declared
 // here rather than via the deprecated `@Reducer(state:)` argument.
 extension CalendarFeature.Destination.State: Equatable {}
-
-extension CalendarFeature {
-    /// The actions that start writing something, which a house without Plus
-    /// is stopped at. Deleting stays free, like the server's `remove`.
-    static func writes(_ action: Action) -> Bool {
-        switch action {
-        case .addTapped, .addOnDayTapped, .rsvpTapped, .editTapped: true
-        default: false
-        }
-    }
-}

@@ -354,3 +354,12 @@ service and nothing to pay.
 - **Check:** `curl -i https://nestzone.walhallaa.com/.well-known/apple-app-site-association`
   answers 200, and lists `/j/*` once the backend with the `/j/` route is
   deployed.
+
+## Landlord links: /p/ on nestzone.walhallaa.com (2026-12-03)
+
+The read-only landlord page (`issueShares`, `GET /p/<token>`) is served by the
+HTTP-actions origin under the same short host as invites. Route it with
+`sudo bash add-landlord-path.sh` (beside this file), which widens the existing
+`/j/` rule's path to `^/(j/|p/|\.well-known/apple-app-site-association$)`.
+Until then `/p/<token>` is a 404 from the tunnel. `/p/` is deliberately not in
+the app-site-association file, so the page always opens in a browser.

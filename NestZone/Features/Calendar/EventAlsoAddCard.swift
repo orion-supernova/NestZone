@@ -2,13 +2,12 @@ import ComposableArchitecture
 import SwiftUI
 
 /// "Also add to": the person's own calendars this event is copied into, under
-/// the time. Drawn only for a house with Plus (copying is Plus), once the phone
+/// the time. Drawn once the phone
 /// has said yes to calendar access, or while it has not yet been asked, when it
 /// offers to connect after the explainer.
 struct EventAlsoAddCard: View {
     @Bindable var store: StoreOf<EventComposerFeature>
 
-    @Shared(.pro) private var pro: ProStatus
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -16,15 +15,13 @@ struct EventAlsoAddCard: View {
 
     var body: some View {
         Group {
-            if pro.isPro {
-                switch store.calendarAccess {
-                case .granted where !store.deviceCalendars.isEmpty:
-                    chooser
-                case .notDetermined:
-                    connect
-                default:
-                    EmptyView()
-                }
+            switch store.calendarAccess {
+            case .granted where !store.deviceCalendars.isEmpty:
+                chooser
+            case .notDetermined:
+                connect
+            default:
+                EmptyView()
             }
         }
     }

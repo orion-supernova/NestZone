@@ -190,11 +190,12 @@ struct ProPurchaseTests {
         #expect(SettleUpFeature.writes(.recordTapped))
         #expect(EventComposerFeature.writes(.submitTapped))
         #expect(EventComposerFeature.writes(.scopeDialog(.presented(.saveAll))))
-        #expect(EventDetailFeature.writes(.rsvpTapped(.going)))
+        // Answering and editing an event are free now; shopping and money on it are Calendar Plus.
+        #expect(!EventDetailFeature.writes(.rsvpTapped(.going)))
+        #expect(!EventDetailFeature.writes(.editTapped))
         #expect(EventDetailFeature.writes(.addItemTapped))
         #expect(EventDetailFeature.writes(.stockUpTapped))
         #expect(EventDetailFeature.writes(.addExpenseTapped))
-        #expect(EventDetailFeature.writes(.editTapped))
         // A delete is a correction, and the server allows it.
         #expect(!EventDetailFeature.writes(.deleteTapped))
         #expect(!ExpenseComposerFeature.writes(.deleteTapped))

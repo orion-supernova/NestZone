@@ -25,6 +25,10 @@ export const TOPICS = [
   "tasks.done",
   "shopping.added",
   "shopping.bought",
+  // "<name> is shopping" when a housemate starts a trip (shopping:startTrip).
+  "shopping.trip",
+  // Tonight's Live Activity starting by itself at 16:00 (liveActivity:tonightRun).
+  "tonight.live",
   "notes",
   "calendar.events",
   "calendar.rsvp",
@@ -33,6 +37,8 @@ export const TOPICS = [
   "movies",
   "finance.expenses",
   "finance.reminders",
+  // The month in the house, on the 1st (financeInsights.ts, 2.1.0).
+  "finance.report",
   "issues.new",
   "issues.updates",
   "issues.reminders",
@@ -46,6 +52,8 @@ export const TOPICS = [
   "companion.care",
   "companion.thirsty",
   "home.members",
+  // The Sunday digest (convex/digest.ts), sent under category `calendar`.
+  "home.digest",
   // Never switchable (`UNFILTERED`); listed so every push's topic is here.
   "home.removed",
 ] as const;

@@ -16,6 +16,7 @@ import { internal } from "./_generated/api";
 import { Doc } from "./_generated/dataModel";
 import { requireHomeMember, requireUser } from "./lib/auth";
 import { joinHome } from "./lib/membership";
+import { houseNeedsPlus } from "./lib/pro";
 import { publicUser, publicUsers } from "./lib/users";
 import {
   LINK_TTL_MS,
@@ -185,6 +186,10 @@ export const preview = query({
     // When the invite stops working. A query is not re-run as time passes,
     // so the phone compares this with its own clock.
     expiresAt: v.optional(v.number()),
+    // The house is full for a house without Plus: joining needs Plus there,
+    // or the caller's own with room (`houseNeedsPlus`). Said whether or not
+    // the server enforces it yet. Absent on older servers.
+    needsPlus: v.optional(v.boolean()),
   }),
   handler: async (ctx, { token }) => {
     const user = await requireUser(ctx);
@@ -210,6 +215,7 @@ export const preview = query({
       memberCount: number;
       members: Awaited<ReturnType<typeof publicUsers>>;
       expiresAt: number;
+      needsPlus?: boolean;
     } = {
       state,
       homeId: home._id,
@@ -221,6 +227,7 @@ export const preview = query({
       ),
     };
     if (home.name !== undefined) out.homeName = home.name;
+    if (state === "ok" && (await houseNeedsPlus(ctx, user, home))) out.needsPlus = true;
     // An inviter who has since deleted their account is simply not named.
     if (inviterDoc) out.inviter = await publicUser(ctx, inviterDoc);
     return out;
@@ -233,7 +240,7 @@ export const preview = query({
  * Somebody already in it hears `{ homeId, already: true }` and no use is
  * spent. Otherwise: `INVITE_INVALID` (no such invite, or its home is gone,
  * or it was revoked), `INVITE_FULL`, `INVITE_EXPIRED`, or `PRO_REQUIRED`
- * with `feature: "multipleHomes"` — the same rule `homes:join` applies,
+ * with `feature: "multipleHomes"` or `"houseSize"` — the rules `homes:join` applies,
  * through the same code (`joinHome`). A use is counted in the same
  * transaction as the join, so two people racing for the last use cannot
  * both get in.

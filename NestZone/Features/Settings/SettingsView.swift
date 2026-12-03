@@ -280,7 +280,7 @@ public struct SettingsView: View {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(L10n.inviteTitle)
-                            Text(L10n.inviteSettingsHelp)
+                            Text(store.isHouseFull ? L10n.inviteFreeHouseHelp : L10n.inviteSettingsHelp)
                                 .font(.footnote)
                                 .foregroundStyle(.secondaryText)
                         }
@@ -595,6 +595,19 @@ public struct SettingsView: View {
                     }
                 }
             }
+
+            // Free: settling a debt is never behind Plus.
+            NavigationLink(
+                item: $store.scope(state: \.destination?.payMe, action: \.destination.payMe)
+            ) { isActive in
+                if isActive { store.send(.payMeRowTapped) }
+            } destination: { $page in
+                PaymentProfileView(store: page)
+            } label: {
+                Label { Text(L10n.moneyPayMeTitle) } icon: {
+                    Image(systemName: "banknote")
+                }
+            }
         } header: {
             Text(L10n.settingsGeneralTitle)
         }
@@ -646,6 +659,12 @@ public struct SettingsView: View {
                 }
             }
             .accessibilityIdentifier("SettingsTakeTour")
+
+            NavigationLink {
+                RecipePhotoCreditsView()
+            } label: {
+                Label { Text(L10n.recipePhotosTitle) } icon: { Image(systemName: "photo.on.rectangle") }
+            }
 
             // Required in the app for a subscription (3.1.2), and for
             // anybody who wants to read them.

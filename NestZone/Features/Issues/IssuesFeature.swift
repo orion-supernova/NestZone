@@ -67,6 +67,16 @@ public struct IssuesFeature: Sendable {
         @Presents public var detail: IssueDetailFeature.State?
         @Presents public var compose: IssueComposerFeature.State?
         @Presents public var alert: AlertState<Action.Alert>?
+        /// A landlord link being made, from the list's select mode or one
+        /// problem's menu.
+        @Presents public var share: IssueShareFeature.State?
+
+        /// The Home face: appliances, maintenance, contacts. Always present
+        /// and idle; its reads start the first time the face is shown.
+        public var records: HomeRecordsFeature.State
+        /// Picking open problems to share. Off by default and never kept.
+        public var isSelecting = false
+        public var selected: Set<IssueID> = []
 
         /// Opened by id, from somewhere that only knows *which* problem —
         /// Finance's repair rows, above all. Held until the board arrives,
@@ -82,11 +92,12 @@ public struct IssuesFeature: Sendable {
             self.homeID = homeID
             self.currentUserID = currentUserID
             self.pendingOpenID = openingIssueID
+            self.records = HomeRecordsFeature.State(homeID: homeID, currentUserID: currentUserID)
         }
 
-        /// The four faces of the screen.
+        /// The five faces of the screen.
         public enum Section: String, CaseIterable, Hashable, Sendable, Identifiable {
-            case board, list, rooms, history
+            case board, list, rooms, history, home
 
             public var id: String { rawValue }
 
@@ -96,6 +107,7 @@ public struct IssuesFeature: Sendable {
                 case .list: L10n.issuesSectionList
                 case .rooms: L10n.issuesSectionRooms
                 case .history: L10n.issuesSectionHistory
+                case .home: L10n.recSectionHome
                 }
             }
 
@@ -105,6 +117,7 @@ public struct IssuesFeature: Sendable {
                 case .list: "list.bullet.rectangle"
                 case .rooms: "square.grid.3x3.fill"
                 case .history: "clock.arrow.circlepath"
+                case .home: "shippingbox"
                 }
             }
         }
@@ -155,6 +168,8 @@ public struct IssuesFeature: Sendable {
         }
 
         public var openIssues: [HouseIssue] { issues.filter(\.isOpen) }
+        /// What a link would carry: the picked problems that are still open.
+        public var selectedOpenCount: Int { openIssues.filter { selected.contains($0.id) }.count }
         public var closedIssues: [HouseIssue] { issues.filter { !$0.isOpen } }
 
         /// Whether any filter is narrowing the list, so an empty result can say
@@ -339,6 +354,12 @@ public struct IssuesFeature: Sendable {
         case sortSelected(State.Sort)
         case filtersCleared
 
+        case selectTapped
+        case selectDoneTapped
+        case selectToggled(IssueID)
+        case shareSelectedTapped
+        case shareOneTapped(IssueID)
+
         case addTapped
         case reportInRoomTapped(IssueArea)
         case issueTapped(IssueID)
@@ -362,6 +383,8 @@ public struct IssuesFeature: Sendable {
         case detail(PresentationAction<IssueDetailFeature.Action>)
         case compose(PresentationAction<IssueComposerFeature.Action>)
         case alert(PresentationAction<Alert>)
+        case share(PresentationAction<IssueShareFeature.Action>)
+        case records(HomeRecordsFeature.Action)
         case delegate(Delegate)
 
         /// Nothing to decide: the only alert this screen raises is a failure,
@@ -379,6 +402,9 @@ public struct IssuesFeature: Sendable {
             case openEvent(EventID, CalendarDay)
             /// Open the shopping list, where the parts are.
             case openShoppingList
+            /// An appliance or a job, from the Home face or a problem.
+            case openAsset(AssetID)
+            case openMaintenance(MaintenanceID)
         }
     }
 
@@ -404,6 +430,8 @@ public struct IssuesFeature: Sendable {
 
     public var body: some ReducerOf<Self> {
         BindingReducer()
+
+        Scope(state: \.records, action: \.records) { HomeRecordsFeature() }
 
         Reduce { state, action in
             if !pro.isPro, Self.writes(action) {
@@ -489,6 +517,8 @@ public struct IssuesFeature: Sendable {
                 // — a new housemate has to reach its picker too.
                 state.compose?.members = incoming
                 state.detail?.members = incoming
+                state.records.members = incoming
+                state.records.jobComposer?.members = incoming
                 return .none
 
             case let .loadFailed(error):
@@ -501,6 +531,8 @@ public struct IssuesFeature: Sendable {
 
             case let .sectionSelected(section):
                 state.section = section
+                // Picking problems belongs to the list face.
+                if section != .list { state.isSelecting = false; state.selected = [] }
                 return .none
 
             case let .areaFilterTapped(area):
@@ -537,6 +569,50 @@ public struct IssuesFeature: Sendable {
                 state.categoryFilter = nil
                 state.mineOnly = false
                 return .none
+
+            // MARK: Sharing with the landlord
+
+            case .selectTapped:
+                state.isSelecting = true
+                state.selected = []
+                return .none
+
+            case .selectDoneTapped:
+                state.isSelecting = false
+                state.selected = []
+                return .none
+
+            case let .selectToggled(id):
+                if state.selected.contains(id) { state.selected.remove(id) } else { state.selected.insert(id) }
+                return .none
+
+            case .shareSelectedTapped:
+                let items = state.openIssues
+                    .filter { state.selected.contains($0.id) }
+                    .map { IssueShareFeature.State.Item(id: $0.id, title: $0.title) }
+                guard !items.isEmpty else { return .none }
+                state.share = IssueShareFeature.State(homeID: state.homeID, items: items)
+                return .none
+
+            case let .shareOneTapped(id):
+                guard let issue = state.issues[id: id], issue.isOpen else { return .none }
+                state.share = IssueShareFeature.State(
+                    homeID: state.homeID,
+                    items: [.init(id: issue.id, title: issue.title)]
+                )
+                return .none
+
+            case .share(.dismiss):
+                // Done with the sheet: leave select mode too.
+                state.isSelecting = false
+                state.selected = []
+                return .none
+
+            case let .records(.delegate(.openAsset(id))):
+                return .send(.delegate(.openAsset(id)))
+
+            case let .records(.delegate(.openMaintenance(id))):
+                return .send(.delegate(.openMaintenance(id)))
 
             // MARK: Reporting
 
@@ -706,10 +782,23 @@ public struct IssuesFeature: Sendable {
                 state.alert = .failure(error)
                 return .none
 
-            case .binding, .detail, .compose, .alert, .delegate:
+            // A push on top of the problem, which stays: Back lands on it.
+            case let .detail(.presented(.delegate(.openAsset(id)))):
+                return .send(.delegate(.openAsset(id)))
+
+            case let .detail(.presented(.delegate(.shareRequested(id)))):
+                state.detail = nil
+                return .run { send in
+                    try await clock.sleep(for: Self.unwind)
+                    await send(.shareOneTapped(id))
+                }
+                .cancellable(id: CancelID.handoff, cancelInFlight: true)
+
+            case .binding, .detail, .compose, .alert, .share, .records, .delegate:
                 return .none
             }
         }
+        .ifLet(\.$share, action: \.share) { IssueShareFeature() }
         .ifLet(\.$detail, action: \.detail) { IssueDetailFeature() }
         .ifLet(\.$compose, action: \.compose) { IssueComposerFeature() }
         .ifLet(\.$alert, action: \.alert)

@@ -86,6 +86,9 @@ public struct Message: Codable, Identifiable, Hashable, Sendable {
     public var replyTo: MessageReply?
     /// People it names, in the thread.
     public var mentions: [UserID]
+    /// Set when this message is a request for money (`paymentRequests:create`);
+    /// the bubble draws a card, and `content` is its text for anything older.
+    public var paymentRequestID: PaymentRequestID?
     public var created: Timestamp?
     public var updated: Timestamp?
 
@@ -104,6 +107,7 @@ public struct Message: Codable, Identifiable, Hashable, Sendable {
         case reactions
         case replyTo = "reply_to"
         case mentions
+        case paymentRequestID = "payment_request_id"
         case created, updated
     }
 
@@ -122,6 +126,7 @@ public struct Message: Codable, Identifiable, Hashable, Sendable {
         reactions = (try? c.decodeIfPresent([MessageReaction].self, forKey: .reactions)) ?? []
         replyTo = try? c.decodeIfPresent(MessageReply.self, forKey: .replyTo)
         mentions = (try? c.decodeIfPresent([UserID].self, forKey: .mentions)) ?? []
+        paymentRequestID = try? c.decodeIfPresent(PaymentRequestID.self, forKey: .paymentRequestID)
         created = try c.decodeIfPresent(Timestamp.self, forKey: .created)
         updated = try c.decodeIfPresent(Timestamp.self, forKey: .updated)
     }

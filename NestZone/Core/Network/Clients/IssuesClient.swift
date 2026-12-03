@@ -32,7 +32,9 @@ public struct IssuesClient: Sendable {
     public var toggleMeToo: @Sendable (IssueID) async throws -> Int
     public var remove: @Sendable (IssueID) async throws -> Void
 
-    public var comment: @Sendable (IssueID, String) async throws -> Void
+    /// A note, a picture or both. The pictures are already uploaded
+    /// (`uploadPhoto`); with them the text may be empty.
+    public var comment: @Sendable (IssueID, String, [IssuePhotoIDs]) async throws -> Void
     public var removeComment: @Sendable (IssueEntryID) async throws -> Void
 
     // MARK: The plan
@@ -71,14 +73,18 @@ public struct VisitBooking: Equatable, Sendable {
     public var location: String?
     /// Whole minutes before to nudge the household.
     public var reminders: [Int]
+    /// Who is coming, from the contacts book.
+    public var contactID: ContactID?
 
     public init(
         startsAt: Date,
         endsAt: Date,
         title: String? = nil,
         location: String? = nil,
-        reminders: [Int] = [60]
+        reminders: [Int] = [60],
+        contactID: ContactID? = nil
     ) {
+        self.contactID = contactID
         self.startsAt = startsAt
         self.endsAt = endsAt
         self.title = title
@@ -144,6 +150,8 @@ extension IssuesClient: DependencyKey {
                 args["vendorUrl"] = link
             }
             if let warranty = new.warrantyUntil { args["warrantyUntil"] = warranty.convexMillis }
+            if let asset = new.assetID { args["assetId"] = asset }
+            if let contact = new.contactID { args["contactId"] = contact }
             if !new.photos.isEmpty {
                 // `[String]` is not `ConvexEncodable` — only `[ConvexEncodable?]`
                 // is — so the array has to be widened element by element.
@@ -188,14 +196,19 @@ extension IssuesClient: DependencyKey {
             try await ConvexConnection.shared.mutate("issues:remove", args: ["id": id])
         },
 
-        comment: { id, body in
+        comment: { id, body, photos in
             let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else {
+            guard !text.isEmpty || !photos.isEmpty else {
                 throw AppError.validation(String(localized: L10n.issuesErrorComment))
             }
-            try await ConvexConnection.shared.mutate(
-                "issues:comment", args: ["id": id, "body": text]
-            )
+            var args: [String: ConvexEncodable?] = ["id": id, "body": text]
+            if !photos.isEmpty {
+                // Same pairing as `attachPhotos`: one thumbnail per picture, in
+                // the same order. The server keeps four at most.
+                args["photos"] = photos.map { $0.full as ConvexEncodable? }
+                args["thumbs"] = photos.map { $0.thumbnail as ConvexEncodable? }
+            }
+            try await ConvexConnection.shared.mutate("issues:comment", args: args)
         },
 
         removeComment: { id in
@@ -231,6 +244,7 @@ extension IssuesClient: DependencyKey {
                !place.isEmpty {
                 args["location"] = place
             }
+            if let contact = booking.contactID { args["contactId"] = contact }
             let result = try await ConvexConnection.shared.mutate(
                 "issues:scheduleVisit", args: args, as: ScheduledVisit.self
             )
@@ -317,6 +331,15 @@ extension IssueEdit {
         if let vendorPhone { args["vendorPhone"] = vendorPhone }
         if let vendorURL { args["vendorUrl"] = vendorURL }
         if let warrantyUntil { args["warrantyUntil"] = warrantyUntil?.convexMillis }
+        // `null` detaches; the inner optional is the value.
+        if let assetID {
+            let value: ConvexEncodable? = assetID
+            args.updateValue(value, forKey: "assetId")
+        }
+        if let contactID {
+            let value: ConvexEncodable? = contactID
+            args.updateValue(value, forKey: "contactId")
+        }
         return args
     }
 }

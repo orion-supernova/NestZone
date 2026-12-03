@@ -14,6 +14,9 @@ import UIKit
 /// camera (`NSCameraUsageDescription`).
 struct CameraPicker: UIViewControllerRepresentable {
     let onCaptured: (Data) -> Void
+    /// Which way it looks: a face is taken with the front camera, a dish with
+    /// the back one.
+    var device: UIImagePickerController.CameraDevice = .front
 
     @Environment(\.dismiss) private var dismiss
 
@@ -26,7 +29,7 @@ struct CameraPicker: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let controller = UIImagePickerController()
         controller.sourceType = .camera
-        controller.cameraDevice = .front
+        controller.cameraDevice = UIImagePickerController.isCameraDeviceAvailable(device) ? device : .front
         controller.delegate = context.coordinator
         return controller
     }

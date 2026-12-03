@@ -38,7 +38,9 @@ import { outstandingNames } from "./lib/pending";
 import { anyHomeAllows, proAllows, proEnforced, proRequired, requirePro } from "./lib/pro";
 import { noteGrowth } from "./lib/companion";
 import { discardFile } from "./lib/moderation";
-import { claimFiles } from "./lib/files";
+import { claimFiles, claimNewFile } from "./lib/files";
+import { coerceCurrency, insertChore, priorityFor, requireHouseRow } from "./lib/houseRecords";
+import { shoppingChanged } from "./lib/liveNudge";
 
 // ---------------------------------------------------------------------------
 // Vocabulary
@@ -133,6 +135,12 @@ const CLOSED_WINDOW = 200;
 
 /** Pictures per problem. Past this the detail sheet stops being readable. */
 const MAX_PHOTOS = 6;
+
+/**
+ * Pictures on one comment: an "after" shot and a close-up, not an album.
+ * `purgeHomeBatch` (lib/relations.ts) sizes its batch on this.
+ */
+const MAX_COMMENT_PHOTOS = 4;
 
 /** Parts that can be sent to the shopping list in one go. */
 const MAX_PARTS = 40;
@@ -262,6 +270,29 @@ async function photoRefs(
   );
 }
 
+/**
+ * A comment's photos as the client draws and deletes them: the id, the full
+ * picture's URL and the thumbnail's (the picture again when there is none). A
+ * file that has gone is dropped.
+ */
+async function commentPhotoRefs(
+  ctx: { storage: { getUrl: (id: Id<"_storage">) => Promise<string | null> } },
+  entry: Doc<"issue_comments">,
+): Promise<{ id: Id<"_storage">; url: string; thumb_url: string }[]> {
+  const photos = entry.photos ?? [];
+  if (photos.length === 0) return [];
+  const thumbs = entry.photo_thumbs ?? [];
+  const [full, small] = await Promise.all([
+    Promise.all(photos.map((id) => ctx.storage.getUrl(id))),
+    Promise.all(photos.map((id, i) => ctx.storage.getUrl(thumbs[i] ?? id))),
+  ]);
+  return photos.flatMap((id, i) => {
+    const url = full[i];
+    if (url === null) return [];
+    return [{ id, url, thumb_url: small[i] ?? url }];
+  });
+}
+
 // ---------------------------------------------------------------------------
 // The timeline
 //
@@ -282,6 +313,10 @@ async function record(
     body?: string;
     from?: Status;
     to?: Status;
+    photos?: Id<"_storage">[];
+    thumbs?: Id<"_storage">[];
+    /** On an "Assigned to …" entry: who, so a page can name them its own way. */
+    assignee?: Id<"users">;
   },
   patch: Record<string, unknown> = {},
 ): Promise<void> {
@@ -294,6 +329,8 @@ async function record(
     body: entry.body,
     from_status: entry.from,
     to_status: entry.to,
+    ...(entry.photos?.length ? { photos: entry.photos, photo_thumbs: entry.thumbs } : {}),
+    ...(entry.assignee ? { assignee_id: entry.assignee } : {}),
     created: now,
   });
   // Re-read rather than trust the caller's copy. `update` patches `due_by` and
@@ -596,7 +633,7 @@ export const detail = query({
       photoRefs(ctx, issue.photos),
     ]);
 
-    const [task, event, history] = await Promise.all([
+    const [task, event, history, asset, contact] = await Promise.all([
       issue.task_id ? ctx.db.get(issue.task_id) : Promise.resolve(null),
       issue.event_id ? ctx.db.get(issue.event_id) : Promise.resolve(null),
       // What has gone wrong here before.
@@ -613,6 +650,8 @@ export const detail = query({
         )
         .order("desc")
         .take(CLOSED_WINDOW),
+      issue.asset_id ? ctx.db.get(issue.asset_id) : Promise.resolve(null),
+      issue.contact_id ? ctx.db.get(issue.contact_id) : Promise.resolve(null),
     ]);
 
     const currency = issue.currency ?? expenses[0]?.currency ?? null;
@@ -626,17 +665,22 @@ export const detail = query({
         photo_refs: photos,
         photo_count: photos.length,
       },
-      timeline: entries
-        .map((entry) => ({
-          _id: entry._id,
-          kind: entry.kind,
-          author_id: entry.author_id ?? null,
-          body: entry.body ?? null,
-          from_status: entry.from_status ?? null,
-          to_status: entry.to_status ?? null,
-          created: entry.created,
-        }))
-        .sort((a, b) => a.created - b.created),
+      timeline: (
+        await Promise.all(
+          entries.map(async (entry) => ({
+            _id: entry._id,
+            kind: entry.kind,
+            author_id: entry.author_id ?? null,
+            body: entry.body ?? null,
+            from_status: entry.from_status ?? null,
+            to_status: entry.to_status ?? null,
+            created: entry.created,
+            // Additive (2.1.0): a comment's photos, each with its thumbnail.
+            // Empty for every entry without any.
+            photo_refs: await commentPhotoRefs(ctx, entry),
+          })),
+        )
+      ).sort((a, b) => a.created - b.created),
       parts: parts
         .map((item) => ({
           _id: item._id,
@@ -686,6 +730,29 @@ export const detail = query({
               location: event.location ?? null,
             }
           : null,
+      /** The appliance it is about (2.1.0), if it still exists here. */
+      asset:
+        asset && asset.home_id === issue.home_id
+          ? {
+              _id: asset._id,
+              name: asset.name,
+              kind: asset.kind,
+              brand: asset.brand ?? null,
+              model: asset.model ?? null,
+              warranty_until: asset.warranty_until ?? null,
+            }
+          : null,
+      /** Who is coming to fix it (2.1.0), if they are still in the book. */
+      contact:
+        contact && contact.home_id === issue.home_id
+          ? {
+              _id: contact._id,
+              name: contact.name,
+              role: contact.role,
+              phone: contact.phone ?? null,
+              email: contact.email ?? null,
+            }
+          : null,
       /** Times this exact fault has been settled before, newest first. */
       previously: history
         .filter(
@@ -727,6 +794,10 @@ export const create = mutation({
     warrantyUntil: v.optional(v.number()),
     photos: v.optional(v.array(v.id("_storage"))),
     photoThumbs: v.optional(v.array(v.id("_storage"))),
+    /** The appliance or fixture it is about (assets.ts, 2.1.0). */
+    assetId: v.optional(v.id("home_assets")),
+    /** Who is coming to fix it (contacts.ts, 2.1.0). */
+    contactId: v.optional(v.id("home_contacts")),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
@@ -734,6 +805,8 @@ export const create = mutation({
     // House problems are Plus (lib/pro.ts). Reading, deleting and ticking a
     // linked chore stay free; filing and working one are not.
     await requirePro(ctx, home, "issues");
+    if (args.assetId) await requireHouseRow(ctx, "home_assets", args.assetId, home._id);
+    if (args.contactId) await requireHouseRow(ctx, "home_contacts", args.contactId, home._id);
 
     const title = clean(args.title, 200);
     if (!title) throw new Error("Say what is wrong");
@@ -766,11 +839,13 @@ export const create = mutation({
       due_by: args.dueBy,
       cost_estimate:
         args.costEstimate === undefined ? undefined : requireEstimate(args.costEstimate),
-      currency: args.currency,
+      currency: coerceCurrency(args.currency),
       vendor_name: clean(args.vendorName, 120),
       vendor_phone: clean(args.vendorPhone, 40),
       vendor_url: clean(args.vendorUrl, 500),
       warranty_until: args.warrantyUntil,
+      asset_id: args.assetId,
+      contact_id: args.contactId,
       // Whoever reports it is by definition affected by it, so the count starts
       // at one rather than at nought. A "+1" control that reads 0 next to the
       // person who just filed the report is a control that has to be explained.
@@ -827,6 +902,10 @@ export const update = mutation({
     vendorPhone: v.optional(v.string()),
     vendorUrl: v.optional(v.string()),
     warrantyUntil: v.optional(v.union(v.number(), v.null())),
+    /** `null` detaches the asset; absent leaves it (2.1.0). */
+    assetId: v.optional(v.union(v.id("home_assets"), v.null())),
+    /** `null` detaches the contact; absent leaves it (2.1.0). */
+    contactId: v.optional(v.union(v.id("home_contacts"), v.null())),
   },
   handler: async (ctx, { id, ...fields }) => {
     const user = await requireUser(ctx);
@@ -834,6 +913,8 @@ export const update = mutation({
     if (!issue) throw new Error("Problem not found");
     const home = await requireDocHome(ctx, issue, "Problem");
     await requirePro(ctx, home, "issues");
+    if (fields.assetId) await requireHouseRow(ctx, "home_assets", fields.assetId, home._id);
+    if (fields.contactId) await requireHouseRow(ctx, "home_contacts", fields.contactId, home._id);
 
     const title = fields.title === undefined ? issue.title : clean(fields.title, 200);
     if (fields.title !== undefined && !title) throw new Error("Say what is wrong");
@@ -855,7 +936,8 @@ export const update = mutation({
           : fields.costEstimate === null
             ? undefined
             : requireEstimate(fields.costEstimate),
-      currency: fields.currency ?? issue.currency,
+      currency:
+        fields.currency === undefined ? issue.currency : (coerceCurrency(fields.currency) ?? issue.currency),
       vendor_name:
         fields.vendorName === undefined
           ? issue.vendor_name
@@ -870,6 +952,8 @@ export const update = mutation({
         fields.warrantyUntil === undefined
           ? issue.warranty_until
           : (fields.warrantyUntil ?? undefined),
+      asset_id: fields.assetId === undefined ? issue.asset_id : (fields.assetId ?? undefined),
+      contact_id: fields.contactId === undefined ? issue.contact_id : (fields.contactId ?? undefined),
       // Moving the date opens a new deadline, so the nudge sent for the old one
       // stops counting and the new one is free to fire.
       reminded:
@@ -944,11 +1028,18 @@ export const setStatus = mutation({
         status,
         is_open: !settled,
         blocked_reason: status === "blocked" ? text : undefined,
-        // Reopening a problem takes the resolution back with it. A row that
-        // says it is broken and also says who fixed it and when is a row nobody
-        // can read, and it would go on counting toward the household's
-        // time-to-fix figures for a repair that did not hold.
-        resolution: status === "fixed" ? (text ?? issue.resolution) : undefined,
+        // Reopening a problem takes back *when* and *by whom* it was settled:
+        // a row that says it is broken and also says who fixed it and when is
+        // a row nobody can read, and it would go on counting toward the
+        // household's time-to-fix figures for a repair that did not hold.
+        //
+        // *What* fixed it stays (2.1.0). "The plumber tightened the trap" is
+        // exactly what the house needs when the leak comes back, which is
+        // when it used to be erased; the client draws it as "Last time" on
+        // an open problem. Fixing it again replaces it (with the new note, or
+        // with none).
+        // A fix without a note clears it: an older note is not this fix's.
+        resolution: status === "fixed" ? text : issue.resolution,
         resolved_at: settled ? now : undefined,
         resolved_by: settled ? user._id : undefined,
       },
@@ -1018,6 +1109,7 @@ export const assign = mutation({
         body: assignee
           ? `Assigned to ${assignee.name ?? "a member of the household"}`
           : "Unassigned",
+        assignee: assignee?._id,
       },
       { assigned_to: userId },
     );
@@ -1111,8 +1203,9 @@ export const remove = mutation({
     await ctx.db.delete(id);
     // Its pictures go with it — both copies. They used to stay in storage for
     // good, pointed at by nothing. Through `discardFile`, so a photo under
-    // report is kept until a moderator settles it.
+    // report is kept until a moderator settles it. Its comments' photos too.
     await discardIssuePhotos(ctx, issue);
+    for (const entry of entries) await discardIssuePhotos(ctx, entry);
     return { ok: true };
   },
 });
@@ -1121,8 +1214,18 @@ export const remove = mutation({
 // The timeline
 
 export const comment = mutation({
-  args: { id: v.id("issues"), body: v.string() },
-  handler: async (ctx, { id, body }) => {
+  args: {
+    id: v.id("issues"),
+    body: v.string(),
+    /**
+     * Pictures with the comment (2.1.0), uploaded through `uploadUrl` like a
+     * problem's photos, at most four. With photos the text may be empty.
+     */
+    photos: v.optional(v.array(v.id("_storage"))),
+    /** Board-sized copies, one per `photos` entry and in the same order. */
+    thumbs: v.optional(v.array(v.id("_storage"))),
+  },
+  handler: async (ctx, { id, body, photos: askedPhotos, thumbs: askedThumbs }) => {
     const user = await requireUser(ctx);
     const issue = await ctx.db.get(id);
     if (!issue) throw new Error("Problem not found");
@@ -1130,9 +1233,25 @@ export const comment = mutation({
     await requirePro(ctx, home, "issues");
 
     const text = clean(body, MAX_COMMENT);
-    if (!text) throw new Error("Write something first");
+    const photos: Id<"_storage">[] = [];
+    const thumbs: Id<"_storage">[] = [];
+    for (const [index, storageId] of (askedPhotos ?? []).entries()) {
+      if (photos.length >= MAX_COMMENT_PHOTOS) break;
+      if (photos.includes(storageId)) continue;
+      const thumb = askedThumbs?.[index] ?? storageId;
+      if (thumb !== storageId && (photos.includes(thumb) || thumbs.includes(thumb))) continue;
+      // Only files just uploaded and attached to nothing yet (lib/files.ts):
+      // `removeComment` deletes them, so a problem photo or a recipe picture
+      // must never be attachable here.
+      const owner = { homeId: home._id, userId: user._id };
+      await claimNewFile(ctx, storageId, { ...owner, kind: "issue_photo" });
+      if (thumb !== storageId) await claimNewFile(ctx, thumb, { ...owner, kind: "issue_thumb" });
+      photos.push(storageId);
+      thumbs.push(thumb);
+    }
+    if (!text && photos.length === 0) throw new Error("Write something first");
 
-    await record(ctx, issue, { kind: "comment", author: user._id, body: text });
+    await record(ctx, issue, { kind: "comment", author: user._id, body: text, photos, thumbs });
 
     await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
       homeId: issue.home_id,
@@ -1140,7 +1259,7 @@ export const comment = mutation({
       title: user.name
         ? `${user.name} on ${issue.title ?? "a house problem"}`
         : "New note on a house problem",
-      body: text,
+      body: text ?? (photos.length === 1 ? "Added a photo" : `Added ${photos.length} photos`),
       category: "issues",
       topic: "issues.updates",
       link: `issue:${id}`,
@@ -1164,9 +1283,35 @@ export const removeComment = mutation({
       throw new Error("Only your own notes can be removed");
     }
     await ctx.db.delete(id);
+    // Its photos go with it, through `discardFile` (a reported one is kept).
+    await discardIssuePhotos(ctx, entry);
     return { ok: true };
   },
 });
+
+/**
+ * Takes one photo (and its thumbnail) off a comment and frees both through
+ * `discardFile`. For `moderation:deleteContent`; no permission check.
+ * Returns whether it was there.
+ */
+export async function detachCommentPhoto(
+  ctx: MutationCtx,
+  entry: Doc<"issue_comments">,
+  storageId: Id<"_storage">,
+): Promise<boolean> {
+  const photos = entry.photos ?? [];
+  const thumbs = entry.photo_thumbs ?? [];
+  const index = photos.indexOf(storageId);
+  if (index === -1) return false;
+  await ctx.db.patch(entry._id, {
+    photos: photos.filter((_, at) => at !== index),
+    photo_thumbs: thumbs.filter((_, at) => at !== index),
+  });
+  const thumb = thumbs[index];
+  await discardFile(ctx, storageId);
+  if (thumb && thumb !== storageId) await discardFile(ctx, thumb);
+  return true;
+}
 
 // ---------------------------------------------------------------------------
 // Photos
@@ -1365,29 +1510,19 @@ export const makeChore = mutation({
     const assignee = assignedTo ?? issue.assigned_to;
     if (assignee) await requireMembers(ctx, home, [assignee], "Chore");
 
-    const now = Date.now();
-    const taskId = await ctx.db.insert("tasks", {
-      home_id: issue.home_id,
+    // The same insert `maintenance:makeChore` uses (lib/houseRecords.ts).
+    // Severity is the same statement priority is, in a vocabulary the task
+    // list already speaks. Cosmetic and minor both map to `low`: a task list
+    // with four priorities would be a fourth thing to keep in step.
+    const taskId = await insertChore(ctx, {
+      homeId: issue.home_id,
       title: issue.title ?? "Fix it",
       description: issue.details,
-      created_by: user._id,
-      updated_by: user._id,
-      assigned_to: assignee,
-      is_completed: false,
-      // Severity is the same statement priority is, in a vocabulary the task
-      // list already speaks. Cosmetic and minor both map to `low`: a task list
-      // with four priorities would be a fourth thing to keep in step.
-      priority:
-        issue.severity === "urgent"
-          ? "high"
-          : issue.severity === "major"
-            ? "medium"
-            : "low",
-      type: "maintenance",
-      due_date: dueDate ?? issue.due_by,
-      issue_id: issue._id,
-      created: now,
-      updated: now,
+      createdBy: user._id,
+      assignee,
+      priority: priorityFor(issue.severity),
+      dueDate: dueDate ?? issue.due_by,
+      issueId: issue._id,
     });
 
     await record(
@@ -1448,6 +1583,11 @@ export const scheduleVisit = mutation({
      * without it is the row that trips up whatever reads them next.
      */
     tzOffset: v.optional(v.number()),
+    /**
+     * Who is coming, from the contacts book (2.1.0). Names the problem's
+     * contact and stamps their `last_used_at`. Absent: the problem's own.
+     */
+    contactId: v.optional(v.id("home_contacts")),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
@@ -1459,10 +1599,17 @@ export const scheduleVisit = mutation({
     await requirePro(ctx, home, "issues");
     if (args.endsAt < args.startsAt) throw new Error("The visit ends before it starts");
 
+    const contactId = args.contactId ?? issue.contact_id;
+    const contact = contactId ? await ctx.db.get(contactId) : null;
+    if (args.contactId && (!contact || contact.home_id !== home._id)) {
+      throw new Error("That contact isn't in this home");
+    }
+    const who = contact && contact.home_id === home._id ? contact.name : issue.vendor_name;
+
     const title =
       clean(args.title, 200) ??
-      (issue.vendor_name
-        ? `${issue.vendor_name} · ${issue.title ?? "repair"}`
+      (who
+        ? `${who} · ${issue.title ?? "repair"}`
         : `Repair: ${issue.title ?? "house problem"}`);
 
     const reminders = [...new Set(args.reminders ?? [])]
@@ -1536,6 +1683,7 @@ export const scheduleVisit = mutation({
       },
       {
         event_id: eventId,
+        ...(args.contactId ? { contact_id: args.contactId } : {}),
         // A date in the diary is what "scheduled" means. Anything already
         // further along — being worked on, stuck, fixed — is left where it is.
         ...(statusRank(issue.status) < statusRank("scheduled")
@@ -1543,6 +1691,10 @@ export const scheduleVisit = mutation({
           : {}),
       },
     );
+
+    if (contact && contact.home_id === home._id) {
+      await ctx.db.patch(contact._id, { last_used_at: now });
+    }
 
     await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
       homeId: issue.home_id,
@@ -1620,6 +1772,9 @@ export const addParts = mutation({
         }),
       ),
     );
+
+    // Somebody at the shops sees the parts land (liveActivity.ts).
+    await shoppingChanged(ctx, issue.home_id);
 
     await record(ctx, issue, {
       kind: "link",

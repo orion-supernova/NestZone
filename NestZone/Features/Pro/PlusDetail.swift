@@ -12,12 +12,15 @@ struct PlusDetail: Identifiable {
     let title: LocalizedStringResource
     let text: LocalizedStringResource
 
-    var id: ProFeature { feature }
+    /// One feature may be several rows (Calendar Plus is three), so the symbol
+    /// is part of the identity.
+    var id: String { feature.rawValue + symbol }
 }
 
-/// The page's sections, in reading order. Every `ProFeature` is in exactly one
-/// (`PlusDetail.groups` is checked against `ProFeature.allCases` in Debug), so
-/// a new gate cannot ship without a line saying what it is.
+/// The page's sections, in reading order. Every `ProFeature` that still gates
+/// something has a line (`PlusDetail.groups` is checked against
+/// `ProFeature.allCases` in Debug), so a new gate cannot ship without a line
+/// saying what it is.
 struct PlusDetailGroup: Identifiable {
     let title: LocalizedStringResource
     let details: [PlusDetail]
@@ -29,10 +32,18 @@ extension PlusDetail {
     static let groups: [PlusDetailGroup] = {
         let groups = [
             PlusDetailGroup(title: L10n.plusGroupPlan, details: [
-                PlusDetail(feature: .calendar, symbol: "calendar.badge.clock", tint: Palette.hotPink,
-                           title: L10n.plusFeatureCalendarTitle, text: L10n.plusFeatureCalendarText),
-                PlusDetail(feature: .eventFromElsewhere, symbol: "calendar.badge.plus", tint: Palette.eventParty,
-                           title: L10n.plusFeatureEventTitle, text: L10n.plusFeatureEventText),
+                PlusDetail(feature: .calendarPlus, symbol: "calendar.badge.plus", tint: Palette.eventParty,
+                           title: L10n.plusFeatureCalendarPlanTitle, text: L10n.plusFeatureCalendarPlanText),
+                PlusDetail(feature: .calendarPlus, symbol: "clock.badge.questionmark", tint: Palette.cyan,
+                           title: L10n.plusFeatureFindTimeTitle, text: L10n.plusFeatureFindTimeText),
+                PlusDetail(feature: .calendarPlus, symbol: "fork.knife", tint: Palette.amber,
+                           title: L10n.plusFeatureHomeDinnerTitle, text: L10n.plusFeatureHomeDinnerText),
+                PlusDetail(feature: .calendarPlus, symbol: "airplane", tint: Palette.violet,
+                           title: L10n.plusFeatureAwayTitle, text: L10n.plusFeatureAwayText),
+                PlusDetail(feature: .mealPlanning, symbol: "calendar.badge.clock", tint: Palette.amber,
+                           title: L10n.plusFeatureMealPlanTitle, text: L10n.plusFeatureMealPlanText),
+                PlusDetail(feature: .recipeImport, symbol: "link.badge.plus", tint: Palette.cyan,
+                           title: L10n.plusFeatureRecipeImportTitle, text: L10n.plusFeatureRecipeImportText),
             ]),
             PlusDetailGroup(title: L10n.plusGroupMoney, details: [
                 PlusDetail(feature: .finance, symbol: "dollarsign.circle.fill", tint: Palette.indigo,
@@ -59,11 +70,15 @@ extension PlusDetail {
             PlusDetailGroup(title: L10n.plusGroupHomes, details: [
                 PlusDetail(feature: .multipleHomes, symbol: "house.fill", tint: Palette.oceanBlue,
                            title: L10n.plusFeatureHomesTitle, text: L10n.plusFeatureHomesText),
+                PlusDetail(feature: .houseSize, symbol: "person.3.fill", tint: Palette.hotPink,
+                           title: L10n.plusFeatureHouseSizeTitle, text: L10n.plusFeatureHouseSizeText),
             ]),
         ]
         #if DEBUG
+        // The two the calendar's going free retired are kept only to decode.
+        let retired: Set<ProFeature> = [.calendar, .eventFromElsewhere]
         let listed = Set(groups.flatMap(\.details).map(\.feature))
-        assert(listed == Set(ProFeature.allCases), "A Plus feature has no line on the details page.")
+        assert(listed == Set(ProFeature.allCases).subtracting(retired), "A Plus feature has no line on the details page.")
         #endif
         return groups
     }()

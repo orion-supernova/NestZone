@@ -17,6 +17,7 @@ CATALOG = [
     ("Start here", [
         ("Docs/Design/readability.html", "Readability and themes", "Measured contrast per theme, the text roles, surfaces and component rules, and what is left to swap.", "current"),
         ("Docs/Navigation/plan.html", "Navigation plan", "Where everything lives: tabs, segments, the top bar rule, names, and opening things from elsewhere.", "current"),
+        ("Docs/Money/audit.html", "Money and Problems audit", "Money and House problems against Splitwise and the home apps: bugs, gap table, NestZone-only perks, payment links, a three-wave roadmap.", "current"),
         ("Docs/Calendar/sharing.html", "Calendar sharing plan", "Your iCloud/Gmail calendars both ways through EventKit, and filtering the calendar by person.", "current"),
         ("Docs/Launch/plus-badge.html", "Plus badge", "The mark every Plus feature wears: the lock without Plus, the accent sparkles with it.", "current"),
         ("Docs/Launch/marketing.html", "App Store marketing assets", "The App Preview video and the Header and Search Results image, EN and TR: previews, how to regenerate, upload checklist.", "current"),
@@ -26,6 +27,13 @@ CATALOG = [
         ("Docs/Launch/index.html", "Launch plan", "App Store release: NestZone Plus, Nestie on, review blockers, store setup, status.", "current"),
         ("CLAUDE.md", "How the app is built", "Architecture, navigation, conventions, shipping, backend notes. The rulebook.", "current"),
         ("Docs/Companion/HANDOFF.md", "Nestie handoff", "Where Nestie stands, what was decided and what is next.", "current"),
+    ]),
+    ("Decide together: prototypes", [
+        ("Docs/Decide/index.html", "Decide together", "Movie night and Dinner on one swipe deck, Recipes and Calendar Plus: the principles and the four prototypes.", "current"),
+        ("Docs/Decide/movie-night.html", "Movie night prototype", "The shared deck: drag physics, stamps, undo, peek, who is swiping, the match, the end of the deck.", "current"),
+        ("Docs/Decide/dinner.html", "Dinner prototype", "Cook, order or go out, then the same deck with dishes; Home for dinner? on top.", "current"),
+        ("Docs/Decide/recipes.html", "Recipes prototype", "Photo-first Meals list, recipe detail with servings and check-off, cooking mode with timers.", "current"),
+        ("Docs/Decide/calendar-plus.html", "Calendar Plus sketches", "Find a time, When suits everyone?, Home for dinner? per day, and the free house's entry point.", "current"),
     ]),
     ("Nestie: plan and decisions", [
         ("Docs/Companion/plan/index.html", "Nestie plan", "The full plan: growth, catalog, currencies, roadmap.", "current"),

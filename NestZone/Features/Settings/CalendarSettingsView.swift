@@ -74,11 +74,10 @@ struct CalendarSettingsView: View {
                 get: { store.isShareOn },
                 set: { store.send(.shareToggled($0)) }
             )) {
-                Label { PlusTitle(L10n.calendarShareToggle) } icon: {
+                Label { Text(L10n.calendarShareToggle) } icon: {
                     Image(systemName: "person.2.badge.gearshape")
                 }
             }
-            .proLocked(.calendar, placement: .inline)
 
             if store.isShareOn {
                 let count = store.sharedCalendarCount
@@ -108,9 +107,8 @@ struct CalendarSettingsView: View {
                     get: { store.allowCopy },
                     set: { store.send(.allowCopyToggled($0)) }
                 )) {
-                    PlusTitle(L10n.calendarShareAllowCopy)
+                    Text(L10n.calendarShareAllowCopy)
                 }
-                .proLocked(.calendar, placement: .inline)
             }
         } header: {
             Text(L10n.calendarShareHeader)
@@ -140,11 +138,10 @@ struct CalendarSettingsView: View {
                 get: { store.isOn },
                 set: { store.send(.copyToggled($0)) }
             )) {
-                Label { PlusTitle(L10n.calendarCopyTitle) } icon: {
+                Label { Text(L10n.calendarCopyTitle) } icon: {
                     Image(systemName: "calendar.badge.plus")
                 }
             }
-            .proLocked(.calendar, placement: .inline)
 
             if store.isOn {
                 Picker(selection: Binding(
@@ -174,9 +171,8 @@ struct CalendarSettingsView: View {
                     get: { store.copyReminders },
                     set: { store.send(.remindersToggled($0)) }
                 )) {
-                    PlusTitle(L10n.calendarCopyReminders)
+                    Text(L10n.calendarCopyReminders)
                 }
-                .proLocked(.calendar, placement: .inline)
             }
         } header: {
             Text(L10n.calendarCopyHeader)
@@ -316,7 +312,6 @@ struct CalendarSettingsView: View {
             }
             // A copy that is already on can always be turned off.
             .disabled(!canCopy && !store.state.isCopying(share.id))
-            .proLocked(.calendar, placement: .inline)
         } else {
             Text(L10n.calendarCopyHousemateNotAllowed(name))
                 .font(.footnote)

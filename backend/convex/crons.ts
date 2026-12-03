@@ -190,4 +190,126 @@ crons.daily(
   {},
 );
 
+// Calendar and Dinner Plus (timePolls.ts, presence.ts, recipeImportStore.ts):
+// date polls closed or past for 30 days, "home for dinner?" answers for days
+// more than 30 days back, and yesterday's recipe import counters. Each is a
+// bounded batch that chains while there is more. At 04:45, after the invite
+// cleanup.
+crons.daily(
+  "date poll cleanup",
+  { hourUTC: 4, minuteUTC: 45 },
+  internal.timePolls.sweep,
+  {},
+);
+crons.daily(
+  "dinner presence cleanup",
+  { hourUTC: 4, minuteUTC: 50 },
+  internal.presence.sweep,
+  {},
+);
+crons.daily(
+  "recipe import counter cleanup",
+  { hourUTC: 4, minuteUTC: 55 },
+  internal.recipeImportStore.sweep,
+  {},
+);
+
+// "I'm away" runs ended more than 30 days ago (away.ts), and Sunday digest
+// sent-keys older than eight weeks (digest.ts). After the 04:45–04:55 group.
+crons.daily(
+  "away cleanup",
+  { hourUTC: 5, minuteUTC: 0 },
+  internal.away.sweep,
+  {},
+);
+crons.daily(
+  "digest key cleanup",
+  { hourUTC: 5, minuteUTC: 5 },
+  internal.digest.sweep,
+  {},
+);
+
+// The Sunday digest (digest.ts): hourly, so each Plus house hears it at
+// Sunday from 18:00 in its own time (a missed hour is caught by the next).
+// Every run outside UTC Sunday 04:00 to Monday 11:59 returns at once.
+crons.hourly(
+  "sunday digest",
+  { minuteUTC: 0 },
+  internal.digest.run,
+  {},
+);
+
+// House problems' records (2.1.0): a warranty ending within 30 days, told to
+// its house once (`assets:sweepWarranties`, keyed per end date), and
+// maintenance that is due (`maintenance:sweep`, once per occurrence; also
+// rolls on a job whose chore was ticked). After the problem nudges at 09:00.
+crons.daily(
+  "warranty notices",
+  { hourUTC: 9, minuteUTC: 10 },
+  internal.assets.sweepWarranties,
+  {},
+);
+crons.daily(
+  "maintenance due",
+  { hourUTC: 9, minuteUTC: 20 },
+  internal.maintenance.sweep,
+  {},
+);
+
+// Landlord links (issueShares.ts) that ended more than a day ago.
+crons.daily(
+  "landlord link cleanup",
+  { hourUTC: 5, minuteUTC: 10 },
+  internal.issueShares.sweep,
+  {},
+);
+
+// Live Activities (liveActivity.ts): every 15 minutes, end what is due
+// (Tonight at 23:00 house time, anything past an activity's lifetime), end
+// trips nobody ended, clean up; on the first run of each hour, Tonight's
+// push-to-start for houses where it is 16:00.
+crons.interval(
+  "live activities",
+  { minutes: 15 },
+  internal.liveActivity.tick,
+  {},
+);
+
+// --- Money, waves 2 and 3 (2.1.0) ------------------------------------------
+
+// Recurring expenses (financeRecurring.ts): hourly, so an occurrence lands
+// within the hour of its time. Idempotent per occurrence.
+crons.hourly(
+  "recurring expenses",
+  { minuteUTC: 20 },
+  internal.financeRecurring.sweep,
+  {},
+);
+
+// The ECB's euro reference rates (fx.ts), published around 16:00 CET on
+// working days. Twice, so a slow publication or a failed fetch is caught the
+// same evening; storing a day twice is a no-op.
+crons.daily("fx rates", { hourUTC: 16, minuteUTC: 30 }, internal.fx.refresh, {});
+crons.daily("fx rates retry", { hourUTC: 21, minuteUTC: 30 }, internal.fx.refresh, {});
+
+// The month in the house (financeInsights.ts): hourly, sending to each Plus
+// house on the 1st between 09:00 and 11:59 in its own time. Every run outside
+// the hours that can be the 1st's morning somewhere returns at once.
+crons.hourly(
+  "month report",
+  { minuteUTC: 10 },
+  internal.financeInsights.runMonthReports,
+  {},
+);
+crons.daily(
+  "month report key cleanup",
+  { hourUTC: 5, minuteUTC: 15 },
+  internal.financeInsights.sweepReportKeys,
+  {},
+);
+
+// CSV exports live a day (financeExport.ts); this catches any whose scheduled
+// delete did not run.
+crons.daily("finance export cleanup", { hourUTC: 4, minuteUTC: 45 }, internal.financeExport.sweep, {});
+
 export default crons;

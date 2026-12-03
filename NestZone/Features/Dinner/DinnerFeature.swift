@@ -50,8 +50,8 @@ public struct DinnerFeature: Sendable {
         /// one needs — a menu, a shopping list built from it, and a budget — and
         /// the meal plan keeps a pointer back to it.
         public var makeItAnOccasion = false
-        /// An occasion is an event, and events are Plus: without it the toggle
-        /// is locked and the dinner is saved without one.
+        /// An occasion is a dinner party with a menu, which is Calendar Plus:
+        /// without it the toggle is locked and the dinner is saved without one.
         @Shared(.pro) public var pro: ProStatus
         /// When the occasion starts.
         ///
@@ -70,9 +70,19 @@ public struct DinnerFeature: Sendable {
         /// Locally-cast votes, so a card leaves the deck immediately rather
         /// than waiting for the round trip.
         public var voted: Set<String> = []
+        /// The last card answered, so it can be taken back. One deep on
+        /// purpose: the deck is for deciding, not a list to rewind through.
+        public var lastVote: DinnerCandidate?
+        /// Cards taken back locally whose retraction the server has not
+        /// confirmed yet. Without it a push still carrying the vote would put
+        /// the card straight back out of the deck.
+        public var restoring: Set<String> = []
         /// What was already decided for this day, if anything. Kept so the
         /// screen can say so plainly rather than silently overwriting it.
         public var existing: MealPlan?
+        /// Plates to cook for on this day, from the house's "Home for
+        /// dinner?" answers; nil until anyone has answered.
+        public var eating: Int?
         @Presents public var alert: AlertState<Action.Alert>?
 
         /// Decide it, or ask the house.
@@ -165,9 +175,13 @@ public struct DinnerFeature: Sendable {
 
         /// Candidates this member has not voted on yet.
         public var deck: [DinnerCandidate] {
-            (detail?.items ?? [])
+            // What the server has recorded for this person counts as answered
+            // too, so reopening a round does not ask the same questions again.
+            let answered = Set((detail?.myVotes ?? []).map(\.targetExternalID))
+            return (detail?.items ?? [])
+                .sorted { ($0.order ?? 0) < ($1.order ?? 0) }
                 .compactMap { DinnerCandidate(externalID: $0.externalID, label: $0.label) }
-                .filter { !voted.contains($0.id) }
+                .filter { !voted.contains($0.id) && (!answered.contains($0.id) || restoring.contains($0.id)) }
         }
 
         /// Everyone said yes. The first one is what the household is eating.
@@ -177,6 +191,22 @@ public struct DinnerFeature: Sendable {
         }
 
         public var isDeckFinished: Bool { hasOpenRound && deck.isEmpty }
+
+        /// Every candidate in the round, however anyone voted: the total the
+        /// deck's counter climbs towards.
+        public var roundSize: Int {
+            (detail?.items ?? []).filter {
+                DinnerCandidate(externalID: $0.externalID, label: $0.label) != nil
+            }.count
+        }
+
+        /// Which card is on top, counting from one.
+        public var position: Int {
+            guard roundSize > 0 else { return 0 }
+            return min(roundSize - deck.count + 1, roundSize)
+        }
+
+        public var canUndo: Bool { hasOpenRound && lastVote != nil }
 
         /// A vote needs something to choose between.
         public var canStartRound: Bool { !isStartingRound && ballot.count >= 2 }
@@ -201,6 +231,7 @@ public struct DinnerFeature: Sendable {
     public enum Action: Equatable, BindableAction {
         case task
         case recipesUpdated([Recipe])
+        case presenceUpdated(PresenceRange)
         case samplesLoaded([Recipe])
         case sourceChanged(State.Source)
         case tagToggled(String)
@@ -214,6 +245,8 @@ public struct DinnerFeature: Sendable {
         case startRoundTapped
         case roundStarted(PollID)
         case voted(DinnerCandidate, isYes: Bool)
+        case undoTapped
+        case undoFailed(DinnerCandidate, AppError)
         case matchAccepted(DinnerCandidate)
         case recipeChosen(Recipe)
         case cuisineChosen(Cuisine)
@@ -238,13 +271,14 @@ public struct DinnerFeature: Sendable {
         }
     }
 
-    private enum CancelID { case recipes, polls, detail }
+    private enum CancelID { case recipes, polls, detail, presence }
 
     @Dependency(\.recipes) var recipesClient
     @Dependency(\.meals) var meals
     @Dependency(\.polls) var pollsClient
     @Dependency(\.events) var events
     @Dependency(\.paywall) var paywall
+    @Dependency(\.calendarPlus) var calendarPlus
 
     public init() {}
 
@@ -275,6 +309,16 @@ public struct DinnerFeature: Sendable {
                         await send(.samplesLoaded(recipesClient.samples()))
                     },
 
+                    // How many are home for this dinner. A read, free for
+                    // everyone; nobody having answered is the normal case.
+                    .run { [homeID = state.homeID, day = state.date] send in
+                        for try await range in calendarPlus.presence(homeID, day, day) {
+                            await send(.presenceUpdated(range))
+                        }
+                    } catch: { _, _ in
+                    }
+                    .cancellable(id: CancelID.presence, cancelInFlight: true),
+
                     .run { [homeID = state.homeID] send in
                         for try await polls in pollsClient.byHome(homeID) {
                             await send(.pollsUpdated(polls))
@@ -293,6 +337,11 @@ public struct DinnerFeature: Sendable {
                 if recipes.isEmpty, state.selection == nil, state.source == .saved {
                     state.source = .explore
                 }
+                return .none
+
+            case let .presenceUpdated(range):
+                let eating = range.days.first { $0.day == state.date }?.eating ?? 0
+                state.eating = eating > 0 ? eating : nil
                 return .none
 
             case let .samplesLoaded(samples):
@@ -366,6 +415,10 @@ public struct DinnerFeature: Sendable {
 
             case let .detailUpdated(detail):
                 state.detail = detail
+                // Once the server no longer holds the vote, the card needs no
+                // holding.
+                let confirmed = Set(detail.myVotes.map(\.targetExternalID))
+                state.restoring.formIntersection(confirmed)
                 return .none
 
             case let .ballotToggled(candidate):
@@ -414,11 +467,37 @@ public struct DinnerFeature: Sendable {
                 // round with nothing recorded behind it.
                 let candidateID = candidate.id
                 state.voted.insert(candidateID)
+                state.lastVote = candidate
                 return .run { send in
-                    try await pollsClient.vote(pollID, candidateID, isYes)
+                    try await VoteSerializer.shared.run("\(pollID):\(candidateID)") {
+                        try await pollsClient.vote(pollID, candidateID, isYes)
+                    }
                 } catch: { error, send in
                     await send(.voteFailed(candidateID, AppError(error)))
                 }
+
+            case .undoTapped:
+                guard let pollID = state.poll?.id, let last = state.lastVote else { return .none }
+                // Spent: one step back, and the next has to be earned by
+                // another answer. The card is back on top at once, because the
+                // deck is everything not answered locally.
+                state.lastVote = nil
+                state.voted.remove(last.id)
+                state.restoring.insert(last.id)
+                return .run { send in
+                    try await VoteSerializer.shared.run("\(pollID):\(last.id)") {
+                        try await pollsClient.unvote(pollID, last.id)
+                    }
+                } catch: { error, send in
+                    await send(.undoFailed(last, AppError(error)))
+                }
+
+            case let .undoFailed(candidate, error):
+                // The retraction did not take, so the answer still stands.
+                state.voted.insert(candidate.id)
+                state.restoring.remove(candidate.id)
+                state.lastVote = candidate
+                return .send(.failed(error))
 
             case let .matchAccepted(candidate):
                 guard let kind = state.kind ?? state.poll.map({ _ in MealPlan.Kind.cook }) else {
@@ -448,7 +527,7 @@ public struct DinnerFeature: Sendable {
 
             case .occasionToggled:
                 guard state.pro.isPro else {
-                    return .run { _ in paywall.request(.eventFromElsewhere) }
+                    return .run { _ in paywall.request(.calendarPlus) }
                 }
                 state.makeItAnOccasion.toggle()
                 // Seeded on the way in rather than in `init`, so it lands on the
@@ -562,6 +641,7 @@ public struct DinnerFeature: Sendable {
 
             case let .voteFailed(id, error):
                 state.voted.remove(id)
+                if state.lastVote?.id == id { state.lastVote = nil }
                 return .send(.failed(error))
 
             case let .failed(error):
@@ -602,6 +682,7 @@ public struct DinnerFeature: Sendable {
                 // in the next one.
                 state.ballot = []
                 state.voted = []
+                state.lastVote = nil
                 state.detail = nil
                 return .none
 

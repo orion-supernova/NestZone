@@ -27,5 +27,8 @@ struct IssuePageView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await store.send(.task).finish() }
         .alert($store.scope(state: \.alert, action: \.alert))
+        .hostedSheet(item: $store.scope(state: \.share, action: \.share)) { store in
+            IssueShareSheet(store: store)
+        }
     }
 }

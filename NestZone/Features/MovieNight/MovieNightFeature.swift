@@ -59,6 +59,12 @@ public struct MovieNightFeature: Sendable {
             }
         }
 
+        /// What the cards say beyond the title, by TMDb id. Filled for the top
+        /// few cards only, once each: a round is thirty films and every one
+        /// costs a request.
+        public var facts: [String: MovieFacts] = [:]
+        var requestedFacts: Set<String> = []
+
         @Shared(.includeAdultTitles) public var includeAdultTitles: Bool
 
         @Presents public var destination: Destination.State?
@@ -149,6 +155,8 @@ public struct MovieNightFeature: Sendable {
         case startFailed(AppError)
         case swiped(PollItem, isYes: Bool)
         case undoTapped
+        case cardsShown([String])
+        case factsLoaded(String, MovieFacts?)
         case voteFailed(restoring: State.Swipe?, AppError)
         case movieTapped(PollItem)
         case summaryTapped
@@ -166,6 +174,7 @@ public struct MovieNightFeature: Sendable {
     private enum CancelID { case polls, detail }
 
     @Dependency(\.polls) var pollsClient
+    @Dependency(\.liveActivity) var liveActivity
     @Dependency(\.catalog) var catalog
     /// Adult titles are Plus. The stored choice is never cleared, so it is
     /// there again on upgrade; a free house just never asks for them.
@@ -216,7 +225,10 @@ public struct MovieNightFeature: Sendable {
                 state.restoring = nil
                 // Subscribing to the detail is what makes the round shared: a
                 // teammate's vote lands here without anyone refreshing.
-                return .run { send in
+                return .run { [homeID = state.homeID] send in
+                    // The round's card on the lock screen; the server fills in
+                    // the votes.
+                    await liveActivity.openMovieRound(homeID, open.id, open.title ?? "")
                     for try await detail in pollsClient.detail(open.id) {
                         await send(.detailUpdated(detail))
                     }
@@ -304,7 +316,9 @@ public struct MovieNightFeature: Sendable {
                 // Answering the card that was just taken back settles it.
                 state.restoring = nil
                 return .run { send in
-                    try await pollsClient.vote(pollID, item.externalID, isYes)
+                    try await VoteSerializer.shared.run("\(pollID):\(item.externalID)") {
+                        try await pollsClient.vote(pollID, item.externalID, isYes)
+                    }
                 } catch: { error, send in
                     // The card comes back and the undo step goes back to what
                     // it was: a refused vote is not recorded anywhere, so
@@ -328,12 +342,33 @@ public struct MovieNightFeature: Sendable {
                     state.deck.insert(last.item, at: 0)
                 }
                 return .run { [externalID = last.item.externalID] send in
-                    try await pollsClient.unvote(pollID, externalID)
+                    try await VoteSerializer.shared.run("\(pollID):\(externalID)") {
+                        try await pollsClient.unvote(pollID, externalID)
+                    }
                 } catch: { error, send in
                     // The undo did not take, so the swipe still stands. Putting
                     // it back is what re-arms the undo button too.
                     await send(.voteFailed(restoring: last, AppError(error)))
                 }
+
+            case let .cardsShown(ids):
+                let wanted = ids.filter { !state.requestedFacts.contains($0) }
+                guard !wanted.isEmpty else { return .none }
+                state.requestedFacts.formUnion(wanted)
+                return .merge(wanted.map { id in
+                    .run { send in
+                        let details = try await catalog.details(id)
+                        await send(.factsLoaded(id, MovieFacts(details)))
+                    } catch: { _, send in
+                        // Details are a nicety: the card is complete without
+                        // them, so a failure says nothing and may try again.
+                        await send(.factsLoaded(id, nil))
+                    }
+                })
+
+            case let .factsLoaded(id, facts):
+                if let facts { state.facts[id] = facts } else { state.requestedFacts.remove(id) }
+                return .none
 
             case let .voteFailed(restoring, error):
                 if let restoring {
@@ -780,5 +815,25 @@ extension AlertState where Action == PollHistoryFeature.Action.Alert {
         } message: {
             TextState(String(localized: L10n.previousPollsDeleteMessage))
         }
+    }
+}
+
+/// What a film card says under its title: "2019 · 1h 52m · Drama, Comedy" and
+/// its rating. Worded once, when the details arrive, so a card's body never
+/// formats anything.
+public struct MovieFacts: Equatable, Sendable {
+    public var line: String
+    public var rating: String?
+
+    init?(_ details: MovieDetails) {
+        var parts: [String] = []
+        if let year = details.movie.year { parts.append(String(year)) }
+        if let minutes = details.extras.runtimeMinutes, minutes > 0 {
+            parts.append(Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow)))
+        }
+        if !details.movie.genres.isEmpty { parts.append(details.movie.genres.prefix(2).joined(separator: ", ")) }
+        rating = details.extras.rating.flatMap { $0 > 0 ? $0.formatted(.number.precision(.fractionLength(1))) : nil }
+        guard !parts.isEmpty || rating != nil else { return nil }
+        line = parts.joined(separator: " · ")
     }
 }

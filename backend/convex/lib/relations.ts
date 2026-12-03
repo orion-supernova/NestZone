@@ -241,8 +241,11 @@ export async function cascadeDeleteHome(
   return removed;
 }
 
-/** Rows of one home-scoped table deleted per batch. */
-const PURGE_ROWS = 150;
+/**
+ * Rows of one home-scoped table deleted per batch. 100 (was 150) since the
+ * 2.1.0 tables joined `HOME_TABLES`, so a batch's writes stay where they were.
+ */
+const PURGE_ROWS = 100;
 /** Parents (polls, conversations) emptied per batch, each up to PURGE_ROWS children. */
 const PURGE_PARENTS = 5;
 
@@ -259,14 +262,44 @@ const PURGE_PARENTS = 5;
  * the app, not to any home. `movies` goes by its own `by_home`, so a list is
  * empty by the time it is deleted. `calendar_shares` and `shared_busy` are
  * the members' shared calendars (calendarShare.ts); `home_invites` the
- * house's links and QR codes (invites.ts).
+ * house's links and QR codes (invites.ts); `time_polls` and
+ * `dinner_presence` the house's date polls and dinner answers
+ * (timePolls.ts, presence.ts); `away` and `home_digests` who is away and
+ * which Sunday digests went out (away.ts, digest.ts); `recipe_sites` the
+ * house's recipe browser sites (recipeSites.ts); `finance_nudges` when one
+ * housemate last nudged another about a debt (finance.ts); `pantry_items` and
+ * `prep_sessions` the house's pantry and saved meal-prep sessions (pantry.ts,
+ * prep.ts). `issue_comments`
+ * is not here: an entry can carry photos (2.1.0), so it goes in its own
+ * smaller batch below, with its files; nor is `expenses`, whose receipt
+ * photos (2.1.0) go the same way. `finance_exports` is not here either: its
+ * file has to go with it, and both go within a day (financeExport.ts).
  */
 const HOME_TABLES = [
   "bills", "events", "tasks", "task_completions", "shopping_items",
-  "notes", "recipes", "movies", "meal_plans", "expenses", "settlements",
-  "budgets", "issue_comments", "home_activity", "activity_reads",
-  "calendar_shares", "shared_busy", "home_invites",
+  "notes", "recipes", "movies", "meal_plans", "settlements",
+  "budgets", "home_activity", "activity_reads",
+  "calendar_shares", "shared_busy", "home_invites", "time_polls",
+  "dinner_presence", "away", "home_digests", "recipe_sites", "finance_nudges",
+  "pantry_items", "prep_sessions",
+  // Money (2.1.0, finance.ts and its neighbours): plain rows. Expenses go in
+  // their own batch below, with their receipt photos.
+  "expense_comments", "expense_recurrences", "split_presets", "expense_trip_items",
+  "payment_requests", "finance_reports_sent",
+  // Problems' records (2.1.0): maintenance jobs, the contacts book, landlord
+  // links. `home_assets` carries photos, so it goes in its own batch below.
+  "maintenance_tasks", "home_contacts", "issue_shares",
+  // Live Activities (liveActivity.ts): running activities' tokens, their
+  // coalescers, shopping trips and Tonight's sent records.
+  "live_activities", "live_channels", "shopping_trips", "tonight_starts",
 ] as const;
+
+/**
+ * Problem timeline entries per batch. An entry carries at most
+ * `MAX_COMMENT_PHOTOS` photos and as many thumbnails (issues.ts), so 50
+ * entries is at most 400 files.
+ */
+const PURGE_COMMENTS = 50;
 
 /**
  * House problems per batch. Each carries up to twelve files (six photos, two
@@ -274,6 +307,12 @@ const HOME_TABLES = [
  * batches than plain rows: 25 problems is at most 300 files.
  */
 const PURGE_ISSUES = 25;
+
+/**
+ * Expenses per batch (2.1.0). Each carries up to eight files (four receipts,
+ * two copies), so 100 expenses is at most 800 files; most carry none.
+ */
+const PURGE_EXPENSES = 100;
 
 /**
  * Deletes one bounded batch of a deleted home's rows (about 6,000 writes at
@@ -327,6 +366,45 @@ export async function purgeHomeBatch(
   }
   removed += issues.length;
   if (issues.length === PURGE_ISSUES) more = true;
+
+  // Appliances and fixtures, with their photos (assets.ts): the same pair
+  // of arrays a problem carries, freed the same way.
+  const assets = await ctx.db
+    .query("home_assets")
+    .withIndex("by_home", (q) => q.eq("home_id", homeId))
+    .take(PURGE_ISSUES);
+  for (const asset of assets) {
+    await ctx.db.delete(asset._id);
+    await discardIssuePhotos(ctx, asset);
+  }
+  removed += assets.length;
+  if (assets.length === PURGE_ISSUES) more = true;
+
+  // Expenses, with their receipt photos (2.1.0): at most eight files each.
+  const expenses = await ctx.db
+    .query("expenses")
+    .withIndex("by_home", (q) => q.eq("home_id", homeId))
+    .take(PURGE_EXPENSES);
+  for (const expense of expenses) {
+    await ctx.db.delete(expense._id);
+    const files = new Set([...(expense.receipts ?? []), ...(expense.receipt_thumbs ?? [])]);
+    for (const id of files) await discardFile(ctx, id);
+  }
+  removed += expenses.length;
+  if (expenses.length === PURGE_EXPENSES) more = true;
+
+  // Timeline entries, with the photos a comment carries.
+  const entries = await ctx.db
+    .query("issue_comments")
+    .withIndex("by_home", (q) => q.eq("home_id", homeId))
+    .take(PURGE_COMMENTS);
+  for (const entry of entries) {
+    await ctx.db.delete(entry._id);
+    // The same pair of arrays a problem carries.
+    await discardIssuePhotos(ctx, entry);
+  }
+  removed += entries.length;
+  if (entries.length === PURGE_COMMENTS) more = true;
 
   // Movie lists after their movies (above, by home), so a batch never
   // strands a film under a list that is gone.

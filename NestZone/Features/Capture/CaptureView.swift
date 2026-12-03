@@ -93,7 +93,7 @@ struct CaptureView: View {
                     ) {
                         store.send(.kindTapped(kind), animation: Motion.spring)
                     }
-                    // Event, Expense and Problem are Plus; the badge is the chip's own
+                    // Expense and Problem are Plus; the badge is the chip's own
                     // and, locked, a tap opens the paywall (the reducer asks for it).
                     .plusBadge(isLocked: !store.pro.isPro, shown: kind.proFeature != nil)
                 }
@@ -332,7 +332,7 @@ extension CaptureKind {
     /// What a house needs Plus for to file a line here, if anything.
     var proFeature: ProFeature? {
         switch self {
-        case .event: .eventFromElsewhere
+        case .event: nil
         case .expense: .expenseFromElsewhere
         case .problem: .issues
         case .shopping, .chore, .note: nil

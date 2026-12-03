@@ -226,25 +226,10 @@ public struct CalendarSettingsFeature: Sendable {
 
     public init() {}
 
-    /// Everything on this page is a write to what the phone does for the house,
-    /// and writing is Plus.
-    static func writes(_ action: Action) -> Bool {
-        switch action {
-        case .syncNowTapped, .copyToggled(true), .modeSelected, .targetToggled, .connectTapped, .remindersToggled,
-             .shareToggled(true), .allowCopyToggled(true), .housemateToggled(_, true): true
-        // Off is never gated: stopping is always allowed.
-        case let .shareLevelSelected(_, level): level.isShared
-        default: false
-        }
-    }
-
     public var body: some ReducerOf<Self> {
         BindingReducer()
 
         Reduce { state, action in
-            if !state.pro.isPro, Self.writes(action) {
-                return .run { _ in paywall.request(.calendar) }
-            }
             switch action {
             case .task:
                 let homeID = state.homeID

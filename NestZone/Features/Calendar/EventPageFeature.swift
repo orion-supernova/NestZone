@@ -70,9 +70,7 @@ public struct EventPageFeature: Sendable {
 
     @Dependency(\.events) var events
     @Dependency(\.homes) var homes
-    @Dependency(\.paywall) var paywall
     @Dependency(\.dismiss) var dismiss
-    @Shared(.pro) var pro: ProStatus
 
     public init() {}
 
@@ -150,9 +148,7 @@ public struct EventPageFeature: Sendable {
                 state.alert = .failure(error)
                 return .none
 
-            // The detail asks; this decides. Editing writes, so a house
-            // without Plus gets the paywall; deleting stays free, like the
-            // server's `remove`.
+            // The detail asks; this decides.
             case let .detail(.delegate(.edit(occurrence, scope))):
                 return edit(&state, occurrence, scope)
 
@@ -185,7 +181,6 @@ public struct EventPageFeature: Sendable {
         _ occurrence: EventOccurrence,
         _ scope: EventScope
     ) -> Effect<Action> {
-        guard pro.isPro else { return .run { _ in paywall.request(.calendar) } }
         // The last line before the composer: a finished occurrence is a
         // record, and its series is editable only while it carries on.
         guard occurrence.isEditable else { return .none }

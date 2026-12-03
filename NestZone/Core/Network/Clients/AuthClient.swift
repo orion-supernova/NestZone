@@ -140,6 +140,8 @@ extension AuthClient: DependencyKey {
                         "push:unregisterDevice", args: ["token": token]
                     )
                 }
+                // Likewise the Live Activities: they hold this house's data.
+                await LiveActivityController.shared.signedOut()
                 await connection.client.logout()
                 // No session is coming: nothing may stay waiting for one.
                 connection.gate.reject()

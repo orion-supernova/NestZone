@@ -64,6 +64,10 @@ public enum NotificationTopic: String, CaseIterable, Identifiable, Sendable {
     case tasksDone = "tasks.done"
     case shoppingAdded = "shopping.added"
     case shoppingBought = "shopping.bought"
+    /// "<name> is shopping", when a housemate starts a trip.
+    case shoppingTrip = "shopping.trip"
+    /// Tonight on the Lock Screen, started by the server at 16:00.
+    case tonightLive = "tonight.live"
     case notes
     case calendarEvents = "calendar.events"
     case calendarRSVP = "calendar.rsvp"
@@ -85,6 +89,8 @@ public enum NotificationTopic: String, CaseIterable, Identifiable, Sendable {
     case companionCare = "companion.care"
     case companionThirsty = "companion.thirsty"
     case homeMembers = "home.members"
+    /// Sunday evening's look at the week ahead (Calendar Plus, sent by the server).
+    case homeDigest = "home.digest"
 
     public var id: String { rawValue }
 
@@ -97,6 +103,8 @@ public enum NotificationTopic: String, CaseIterable, Identifiable, Sendable {
         // No push is sent for these two today; the keys stay so a stored
         // choice survives if the server starts.
         case .shoppingBought: L10n.notifTopicShoppingBought
+        case .shoppingTrip: L10n.notifTopicShoppingTrip
+        case .tonightLive: L10n.notifTopicTonightLive
         case .notes: L10n.tabBarNotes
         case .calendarEvents: L10n.notifTopicCalendarEvents
         case .calendarRSVP: L10n.notifTopicCalendarRSVP
@@ -117,6 +125,7 @@ public enum NotificationTopic: String, CaseIterable, Identifiable, Sendable {
         case .companionCare: L10n.notifTopicCompanionCare
         case .companionThirsty: L10n.notifTopicCompanionThirsty
         case .homeMembers: L10n.notifTopicHomeMembers
+        case .homeDigest: L10n.notifTopicHomeDigest
         }
     }
 
@@ -125,6 +134,8 @@ public enum NotificationTopic: String, CaseIterable, Identifiable, Sendable {
     public var symbol: String {
         switch self {
         case .shoppingAdded: "cart.fill"
+        case .shoppingTrip: "cart"
+        case .tonightLive: "moon.stars.fill"
         case .notes: "note.text"
         case .meals: "fork.knife"
         case .movies: "film.fill"
@@ -144,12 +155,12 @@ public enum NotificationGroup: String, CaseIterable, Identifiable, Sendable {
     public var topics: [NotificationTopic] {
         switch self {
         case .tasks: [.tasksAssigned, .tasksNew, .tasksDone]
-        case .calendar: [.calendarEvents, .calendarReminders]
+        case .calendar: [.calendarEvents, .calendarReminders, .homeDigest]
         case .money: [.financeExpenses, .financeReminders]
         case .problems: [.issuesNew, .issuesUpdates, .issuesReminders]
         case .messages: [.messagesDirect, .messagesGroup, .messagesMentions, .polls]
         case .nestie: [.companionReady, .companionVote, .companionNew, .companionCare, .companionThirsty]
-        case .around: [.shoppingAdded, .notes, .meals, .movies, .homeMembers]
+        case .around: [.shoppingAdded, .shoppingTrip, .tonightLive, .notes, .meals, .movies, .homeMembers]
         }
     }
 
@@ -159,7 +170,6 @@ public enum NotificationGroup: String, CaseIterable, Identifiable, Sendable {
     /// The Plus feature a free house is missing, for the badge and the paywall.
     public var feature: ProFeature? {
         switch self {
-        case .calendar: .calendar
         case .money: .finance
         case .problems: .issues
         case .messages: .messages

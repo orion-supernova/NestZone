@@ -45,9 +45,17 @@ public struct InviteFeature: Sendable {
         public var linkInvite: HomeInvite?
         public var share: ShareItem?
 
-        public init(homeID: HomeID, homeName: String) {
+        /// A free house with two people: the next one needs Plus, the
+        /// house's or their own. Said as a note, never a block, because their
+        /// own Plus may have room.
+        public let isHouseFull: Bool
+        /// The person's own tap, for the haptic.
+        public var getPlusTaps = 0
+
+        public init(homeID: HomeID, homeName: String, isHouseFull: Bool = false) {
             self.homeID = homeID
             self.homeName = homeName
+            self.isHouseFull = isHouseFull
         }
     }
 
@@ -64,6 +72,7 @@ public struct InviteFeature: Sendable {
         case shareLinkTapped
         case linkCreated(HomeInvite)
         case linkFailed(AppError)
+        case getPlusTapped
         case binding(BindingAction<State>)
     }
 
@@ -78,6 +87,7 @@ public struct InviteFeature: Sendable {
     static let linkUses = 5
 
     @Dependency(\.invite) var invite
+    @Dependency(\.paywall) var paywall
     @Dependency(\.continuousClock) var clock
     @Dependency(\.date.now) var now
 
@@ -88,6 +98,10 @@ public struct InviteFeature: Sendable {
 
         Reduce { state, action in
             switch action {
+            case .getPlusTapped:
+                state.getPlusTaps += 1
+                return .run { _ in paywall.request(.houseSize) }
+
             case .task:
                 guard state.qr == nil else { return .none }
                 return create(&state)

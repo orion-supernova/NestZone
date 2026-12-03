@@ -26,6 +26,7 @@ enum LaunchWarmup {
                 locale: L10n.locale
             )
             _ = try? NSAttributedString(text, including: \.uiKit)
+            BundledPhotos.warm()
         }
     }
 }

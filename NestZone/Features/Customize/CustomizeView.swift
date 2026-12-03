@@ -77,7 +77,7 @@ public struct CustomizeView: View {
                         Label {
                             Text(thing.title)
                         } icon: {
-                            Image(systemName: thing.needsPlus && !store.pro.isPro ? PlusStyle.lockedSymbol : thing.symbol)
+                            Image(systemName: thing.symbol)
                         }
                         .tag(thing)
                     }
@@ -93,9 +93,6 @@ public struct CustomizeView: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(store.dock.mode.meaning)
-                if store.dock.mode == .always, store.dock.thing.needsPlus, !store.pro.isPro {
-                    Text(L10n.dockNeedsPlus)
-                }
                 Text(L10n.dockSettingFooter)
             }
         }

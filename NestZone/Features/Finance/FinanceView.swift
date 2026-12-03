@@ -16,9 +16,22 @@ public struct FinanceView: View {
     /// The row with its delete button showing, if any. Held here rather than in
     /// each row so opening one closes the last, as the system list does.
     @State private var revealedExpenseID: ExpenseID?
-    @FocusState private var isSearchFocused: Bool
+    /// Whether the house has Plus: bills, budgets and the charts are its
+    /// part of Money; everything else is free (`MoneyPlan`).
+    @Shared(.pro) private var pro: ProStatus
     /// The settle-up moment, told on the balance hero. See `SquareUp`.
     @State private var squareUp = SquareUp()
+    @Dependency(\.paywall) private var paywall
+    @Environment(\.openHouseStats) private var openStats
+    /// The extra screens behind the bar's "more" menu and the overview cards.
+    @State private var sheet: MoneySheet?
+    /// A currency to look at the balances in (Plus), or `nil` for their own.
+    @State private var displayCurrency: String?
+
+    fileprivate enum MoneySheet: String, Identifiable {
+        case charts, export, recurring, presets
+        var id: String { rawValue }
+    }
 
     public init(store: StoreOf<FinanceFeature>) {
         self.store = store
@@ -65,6 +78,8 @@ public struct FinanceView: View {
                     // slide would claim otherwise.
                     .transition(.opacity.combined(with: .offset(y: 10)))
                 }
+
+                PlusFootnote(.money, isReady: store.hasSummary)
             }
             .padding(.bottom, Metrics.scrollBottomInset)
             .animation(Motion.spring, value: store.section)
@@ -75,8 +90,15 @@ public struct FinanceView: View {
         .navigationTitle(Text(L10n.managementModuleFinanceTitle))
         .navigationBarTitleDisplayMode(.inline)
         .segmentToolbar {
-            ToolbarItem(placement: .topBarLeading) { HouseStatsButton() }
+            ToolbarItem(placement: .topBarLeading) { moreMenu }
             ToolbarItem(placement: .topBarTrailing) { addMenu }
+        }
+        // After the toolbar: the bar lists outer modifiers first, and the
+        // search item has to come before the add. It reads the whole history
+        // from the server, not just the month on screen.
+        .segmentSearchable(text: $store.search, prompt: Text(L10n.financeSearchPlaceholder))
+        .onChange(of: store.search.isEmpty) { _, isEmpty in
+            if !isEmpty, store.section != .ledger { store.send(.sectionSelected(.ledger)) }
         }
         .safeAreaInset(edge: .bottom) {
             if let pending = store.pendingDeletion {
@@ -143,17 +165,55 @@ public struct FinanceView: View {
         .sensoryFeedback(.success, trigger: squareUp.successes)
         .animation(Motion.spring, value: store.pendingDeletion)
         .task { await store.send(.task).finish() }
+        .onDisappear { store.send(.flushPendingDeletion) }
         .stagedBuild(2)
-        // A house without Plus: locked when there is nothing here, read-only
-        // under a banner when there is.
-        .proModule(
-            .finance,
-            hasData: !store.expenses.isEmpty || !store.bills.isEmpty || !store.budgets.isEmpty
-                || store.summary.expenseCount > 0,
-            isLoaded: !store.isLoading
-        )
         .alert($store.scope(state: \.alert, action: \.alert))
         .modifier(FinanceDestinations(store: store))
+        .modifier(MoneyExtraSheets(store: store, sheet: $sheet))
+    }
+
+    /// The one secondary tool on the left: what used to be only "At a glance"
+    /// is now the first entry of a menu, so the bar keeps one item per side.
+    private var moreMenu: some View {
+        Menu {
+            Button(action: openStats) {
+                Label { Text(L10n.hubStatsTitle) } icon: { Image(systemName: "chart.bar.fill") }
+            }
+            Divider()
+            Button { show(.charts) } label: {
+                Label { Text(L10n.mpChartsTitle) } icon: { Image(systemName: pro.isPro ? "chart.bar.xaxis" : PlusStyle.lockedSymbol) }
+            }
+            Button { show(.recurring) } label: {
+                Label { Text(L10n.mpRecurringTitle) } icon: { Image(systemName: "arrow.triangle.2.circlepath") }
+            }
+            Button { show(.presets) } label: {
+                Label { Text(L10n.mpPresetsTitle) } icon: { Image(systemName: "person.2.crop.square.stack") }
+            }
+            Button { show(.export) } label: {
+                Label { Text(L10n.mpExportTitle) } icon: { Image(systemName: pro.isPro ? "square.and.arrow.up" : PlusStyle.lockedSymbol) }
+            }
+            Menu {
+                Button(String(localized: L10n.mpDisplayOwn)) { displayCurrency = nil }
+                ForEach(Money.pickerCodes(used: store.currencies), id: \.self) { code in
+                    Button(code) { chooseDisplay(code) }
+                }
+            } label: {
+                Label { Text(L10n.mpDisplayCurrency) } icon: { Image(systemName: pro.isPro ? "coloncurrencysign.circle" : PlusStyle.lockedSymbol) }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+        }
+        .tint(.primary)
+        .accessibilityLabel(Text(L10n.mpMore))
+    }
+
+    /// Charts and the export are Plus; their sheets say so and offer the way
+    /// in, so the menu only has to open them.
+    private func show(_ which: MoneySheet) { sheet = which }
+
+    private func chooseDisplay(_ code: String) {
+        guard pro.isPro else { paywall.request(.finance); return }
+        displayCurrency = code == store.currency ? nil : code
     }
 
     private var addMenu: some View {
@@ -165,21 +225,21 @@ public struct FinanceView: View {
             }
             Button { store.send(.addBillTapped) } label: {
                 Label { Text(L10n.financeAddBill) } icon: {
-                    Image(systemName: "calendar.badge.plus")
+                    Image(systemName: pro.isPro ? "calendar.badge.plus" : PlusStyle.lockedSymbol)
                 }
             }
             if !store.unbudgetedCategories.isEmpty {
                 Button { store.send(.addBudgetTapped) } label: {
                     Label { Text(L10n.financeAddBudget) } icon: {
-                        Image(systemName: "target")
+                        Image(systemName: pro.isPro ? "target" : PlusStyle.lockedSymbol)
                     }
                 }
             }
+
         } label: {
             Image(systemName: "plus")
         }
         .accessibilityLabel(Text(L10n.commonAdd))
-        .proLocked(.finance, placement: .inset)
     }
 
     // MARK: - Chrome
@@ -308,7 +368,18 @@ public struct FinanceView: View {
             // figures land they roll to their new values, which is a change a
             // person can actually follow.
             VStack(spacing: Metrics.sectionSpacing) {
+                if !store.paymentsToConfirm.isEmpty {
+                    paymentsToConfirmCard
+                }
+
                 balanceHero.appear(0)
+
+                if let displayCurrency {
+                    ConvertedBalanceCard(
+                        homeID: store.homeID, target: displayCurrency,
+                        currentUserID: store.currentUserID, members: store.members
+                    ) { self.displayCurrency = nil }
+                }
 
                 spendCard
                     .redacted(reason: store.isLoading ? .placeholder : [])
@@ -317,9 +388,16 @@ public struct FinanceView: View {
                     .redacted(reason: store.isLoading ? .placeholder : [])
                     .appear(2)
 
+                MonthReportCard(
+                    homeID: store.homeID, month: store.month,
+                    currency: store.currency, members: store.members
+                )
+                .appear(2)
+
                 if store.summary.members.count > 1 {
                     balancesCard.appear(3)
                 }
+                historyLink.appear(3)
                 if !store.billsNeedingAttention.isEmpty {
                     billsPreview.appear(4)
                 }
@@ -543,20 +621,26 @@ public struct FinanceView: View {
                         if let change = store.summary.monthChange {
                             TrendChip(change: change)
                         }
-                        Sparkline(
-                            values: store.summary.series.map(\.total),
-                            tint: theme.accent
-                        )
-                        .frame(width: 64, height: 22)
+                        if MoneyPlan.allows(.trend, pro: pro) {
+                            Sparkline(
+                                values: store.summary.series.map(\.total),
+                                tint: theme.accent
+                            )
+                            .frame(width: 64, height: 22)
+                        }
                     }
                 }
 
-                SpendBars(
-                    points: store.summary.series,
-                    currency: store.currency,
-                    selected: store.month
-                ) { month in
-                    store.send(.monthSelected(month))
+                if MoneyPlan.allows(.trend, pro: pro) {
+                    SpendBars(
+                        points: store.summary.series,
+                        currency: store.currency,
+                        selected: store.month
+                    ) { month in
+                        store.send(.monthSelected(month))
+                    }
+                } else {
+                    PlusNotice(text: L10n.moneyPlusCharts)
                 }
 
                 if store.summary.expenseCount > 0 {
@@ -761,12 +845,85 @@ public struct FinanceView: View {
         }
     }
 
+    // MARK: - Payments and notices
+
+    /// The way to the payment history. The bar's one left item is House's
+    /// At a glance, so this is a link in the content instead.
+    private var historyLink: some View {
+        Button { store.send(.historyTapped) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "arrow.left.arrow.right.circle")
+                    .foregroundStyle(.accentText)
+                Text(L10n.moneyPaymentHistory)
+                    .font(.subheadline.weight(.medium))
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Palette.accessory)
+            }
+            .padding(Metrics.cardPadding)
+            .frame(minHeight: Metrics.minTapTarget)
+            .contentShape(.rect)
+            .glassCard(cornerRadius: Metrics.tightRadius)
+        }
+        .buttonStyle(.pressable)
+        .padding(.horizontal, Metrics.screenPadding)
+    }
+
+    /// "Ayşe says she paid you": the answer is one tap away from the overview,
+    /// not only inside the settle-up sheet.
+    private var paymentsToConfirmCard: some View {
+        VStack(spacing: Metrics.stackSpacing) {
+            ForEach(store.paymentsToConfirm) { settlement in
+                GlassCard(tint: Palette.warning.opacity(0.1)) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label {
+                            Text(L10n.moneySaysPaid(store.state.name(for: settlement.fromUser)))
+                                .font(.subheadline.weight(.medium))
+                        } icon: {
+                            Image(systemName: "bell.badge").foregroundStyle(Palette.warning)
+                        }
+                        MoneyText(settlement.amount, currency: settlement.currency)
+                            .font(.system(.title3, design: .rounded, weight: .bold))
+                        PrimaryButton(L10n.moneyGotIt, symbol: "checkmark") {
+                            store.send(.confirmPaymentTapped(settlement.id))
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, Metrics.screenPadding)
+        .animation(Motion.spring, value: store.paymentsToConfirm)
+    }
+
+    /// Calm, not an alert: the bill moved or was paid while the person looked.
+    private func billNoticeCard(_ notice: FinanceFeature.State.BillNotice) -> some View {
+        let text: LocalizedStringResource = switch notice {
+        case .changed: L10n.moneyBillChanged
+        case let .alreadyPaid(_, by): by.map { L10n.moneyBillAlreadyPaid(store.state.name(for: $0)) }
+            ?? L10n.moneyBillAlreadyPaidSomeone
+        }
+        return GlassCard {
+            HStack(spacing: 10) {
+                Image(systemName: "info.circle").foregroundStyle(.accentText)
+                Text(text).font(.subheadline)
+                Spacer(minLength: 4)
+                Button { store.send(.billNoticeDismissed) } label: {
+                    Text(L10n.commonDone).font(.subheadline.weight(.semibold))
+                        .frame(minHeight: Metrics.minTapTarget)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.pressable)
+            }
+        }
+        .transition(.opacity)
+    }
+
     // MARK: - Ledger
 
     @ViewBuilder
     private var ledger: some View {
         VStack(spacing: Metrics.stackSpacing) {
-            searchField
             if !store.presentCategories.isEmpty {
                 categoryFilters
             }
@@ -778,6 +935,12 @@ public struct FinanceView: View {
             SkeletonList(rows: 6, height: 62)
                 .padding(.horizontal, Metrics.screenPadding)
                 .padding(.top, Metrics.stackSpacing)
+        } else if store.isSearchingHistory && store.isSearching && store.searchResults == nil {
+            SkeletonList(rows: 4, height: 62)
+                .padding(.horizontal, Metrics.screenPadding)
+                .padding(.top, Metrics.stackSpacing)
+        } else if store.isSearchingHistory, !store.filteredExpenses.isEmpty {
+            searchResults
         } else if store.filteredExpenses.isEmpty {
             EmptyStateView(
                 title: store.isFiltering
@@ -825,32 +988,35 @@ public struct FinanceView: View {
         }
     }
 
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondaryText)
-            TextField(text: $store.search) {
-                Text(L10n.financeSearchPlaceholder)
-            }
-            .focused($isSearchFocused)
-            .segmentFocus($isSearchFocused)
-            .submitLabel(.search)
-            if !store.search.isEmpty {
-                Button { store.send(.binding(.set(\.search, ""))) } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(Palette.accessory)
+    /// What a search found anywhere in the house's history, under month
+    /// headings, best match first within each.
+    private var searchResults: some View {
+        ForEach(store.searchMonths, id: \.month) { group in
+            VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
+                Text(group.month.date, format: .startOfLine(.dateTime.month(.wide).year()))
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, Metrics.screenPadding)
+                    .accessibilityAddTraits(.isHeader)
+
+                GlassList {
+                    ForEach(group.items) { expense in
+                        ExpenseRow(
+                            expense: expense,
+                            payerName: store.state.name(for: expense.paidBy),
+                            eventName: store.state.eventLabel(for: expense),
+                            issueName: store.state.issueLabel(for: expense),
+                            yourShare: store.currentUserID.map { expense.impact(on: $0) },
+                            revealedID: $revealedExpenseID,
+                            glass: glass,
+                            onTap: { store.send(.expenseTapped(expense.id)) },
+                            onDelete: { store.send(.deleteExpenseTapped(expense.id)) }
+                        )
+                    }
                 }
-                .buttonStyle(.plain)
-                .transition(.scale.combined(with: .opacity))
-                .accessibilityLabel(Text(L10n.commonCancel))
+                .padding(.horizontal, Metrics.screenPadding)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .animation(Motion.fade, value: store.search.isEmpty)
+        .animation(Motion.spring, value: store.searchResults)
     }
 
     private var categoryFilters: some View {
@@ -889,6 +1055,12 @@ public struct FinanceView: View {
     @ViewBuilder
     private var billsPage: some View {
         VStack(spacing: Metrics.sectionSpacing) {
+            if let notice = store.billNotice {
+                billNoticeCard(notice)
+            }
+            if !pro.isPro {
+                PlusNotice(text: L10n.moneyPlusBills)
+            }
             billsDigest
 
             if store.bills.isEmpty {
@@ -1003,6 +1175,9 @@ public struct FinanceView: View {
     @ViewBuilder
     private var budgetsPage: some View {
         VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
+            if !pro.isPro {
+                PlusNotice(text: L10n.moneyPlusBudgets)
+            }
             if !store.hasAnyBudget {
                 EmptyStateView(
                     title: L10n.financeNoBudgetsTitle,
@@ -1158,6 +1333,18 @@ private struct ExpenseRow: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
+                    if expense.receiptThumbURL != nil {
+                        Image(systemName: "paperclip")
+                            .font(.caption2)
+                            .foregroundStyle(.secondaryText)
+                            .accessibilityLabel(Text(L10n.mpHasReceipt))
+                    }
+                    if expense.commentCount > 0 {
+                        Image(systemName: "bubble.left")
+                            .font(.caption2)
+                            .foregroundStyle(.secondaryText)
+                            .accessibilityLabel(Text(L10n.mpHasComments(expense.commentCount)))
+                    }
                     if expense.isFromBill {
                         Image(systemName: "arrow.triangle.2.circlepath")
                             .font(.caption2)
@@ -1817,5 +2004,58 @@ private struct SquareUpFigure: View {
         )
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+
+/// One quiet line saying a part of Money is Plus, with the way to it. Drawn
+/// only for a house without Plus, and never over data: reading stays open.
+private struct PlusNotice: View {
+    let text: LocalizedStringResource
+
+    @Dependency(\.paywall) private var paywall
+
+    var body: some View {
+        Button { paywall.request(.finance) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "lock.fill").font(.caption).foregroundStyle(.accentText)
+                Text(text).font(.footnote).foregroundStyle(.secondaryText)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
+                Text(L10n.moneyPlusSee).font(.footnote.weight(.semibold)).foregroundStyle(.accentText)
+            }
+            .frame(minHeight: Metrics.minTapTarget)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+
+/// The Money screen's extra sheets, kept out of the view's modifier chain so
+/// the type-checker does not have to take the whole chain in one go.
+private struct MoneyExtraSheets: ViewModifier {
+    @Bindable var store: StoreOf<FinanceFeature>
+    @Binding var sheet: FinanceView.MoneySheet?
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $sheet) { which in
+                switch which {
+                case .charts:
+                    MoneyChartsSheet(homeID: store.homeID, month: store.month, currency: store.currency, members: store.members)
+                case .export:
+                    MoneyExportSheet(homeID: store.homeID, currencies: store.currencies, currency: store.currency)
+                case .recurring:
+                    RecurringSheet(homeID: store.homeID)
+                case .presets:
+                    PresetsSheet(homeID: store.homeID, members: store.members)
+                }
+            }
+            .sheet(isPresented: $store.requestToOpen.isPresent()) {
+                if let id = store.requestToOpen {
+                    PaymentRequestSheet(requestID: id, me: store.currentUserID)
+                }
+            }
     }
 }

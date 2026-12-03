@@ -29,7 +29,12 @@ export type FileKind =
   | "avatar"
   | "task_image"
   | "note_image"
-  | "recipe_image";
+  | "recipe_image"
+  | "expense_receipt"
+  | "expense_thumb"
+  // An appliance's or fixture's pictures (convex/assets.ts).
+  | "asset_photo"
+  | "asset_thumb";
 
 export type FileOwner = {
   /** The house the row lives in. Absent for an avatar, which is a person's. */
@@ -76,6 +81,27 @@ export async function claimFile(
     kind: owner.kind,
     created: Date.now(),
   });
+}
+
+/**
+ * Claims a file that nothing has claimed yet: one just uploaded. For writers
+ * that later delete what they hold (a comment's photos, freed by
+ * `issues:removeComment`): accepting an id already claimed, even by the same
+ * house, would let a problem's photo or a recipe's picture be attached there
+ * and then deleted from under the row that owns it. `NOT_FOUND` otherwise,
+ * the same answer as `claimFile`.
+ */
+export async function claimNewFile(
+  ctx: MutationCtx,
+  storageId: Id<"_storage">,
+  owner: FileOwner,
+): Promise<void> {
+  const claim = await ctx.db
+    .query("file_claims")
+    .withIndex("by_storage", (q) => q.eq("storage_id", storageId))
+    .first();
+  if (claim) throw notFound();
+  await claimFile(ctx, storageId, owner);
 }
 
 /** `claimFile` for each id, skipping repeats. */

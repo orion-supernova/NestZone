@@ -10,6 +10,9 @@ struct MessageMenuModel {
     var canCopy: Bool
     var isPinned: Bool
     var canModify: Bool
+    /// The house has no Plus: reply, pin and edit wear the lock and a tap
+    /// opens the plans (the thread's reducer asks for them).
+    var isLocked = false
     var senderName: String
     var handlers: MessageHandlers
 }
@@ -235,7 +238,7 @@ struct MessageMenuInteraction: UIViewRepresentable {
             if model.canReply {
                 actions.append(UIAction(
                     title: String(localized: L10n.messagesReply),
-                    image: UIImage(systemName: "arrowshape.turn.up.left")
+                    image: UIImage(systemName: model.isLocked ? PlusStyle.lockedSymbol : "arrowshape.turn.up.left")
                 ) { _ in handlers.reply() })
             }
             if model.canCopy {
@@ -246,7 +249,7 @@ struct MessageMenuInteraction: UIViewRepresentable {
             }
             actions.append(UIAction(
                 title: String(localized: model.isPinned ? L10n.messagesUnpin : L10n.messagesPin),
-                image: UIImage(systemName: model.isPinned ? "pin.slash" : "pin")
+                image: UIImage(systemName: model.isLocked ? PlusStyle.lockedSymbol : model.isPinned ? "pin.slash" : "pin")
             ) { _ in handlers.togglePin() })
 
             let tail: [UIMenuElement]
@@ -254,7 +257,7 @@ struct MessageMenuInteraction: UIViewRepresentable {
                 tail = [
                     UIAction(
                         title: String(localized: L10n.commonEdit),
-                        image: UIImage(systemName: "pencil")
+                        image: UIImage(systemName: model.isLocked ? PlusStyle.lockedSymbol : "pencil")
                     ) { _ in handlers.edit() },
                     UIAction(
                         title: String(localized: L10n.commonDelete),

@@ -41,7 +41,18 @@ public struct ExpenseComposerFeature: Sendable {
         public var spentAt: Date
         public var note = ""
 
-        public var mode: SplitMode = .equal
+        /// How the person is dividing it. Percent and adjustments are ways of
+        /// *typing* a split: they are sent as the server's shares and exact
+        /// modes, so what is stored is always one of the three it knows, and
+        /// the amounts always add up to the total.
+        public var style: SplitStyle = .equal
+        /// What the server is told. Percent is shares with the percentages as
+        /// weights; an adjusted equal split is exact amounts.
+        public var mode: SplitMode { style.serverMode }
+        /// Typed percentages, as typed.
+        public var percents: [UserID: String] = [:]
+        /// Typed adjustments (plus or minus) on top of an equal split.
+        public var adjusts: [UserID: String] = [:]
         /// Who an equal split covers. Everybody, until somebody says otherwise.
         public var participants: Set<UserID> = []
         /// Weights for a share split, keyed by member.
@@ -111,7 +122,26 @@ public struct ExpenseComposerFeature: Sendable {
                 amountText = Money.editableText(editing.amount, currency: editing.currency)
                 category = editing.category
                 note = editing.note ?? ""
-                mode = editing.splitMode
+                style = SplitStyle(editing.splitMode)
+                // A split that was typed as percentages has weights that add
+                // up to a hundred and are not whole shares: reopen it as one.
+                if editing.splitMode == .shares, let typed = editing.weights, !typed.isEmpty {
+                    let sum = typed.reduce(0) { $0 + $1.weight }
+                    let isWhole = typed.allSatisfy { $0.weight == $0.weight.rounded() && $0.weight <= 12 }
+                    if abs(sum - 100) < 0.005, !isWhole {
+                        style = .percent
+                        percents = Dictionary(uniqueKeysWithValues: typed.map {
+                            ($0.userID, ExpenseComposerFeature.percentText(Int(($0.weight * 100).rounded())))
+                        })
+                    }
+                }
+                items = editing.items
+                if editing.payers.count > 1 {
+                    multiPayers = true
+                    for payer in editing.payers where payer.userID != editing.paidBy {
+                        payerText[payer.userID] = Money.editableText(payer.amount, currency: editing.currency)
+                    }
+                }
                 participants = Set(editing.splits.filter { $0.amount > 0 }.map(\.userID))
                 // Reopening restores the shares that were *typed*, not the
                 // amounts they resolved to — otherwise editing the total of a
@@ -146,6 +176,87 @@ public struct ExpenseComposerFeature: Sendable {
         /// The total, in whole minor units — the only form the server accepts.
         public var amountMinor: Int { Money.parse(amountText, currency: currency) }
 
+        // MARK: Waves 2 and 3
+
+        /// Several people paid. The payer picked above carries what is left of
+        /// the total after the others' typed parts, so the parts always add up.
+        public var multiPayers = false
+        public var payerText: [UserID: String] = [:]
+        /// The receipt's lines, from a scan or kept from the expense being
+        /// edited (an edit that sends a split without them drops them).
+        public var items: [ExpenseItem] = []
+        /// Photos encoded and waiting to go up once the expense exists.
+        public var receiptShots: [IssuePhotoUpload] = []
+        public var isEncoding = false
+        public var presenceOn = false
+        public var presenceFrom = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
+        public var presenceTo = Date()
+        public var presets: [SplitPreset] = []
+        /// The saved split last applied; sent as `presetId` only while the split
+        /// on screen still matches it.
+        public var appliedPreset: SplitPreset?
+        public var repeatCycle: RecurrenceCycle?
+        /// Bought items offered as "this paid for": loaded once, ticked here.
+        public var tripOffer: [ShoppingItem] = []
+        public var tripItems: Set<ShoppingItemID> = []
+        public var scanNote: String?
+        /// The expense is saved but part of it did not attach.
+        public var partlySaved = false
+
+        var activePresetID: SplitPresetID? {
+            guard let preset = appliedPreset else { return nil }
+            switch preset.mode {
+            case .equal:
+                return style == .equal && participants == Set(preset.participants) ? preset.id : nil
+            case .shares:
+                let now = weights.filter { $0.value > 0 }
+                let saved = Dictionary(uniqueKeysWithValues: preset.weights.map { ($0.userID, $0.weight) })
+                return style == .shares && now == saved ? preset.id : nil
+            }
+        }
+
+        /// What the other payers typed, and what the main payer is left with.
+        public var otherPayersTotal: Int {
+            members.reduce(0) { total, member in
+                guard member.id != paidBy else { return total }
+                return total + Money.parse(payerText[member.id] ?? "", currency: currency)
+            }
+        }
+        public var payerRemainder: Int { amountMinor - otherPayersTotal }
+        var payersPayload: [ExpensePayer] {
+            guard multiPayers else { return [] }
+            var rows = orderedMembers.compactMap { member -> ExpensePayer? in
+                guard member.id != paidBy else { return nil }
+                let part = Money.parse(payerText[member.id] ?? "", currency: currency)
+                return part > 0 ? ExpensePayer(userID: member.id, amount: part) : nil
+            }
+            if payerRemainder > 0 { rows.insert(ExpensePayer(userID: paidBy, amount: payerRemainder), at: 0) }
+            return rows
+        }
+        var payersValid: Bool { !multiPayers || (payerRemainder >= 0 && payersPayload.count > 0) }
+
+        /// Lines with somebody on them decide the split; the rest of the total
+        /// (and any line nobody took) is shared by the participants.
+        public var hasAssignedItems: Bool { items.contains { !$0.assignedTo.isEmpty } }
+        var itemSplits: [ExpenseSplit] {
+            var totals: [UserID: Int] = [:]
+            var unassigned = amountMinor - items.reduce(0) { $0 + $1.amount }
+            for item in items {
+                if item.assignedTo.isEmpty { unassigned += item.amount; continue }
+                for part in SplitMath.evenly(item.amount, among: item.assignedTo) {
+                    totals[part.userID, default: 0] += part.amount
+                }
+            }
+            let everyone = orderedMembers.map(\.id).filter { participants.contains($0) }
+            for part in SplitMath.evenly(unassigned, among: everyone) {
+                totals[part.userID, default: 0] += part.amount
+            }
+            return orderedMembers.compactMap { member in
+                guard let amount = totals[member.id], amount != 0 else { return nil }
+                return ExpenseSplit(userID: member.id, amount: amount)
+            }
+        }
+
         /// What *this household* writes in, for the picker's own section. The
         /// full ISO list is the picker's business, not the composer's — it was
         /// built here only because the old `Menu` had nowhere else to get it.
@@ -165,7 +276,12 @@ public struct ExpenseComposerFeature: Sendable {
         /// stands. The same arithmetic the server will run, so the preview and
         /// the stored ledger cannot disagree by a cent.
         public var preview: [ExpenseSplit] {
-            switch mode {
+            if hasAssignedItems { return itemSplits }
+            switch style {
+            case .percent:
+                return SplitMath.byWeight(amountMinor, weights: percentWeights)
+            case .adjust:
+                return adjustedSplits ?? []
             case .equal:
                 return SplitMath.evenly(
                     amountMinor,
@@ -188,6 +304,55 @@ public struct ExpenseComposerFeature: Sendable {
             }
         }
 
+        /// The typed percentages as weights; the server divides by their sum,
+        /// so the parts add up to the total whatever was typed.
+        var percentWeights: [ExpenseWeight] {
+            orderedMembers.compactMap { member in
+                guard let value = Self.number(percents[member.id]), value > 0 else { return nil }
+                return ExpenseWeight(userID: member.id, weight: value)
+            }
+        }
+
+        public var percentTotal: Double { percentWeights.reduce(0) { $0 + $1.weight } }
+
+        /// Hundredths of a percent still to hand out; negative when over.
+        public var percentRemainderBasis: Int { Int(((100 - percentTotal) * 100).rounded()) }
+
+        /// What each adjusted person carries: the expense less everybody's
+        /// adjustments, split evenly, then the adjustments put back on. `nil`
+        /// when that leaves somebody below nothing.
+        public var adjustedSplits: [ExpenseSplit]? {
+            let people = orderedMembers.map(\.id).filter { participants.contains($0) }
+            guard !people.isEmpty else { return nil }
+            let adjustments = Dictionary(uniqueKeysWithValues: people.map { ($0, adjustment(of: $0)) })
+            let pool = amountMinor - adjustments.values.reduce(0, +)
+            guard pool >= 0 else { return nil }
+            let base = SplitMath.evenly(pool, among: people)
+            let result = base.map {
+                ExpenseSplit(userID: $0.userID, amount: $0.amount + (adjustments[$0.userID] ?? 0))
+            }
+            guard result.allSatisfy({ $0.amount >= 0 }) else { return nil }
+            return result.filter { $0.amount > 0 }
+        }
+
+        /// A signed adjustment in minor units. A leading minus is a minus.
+        public func adjustment(of userID: UserID) -> Int {
+            guard var text = adjusts[userID]?.trimmingCharacters(in: .whitespaces), !text.isEmpty else {
+                return 0
+            }
+            var sign = 1
+            if let first = text.first, first == "-" || first == "\u{2212}" {
+                sign = -1
+                text.removeFirst()
+            }
+            return sign * Money.parse(text, currency: currency)
+        }
+
+        static func number(_ text: String?) -> Double? {
+            guard let text else { return nil }
+            return Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "."))
+        }
+
         public func share(of userID: UserID) -> Int {
             preview.first { $0.userID == userID }?.amount ?? 0
         }
@@ -200,7 +365,15 @@ public struct ExpenseComposerFeature: Sendable {
         /// the sign says which way it is out.
         public var exactRemainder: Int { amountMinor - exactTotal }
 
-        public var isBalanced: Bool { mode != .exact || exactRemainder == 0 }
+        public var isBalanced: Bool {
+            if hasAssignedItems { return true }
+            return switch style {
+            case .exact: exactRemainder == 0
+            case .percent: percentRemainderBasis == 0 && !percentWeights.isEmpty
+            case .adjust: adjustedSplits != nil
+            case .equal, .shares: true
+            }
+        }
 
         /// Whether the equal split currently covers the whole household, or
         /// only the person filling the sheet in. The two presets are states to
@@ -212,17 +385,25 @@ public struct ExpenseComposerFeature: Sendable {
             return participants == [me]
         }
 
+        /// Plus-only parts in use: several payers, lines, presence, repeat,
+        /// shopping. A free house gets the paywall at the tap, not a refusal.
+        var needsPlus: Bool {
+            multiPayers || presenceOn || repeatCycle != nil || !tripItems.isEmpty || activePresetID != nil
+                || (hasAssignedItems && editing?.items.isEmpty != false)
+        }
+
         public var canSubmit: Bool {
-            guard !isSubmitting else { return false }
+            guard !isSubmitting, !partlySaved else { return false }
             guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
             guard amountMinor > 0 else { return false }
             guard !preview.isEmpty else { return false }
+            guard payersValid else { return false }
             return isBalanced
         }
 
         /// The payload this sheet would write.
         var payload: NewExpense {
-            NewExpense(
+            var new = NewExpense(
                 homeID: homeID,
                 title: title,
                 amount: amountMinor,
@@ -235,7 +416,7 @@ public struct ExpenseComposerFeature: Sendable {
                 // for an equal split and uses them as its membership check for
                 // the other two.
                 participants: orderedMembers.map(\.id).filter { participants.contains($0) },
-                weights: orderedMembers.compactMap { member in
+                weights: style == .percent ? percentWeights : orderedMembers.compactMap { member in
                     guard let weight = weights[member.id], weight > 0 else { return nil }
                     return ExpenseWeight(userID: member.id, weight: weight)
                 },
@@ -244,6 +425,11 @@ public struct ExpenseComposerFeature: Sendable {
                 eventID: eventID,
                 issueID: issueID
             )
+            new.payers = payersPayload
+            new.presetID = activePresetID
+            new.items = items
+            new.presence = presenceOn ? DayRange(from: presenceFrom, to: presenceTo) : nil
+            return new
         }
     }
 
@@ -256,6 +442,18 @@ public struct ExpenseComposerFeature: Sendable {
         case deleteTapped
         case saved
         case failed(AppError)
+        case savedPartly(String)
+        case task
+        case presetsLoaded([SplitPreset])
+        case tripLoaded([ShoppingItem])
+        case presetApplied(SplitPreset)
+        case receiptsPicked([Data])
+        case receiptEncoded([IssuePhotoUpload])
+        case receiptRemoved(Int)
+        case scanned(ParsedReceipt)
+        case itemToggled(Int, UserID)
+        case itemRemoved(Int)
+        case tripToggled(ShoppingItemID)
         case binding(BindingAction<State>)
         case delegate(Delegate)
 
@@ -273,6 +471,8 @@ public struct ExpenseComposerFeature: Sendable {
     @Shared(.pro) var pro: ProStatus
 
     @Dependency(\.finance) var finance
+    @Dependency(\.moneyPlus) var moneyPlus
+    @Dependency(\.shopping) var shopping
 
     public init() {}
 
@@ -289,16 +489,28 @@ public struct ExpenseComposerFeature: Sendable {
         BindingReducer()
 
         Reduce { state, action in
-            if !pro.isPro, Self.writes(action) {
-                return .run { _ in paywall.request(.finance) }
+            if Self.writes(action), !MoneyPlan.allows(.expenses, pro: pro) {
+                return .run { _ in paywall.request(MoneyPlan.feature(for: .expenses)) }
             }
             switch action {
             case .submitTapped:
+                if !pro.isPro, state.needsPlus {
+                    return .run { _ in paywall.request(.finance) }
+                }
                 guard state.canSubmit else {
                     // An exact split that does not add up is the one refusal
                     // this sheet makes, so it says which way it is out rather
                     // than just going grey.
-                    if !state.isBalanced {
+                    if !state.isBalanced, state.style == .percent {
+                        state.shakes += 1
+                        let off = Self.percentText(abs(state.percentRemainderBasis))
+                        state.inlineError = String(localized: state.percentRemainderBasis < 0
+                            ? L10n.moneyPercentOver(off)
+                            : L10n.moneyPercentShort(off))
+                    } else if !state.isBalanced, state.style == .adjust {
+                        state.shakes += 1
+                        state.inlineError = String(localized: L10n.moneyAdjustTooBig)
+                    } else if !state.isBalanced {
                         state.shakes += 1
                         // Which side of the total the shares fall on is the
                         // whole of what the person has to do next, and "%@ out"
@@ -317,16 +529,142 @@ public struct ExpenseComposerFeature: Sendable {
                 state.inlineError = nil
                 let payload = state.payload
                 let editing = state.editing?.id
+                let shots = state.receiptShots
+                let cycle = state.repeatCycle
+                let trip = Array(state.tripItems)
+                let home = state.homeID
+                let day = Calendar.current.component(.day, from: state.spentAt)
                 return .run { send in
+                    let id: ExpenseID
                     if let editing {
                         try await finance.updateExpense(editing, payload)
-                    } else {
+                        id = editing
+                    } else if shots.isEmpty, cycle == nil, trip.isEmpty {
                         try await finance.createExpense(payload)
+                        await send(.saved)
+                        return
+                    } else {
+                        id = try await finance.createExpenseWithID(payload)
                     }
-                    await send(.saved)
+                    // The expense is written; what follows is best effort, and
+                    // each piece can be redone from the expense's own page.
+                    var missed: [String] = []
+                    if !shots.isEmpty {
+                        var ids: [IssuePhotoIDs] = []
+                        for shot in shots { if let up = try? await moneyPlus.uploadReceipt(home, shot) { ids.append(up) } }
+                        do {
+                            if ids.count < shots.count { throw AppError.offline }
+                            try await moneyPlus.attachReceipts(id, ids)
+                        } catch { missed.append(String(localized: L10n.mpPartReceipt)) }
+                    }
+                    if !trip.isEmpty {
+                        do { try await moneyPlus.linkTrip(id, trip) } catch { missed.append(String(localized: L10n.mpPartTrip)) }
+                    }
+                    if let cycle {
+                        do { try await moneyPlus.setRecurrence(id, cycle, cycle == .weekly ? nil : day) }
+                        catch { missed.append(String(localized: L10n.mpPartRepeat)) }
+                    }
+                    if missed.isEmpty { await send(.saved) } else { await send(.savedPartly(missed.formatted())) }
                 } catch: { error, send in
                     await send(.failed(AppError(error)))
                 }
+
+            case let .savedPartly(parts):
+                // The expense is written; the sheet stays so the notice can be
+                // read, and cannot be saved again into a duplicate.
+                state.isSubmitting = false
+                state.partlySaved = true
+                state.inlineError = String(localized: L10n.mpSavedPartly(parts))
+                return .none
+
+            case .task:
+                let home = state.homeID
+                return .run { send in
+                    await withTaskGroup(of: Void.self) { group in
+                        group.addTask {
+                            if let first = try? await moneyPlus.presets(home).first(where: { _ in true }) {
+                                await send(.presetsLoaded(first))
+                            }
+                        }
+                        group.addTask {
+                            if let first = try? await shopping.byHome(home).first(where: { _ in true }) {
+                                await send(.tripLoaded(first))
+                            }
+                        }
+                    }
+                }
+
+            case let .presetsLoaded(list):
+                state.presets = list
+                return .none
+
+            case let .tripLoaded(all):
+                // Bought in the last two days and not already on an expense.
+                let cutoff = Date().addingTimeInterval(-2 * 86_400)
+                state.tripOffer = all.filter {
+                    $0.isPurchased && ($0.updated?.date ?? .distantPast) > cutoff
+                }
+                return .none
+
+            case let .presetApplied(preset):
+                state.appliedPreset = preset
+                switch preset.mode {
+                case .equal:
+                    state.style = .equal
+                    state.participants = Set(preset.participants)
+                case .shares:
+                    state.style = .shares
+                    state.weights = Dictionary(uniqueKeysWithValues: state.members.ids.map { ($0, 0.0) })
+                    for row in preset.weights { state.weights[row.userID] = row.weight }
+                    state.participants = Set(preset.weights.map(\.userID))
+                }
+                if let category = preset.category { state.category = category }
+                return .none
+
+            case let .receiptsPicked(datas):
+                state.isEncoding = true
+                return .run { send in
+                    let shots = await Task.detached(priority: .userInitiated) {
+                        datas.compactMap { ReceiptPhotoEncoding.encode($0) }
+                    }.value
+                    await send(.receiptEncoded(shots))
+                }
+
+            case let .receiptEncoded(shots):
+                state.isEncoding = false
+                state.receiptShots.append(contentsOf: shots.prefix(max(0, 4 - state.receiptShots.count)))
+                return .none
+
+            case let .receiptRemoved(index):
+                if state.receiptShots.indices.contains(index) { state.receiptShots.remove(at: index) }
+                return .none
+
+            case let .scanned(parsed):
+                if state.amountMinor == 0, let total = parsed.total { state.amountText = Money.editableText(total, currency: state.currency) }
+                if state.title.isEmpty, let merchant = parsed.merchant { state.title = merchant }
+                if let date = parsed.date { state.spentAt = date }
+                if !parsed.lines.isEmpty {
+                    state.items = parsed.lines.map { ExpenseItem(name: $0.name, amount: $0.amount) }
+                }
+                state.scanNote = nil
+                return .none
+
+            case let .itemToggled(index, userID):
+                guard state.items.indices.contains(index) else { return .none }
+                if state.items[index].assignedTo.contains(userID) {
+                    state.items[index].assignedTo.removeAll { $0 == userID }
+                } else {
+                    state.items[index].assignedTo.append(userID)
+                }
+                return .none
+
+            case let .itemRemoved(index):
+                if state.items.indices.contains(index) { state.items.remove(at: index) }
+                return .none
+
+            case let .tripToggled(id):
+                if state.tripItems.contains(id) { state.tripItems.remove(id) } else { state.tripItems.insert(id) }
+                return .none
 
             case let .participantToggled(id):
                 if state.participants.contains(id) {
@@ -371,8 +709,9 @@ public struct ExpenseComposerFeature: Sendable {
             // Switching mode carries the equal split's participants into the
             // other two, so a person who has already said "not the lodger" does
             // not have to say it twice.
-            case .binding(\.mode):
-                switch state.mode {
+            case .binding(\.style):
+                let everyone = state.orderedMembers.map(\.id).filter { state.participants.contains($0) }
+                switch state.style {
                 case .equal:
                     break
                 case .shares:
@@ -381,13 +720,21 @@ public struct ExpenseComposerFeature: Sendable {
                             state.weights[member.id] = state.participants.contains(member.id) ? 1 : 0
                         }
                     }
+                case .percent:
+                    if state.percents.isEmpty {
+                        // Seeded with an even split that already adds up to a
+                        // hundred, which is the commonest place to start.
+                        let seeded = SplitMath.evenly(10_000, among: everyone)
+                        state.percents = Dictionary(
+                            uniqueKeysWithValues: seeded.map { ($0.userID, Self.percentText($0.amount)) }
+                        )
+                    }
+                case .adjust:
+                    break
                 case .exact:
                     // Seeded with the equal split, which is both the commonest
                     // starting point and a set of numbers that already adds up.
-                    let seeded = SplitMath.evenly(
-                        state.amountMinor,
-                        among: state.orderedMembers.map(\.id).filter { state.participants.contains($0) }
-                    )
+                    let seeded = SplitMath.evenly(state.amountMinor, among: everyone)
                     state.exact = Dictionary(
                         uniqueKeysWithValues: seeded.map {
                             ($0.userID, Money.editableText($0.amount, currency: state.currency))
@@ -399,6 +746,47 @@ public struct ExpenseComposerFeature: Sendable {
             case .binding, .delegate:
                 return .none
             }
+        }
+    }
+}
+
+extension ExpenseComposerFeature {
+    /// Hundredths of a percent as the text a person would type: "40", "33.33".
+    static func percentText(_ basis: Int) -> String {
+        basis % 100 == 0 ? String(basis / 100) : String(format: "%.2f", Double(basis) / 100)
+    }
+}
+
+/// The ways of dividing an expense a person can pick. Five faces, three
+/// server modes: see `ExpenseComposerFeature.State.style`.
+public enum SplitStyle: String, CaseIterable, Hashable, Sendable, Identifiable {
+    case equal, shares, percent, adjust, exact
+
+    public var id: String { rawValue }
+
+    public init(_ mode: SplitMode) {
+        switch mode {
+        case .equal: self = .equal
+        case .shares: self = .shares
+        case .exact: self = .exact
+        }
+    }
+
+    public var serverMode: SplitMode {
+        switch self {
+        case .equal: .equal
+        case .shares, .percent: .shares
+        case .exact, .adjust: .exact
+        }
+    }
+
+    public var title: LocalizedStringResource {
+        switch self {
+        case .equal: L10n.financeSplitEqual
+        case .shares: L10n.financeSplitShares
+        case .percent: L10n.moneySplitPercent
+        case .adjust: L10n.moneySplitAdjust
+        case .exact: L10n.financeSplitExact
         }
     }
 }
@@ -426,6 +814,20 @@ public struct BillComposerFeature: Sendable {
         public var responsible: UserID?
         /// Whether paying it splits across the household.
         public var autoSplit = true
+        /// Plus: split each payment by the days people were away in the cycle.
+        public var splitByAway = false
+        /// Whether the payment is split by shares instead of evenly.
+        public var usesShares = false
+        /// Who shares a payment. Everybody until somebody says otherwise.
+        public var participants: Set<UserID> = []
+        public var weights: [UserID: Double] = [:]
+        /// "Last day of the month": the bill keeps to the 31st, so a short
+        /// month never pulls it earlier for good.
+        public var isLastDay = false
+        /// What the editor opened with, so an untouched date and toggle keep
+        /// the anchor the bill already has.
+        var openedDue: Date?
+        var openedLastDay = false
         /// Whole days before the due date to nudge everyone. A set, because the
         /// order they were tapped in is not information.
         public var reminders: Set<Int> = []
@@ -461,8 +863,21 @@ public struct BillComposerFeature: Sendable {
                 cycle = editing.cycle
                 responsible = editing.responsible
                 autoSplit = editing.autoSplit
+                splitByAway = editing.splitByAway
                 reminders = Set(editing.reminders)
+                usesShares = editing.splitMode == .shares
+                participants = editing.splitParticipants.isEmpty
+                    ? Set(members.ids) : Set(editing.splitParticipants)
+                weights = Dictionary(
+                    uniqueKeysWithValues: editing.splitWeights.map { ($0.userID, $0.weight) }
+                )
+                for id in members.ids where weights[id] == nil { weights[id] = participants.contains(id) ? 1 : 0 }
+                isLastDay = editing.anchorDay == 31
+                openedDue = editing.dueDate.date
+                openedLastDay = isLastDay
             } else {
+                participants = Set(members.ids)
+                weights = Dictionary(uniqueKeysWithValues: members.ids.map { ($0, 1.0) })
                 // A new bill gets one nudge the day before. The default that
                 // makes a reminder feature useful is the one nobody has to find.
                 reminders = [1]
@@ -486,11 +901,32 @@ public struct BillComposerFeature: Sendable {
                 && amountMinor > 0
         }
 
+        public var isEveryone: Bool { participants == Set(members.ids) }
+
+        /// The day of the month the bill keeps to. Kept as it is while the
+        /// date and the toggle are as the editor opened them; otherwise read
+        /// off the date in the zone the bill is sent with.
+        var anchorDay: Int? {
+            guard anchors else { return nil }
+            if let kept = editing?.anchorDay, let openedDue,
+               isLastDay == openedLastDay, Calendar.current.isDate(dueDate, inSameDayAs: openedDue) {
+                return kept
+            }
+            if isLastDay { return 31 }
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone.current
+            return calendar.component(.day, from: dueDate)
+        }
+
+        /// Whether the due date's day is worth pinning: only a bill that comes
+        /// round by the month can drift.
+        public var anchors: Bool { [.monthly, .quarterly, .yearly].contains(cycle) }
+
         /// Whether another nudge may be added.
         public var canAddReminder: Bool { reminders.count < Bill.maxReminders }
 
         var payload: NewBill {
-            NewBill(
+            var bill = NewBill(
                 homeID: homeID,
                 title: title,
                 amount: amountMinor,
@@ -500,14 +936,27 @@ public struct BillComposerFeature: Sendable {
                 dueDate: dueDate,
                 responsible: responsible,
                 autoSplit: autoSplit,
-                reminders: reminders.sorted(by: >)
+                reminders: reminders.sorted(by: >),
+                anchorDay: anchorDay,
+                splitMode: !autoSplit ? nil : (usesShares ? .shares : (isEveryone ? nil : .equal)),
+                participants: autoSplit && (usesShares || !isEveryone)
+                    ? members.ids.filter { participants.contains($0) } : [],
+                weights: autoSplit && usesShares
+                    ? members.ids.compactMap { id in
+                        guard let weight = weights[id], weight > 0 else { return nil }
+                        return ExpenseWeight(userID: id, weight: weight)
+                    } : []
             )
+            bill.splitByAway = autoSplit && splitByAway
+            return bill
         }
     }
 
     public enum Action: BindableAction {
         case submitTapped
         case reminderToggled(Int)
+        case participantToggled(UserID)
+        case weightChanged(UserID, Double)
         case deleteTapped
         case saved
         case failed(AppError)
@@ -546,8 +995,8 @@ public struct BillComposerFeature: Sendable {
         BindingReducer()
 
         Reduce { state, action in
-            if !pro.isPro, Self.writes(action) {
-                return .run { _ in paywall.request(.finance) }
+            if Self.writes(action), !MoneyPlan.allows(.bills, pro: pro) {
+                return .run { _ in paywall.request(MoneyPlan.feature(for: .bills)) }
             }
             switch action {
             case .submitTapped:
@@ -566,6 +1015,25 @@ public struct BillComposerFeature: Sendable {
                 } catch: { error, send in
                     await send(.failed(AppError(error)))
                 }
+
+            case let .participantToggled(id):
+                if state.participants.contains(id) {
+                    guard state.participants.count > 1 else { return .none }
+                    state.participants.remove(id)
+                    if (state.weights[id] ?? 0) > 0 { state.weights[id] = 0 }
+                } else {
+                    state.participants.insert(id)
+                    if (state.weights[id] ?? 0) == 0 { state.weights[id] = 1 }
+                }
+                return .none
+
+            case let .weightChanged(id, weight):
+                state.weights[id] = max(0, weight)
+                // A person with no share is not in it, and the other way round.
+                if weight > 0 { state.participants.insert(id) } else if state.participants.count > 1 {
+                    state.participants.remove(id)
+                } else { state.weights[id] = 1 }
+                return .none
 
             case let .reminderToggled(days):
                 if state.reminders.contains(days) {
@@ -686,12 +1154,17 @@ public struct PayBillFeature: Sendable {
     public enum Action: BindableAction {
         case payTapped
         case paid
+        case alreadyPaid(UserID?)
         case failed(AppError)
         case binding(BindingAction<State>)
         case delegate(Delegate)
 
         public enum Delegate: Equatable {
             case paid(BillID)
+            /// Somebody paid it first (`nil` when the server does not say who).
+            case alreadyPaid(BillID, by: UserID?)
+            /// The bill moved while the sheet was open.
+            case changed(BillID)
         }
     }
 
@@ -716,8 +1189,8 @@ public struct PayBillFeature: Sendable {
         BindingReducer()
 
         Reduce { state, action in
-            if !pro.isPro, Self.writes(action) {
-                return .run { _ in paywall.request(.finance) }
+            if Self.writes(action), !MoneyPlan.allows(.bills, pro: pro) {
+                return .run { _ in paywall.request(MoneyPlan.feature(for: .bills)) }
             }
             switch action {
             case .payTapped:
@@ -730,9 +1203,10 @@ public struct PayBillFeature: Sendable {
                 // exactly what it says rather than for a round-tripped copy of
                 // its own figure.
                 let override = state.amountMinor == state.bill.amount ? nil : state.amountMinor
+                let due = state.bill.dueDate
                 return .run { send in
-                    try await finance.payBill(id, payer, override)
-                    await send(.paid)
+                    let answer = try await finance.payBill(id, payer, override, due)
+                    await send(answer.alreadyPaid ? .alreadyPaid(answer.paidBy) : .paid)
                 } catch: { error, send in
                     await send(.failed(AppError(error)))
                 }
@@ -741,8 +1215,15 @@ public struct PayBillFeature: Sendable {
                 state.isSubmitting = false
                 return .send(.delegate(.paid(state.bill.id)))
 
+            case let .alreadyPaid(by):
+                state.isSubmitting = false
+                return .send(.delegate(.alreadyPaid(state.bill.id, by: by)))
+
             case let .failed(error):
                 state.isSubmitting = false
+                if case .refused(.billChanged) = error {
+                    return .send(.delegate(.changed(state.bill.id)))
+                }
                 guard !error.isSilent else { return .none }
                 state.inlineError = error.errorDescription
                 return .none
@@ -848,8 +1329,8 @@ public struct BudgetEditorFeature: Sendable {
         BindingReducer()
 
         Reduce { state, action in
-            if !pro.isPro, Self.writes(action) {
-                return .run { _ in paywall.request(.finance) }
+            if Self.writes(action), !MoneyPlan.allows(.budgets, pro: pro) {
+                return .run { _ in paywall.request(MoneyPlan.feature(for: .budgets)) }
             }
             switch action {
             case let .suggestionTapped(minor):
@@ -878,178 +1359,6 @@ public struct BudgetEditorFeature: Sendable {
             case .saved:
                 state.isSubmitting = false
                 return .send(.delegate(.saved))
-
-            case let .failed(error):
-                state.isSubmitting = false
-                guard !error.isSilent else { return .none }
-                state.inlineError = error.errorDescription
-                return .none
-
-            case .binding, .delegate:
-                return .none
-            }
-        }
-    }
-}
-
-// MARK: - Settling up
-
-/// Squaring up.
-///
-/// Opens on the plan the server worked out — the fewest payments that would
-/// clear every balance — because "who pays whom" is the question, and a form
-/// asking a person to answer it themselves is asking them to do the arithmetic
-/// the app was for.
-@Reducer
-public struct SettleUpFeature: Sendable {
-    @ObservableState
-    public struct State: Equatable {
-        public var homeID: HomeID
-        public var currentUserID: UserID?
-        public var currency: String
-        public var members: IdentifiedArrayOf<User>
-        public var balances: [MemberFinance]
-        public var transfers: [Transfer]
-
-        /// The payment being recorded. Starts as the suggestion that involves
-        /// the viewer, if there is one.
-        public var from: UserID?
-        public var to: UserID?
-        public var amountText = ""
-        public var note = ""
-
-        public var isSubmitting = false
-        public var inlineError: String?
-        /// Which suggestions have already been recorded in this sitting, so a
-        /// row cannot be tapped twice while the ledger catches up.
-        public var recorded: Set<String> = []
-
-        public init(
-            homeID: HomeID,
-            currentUserID: UserID?,
-            currency: String,
-            members: IdentifiedArrayOf<User>,
-            balances: [MemberFinance],
-            transfers: [Transfer]
-        ) {
-            self.homeID = homeID
-            self.currentUserID = currentUserID
-            self.currency = currency
-            self.members = members
-            self.balances = balances
-            self.transfers = transfers
-
-            // Preload whichever suggested payment the viewer is part of. Most
-            // people open this screen to settle their own debt, not to referee
-            // somebody else's.
-            let mine = transfers.first { $0.from == currentUserID || $0.to == currentUserID }
-                ?? transfers.first
-            if let mine {
-                from = mine.from
-                to = mine.to
-                amountText = Money.editableText(mine.amount, currency: currency)
-            }
-        }
-
-        public var amountMinor: Int { Money.parse(amountText, currency: currency) }
-
-        public var canSubmit: Bool {
-            guard !isSubmitting, let from, let to else { return false }
-            return from != to && amountMinor > 0
-        }
-
-        public func name(for id: UserID?) -> String {
-            guard let id else { return String(localized: L10n.financeSomeone) }
-            if id == currentUserID { return String(localized: L10n.financeYou) }
-            return members[id: id]?.displayName
-                ?? balances.first { $0.userID == id }?.displayName
-                ?? String(localized: L10n.memberDeleted)
-        }
-
-        /// The suggestions still worth showing.
-        public var openTransfers: [Transfer] {
-            transfers.filter { !recorded.contains($0.id) }
-        }
-
-        public var isSquare: Bool { balances.allSatisfy(\.isSettled) }
-    }
-
-    public enum Action: BindableAction {
-        case suggestionTapped(Transfer)
-        case recordTapped
-        case recorded(String)
-        case failed(AppError)
-        case swapTapped
-        case binding(BindingAction<State>)
-        case delegate(Delegate)
-
-        public enum Delegate: Equatable {
-            case settled
-        }
-    }
-
-    @Dependency(\.paywall) var paywall
-    /// Money is Plus: settling asks for the paywall.
-    @Shared(.pro) var pro: ProStatus
-
-    @Dependency(\.finance) var finance
-
-    public init() {}
-
-    /// What needs Plus here, so a free house gets the paywall at the tap and
-    /// not the server's refusal after it.
-    static func writes(_ action: Action) -> Bool {
-        switch action {
-        case .recordTapped: true
-        default: false
-        }
-    }
-
-    public var body: some ReducerOf<Self> {
-        BindingReducer()
-
-        Reduce { state, action in
-            if !pro.isPro, Self.writes(action) {
-                return .run { _ in paywall.request(.finance) }
-            }
-            switch action {
-            case let .suggestionTapped(transfer):
-                state.from = transfer.from
-                state.to = transfer.to
-                state.amountText = Money.editableText(transfer.amount, currency: state.currency)
-                state.inlineError = nil
-                return .none
-
-            case .swapTapped:
-                let from = state.from
-                state.from = state.to
-                state.to = from
-                return .none
-
-            case .recordTapped:
-                guard state.canSubmit, let from = state.from, let to = state.to else { return .none }
-                state.isSubmitting = true
-                state.inlineError = nil
-                let payment = NewSettlement(
-                    homeID: state.homeID,
-                    from: from,
-                    to: to,
-                    amount: state.amountMinor,
-                    currency: state.currency,
-                    note: state.note
-                )
-                let key = Transfer(from: from, to: to, amount: state.amountMinor).id
-                return .run { send in
-                    try await finance.settle(payment)
-                    await send(.recorded(key))
-                } catch: { error, send in
-                    await send(.failed(AppError(error)))
-                }
-
-            case let .recorded(key):
-                state.isSubmitting = false
-                state.recorded.insert(key)
-                return .send(.delegate(.settled))
 
             case let .failed(error):
                 state.isSubmitting = false

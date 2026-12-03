@@ -23,6 +23,7 @@ import {
   internalMutation,
   internalQuery,
   mutation,
+  MutationCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
@@ -103,6 +104,9 @@ export const registerDevice = mutation({
       .unique();
 
     if (existing) {
+      // A device handed to someone else: its Live Activity tokens were the
+      // previous owner's, and the new owner's app registers its own.
+      if (existing.user_id !== user._id) await dropLiveTokensOfDevice(ctx, token);
       await ctx.db.patch(existing._id, {
         user_id: user._id,
         environment,
@@ -136,8 +140,28 @@ export const unregisterDevice = mutation({
       .withIndex("by_token", (q) => q.eq("token", token))
       .unique();
     if (existing) await ctx.db.delete(existing._id);
+    // The device's Live Activity tokens (push-to-start and running), when the
+    // app registered them with this device token (liveActivity.ts).
+    await dropLiveTokensOfDevice(ctx, token);
   },
 });
+
+/** Every Live Activity token registered with this device token. Bounded. */
+async function dropLiveTokensOfDevice(ctx: MutationCtx, raw: string): Promise<void> {
+  // Stored lowercased by liveActivity.ts.
+  const deviceToken = raw.trim().toLowerCase();
+  const [starts, running] = await Promise.all([
+    ctx.db
+      .query("live_start_tokens")
+      .withIndex("by_device", (q) => q.eq("device_token", deviceToken))
+      .take(50),
+    ctx.db
+      .query("live_activities")
+      .withIndex("by_device", (q) => q.eq("device_token", deviceToken))
+      .take(100),
+  ]);
+  await Promise.all([...starts, ...running].map((r) => ctx.db.delete(r._id)));
+}
 
 // MARK: - Internals used by the sender
 
@@ -583,7 +607,8 @@ async function fanOut(
 }
 
 /** The notification categories that belong to Household Pro. */
-const PRO_CATEGORIES = new Set(["finance", "calendar", "issues", "messages"]);
+// Calendar reminders are free (the basic calendar is), so "calendar" is not here.
+const PRO_CATEGORIES = new Set(["finance", "issues", "messages"]);
 
 /**
  * Whether a Pro-domain notification must not reach this house. Asks the
@@ -636,16 +661,21 @@ export const notifyHome = internalAction({
      * row is written for the whole house regardless. Absent: every device.
      */
     minAppVersion: v.optional(v.string()),
+    /**
+     * Heard whatever the house's plan: about a debt (a payment recorded,
+     * confirmed, a nudge), which Plus never gates. Absent: the plan rule.
+     */
+    planExempt: v.optional(v.boolean()),
   },
   handler: async (
     ctx,
-    { environment: only, skipFeed, topic, personal, minAppVersion, ...args },
+    { environment: only, skipFeed, topic, personal, minAppVersion, planExempt, ...args },
   ): Promise<{ sent: number; dropped: number }> => {
     // Money and Calendar are Household Pro. A house without it hears nothing
     // about either — no push and no feed row — which silences every reminder
     // sweep and every mutation's announcement in both domains in one place.
     // A no-op while PRO_ENFORCE is off.
-    if (await silencedForPlan(ctx, args.homeId, args.category)) {
+    if (!planExempt && (await silencedForPlan(ctx, args.homeId, args.category))) {
       return { sent: 0, dropped: 0 };
     }
 
@@ -738,8 +768,10 @@ export const notifyUsers = internalAction({
         topic: v.optional(v.string()),
       }),
     ),
+    /** As `notifyHome`'s: about a debt, heard whatever the plan. */
+    planExempt: v.optional(v.boolean()),
   },
-  handler: async (ctx, { userIds, variant, topic: named, ...rest }) => {
+  handler: async (ctx, { userIds, variant, topic: named, planExempt, ...rest }) => {
     // Nobody hears from somebody they have blocked: not the push, and not the
     // row in their feed. One indexed read, and only when there is an actor.
     const blockers: Id<"users">[] = rest.actor
@@ -751,7 +783,11 @@ export const notifyUsers = internalAction({
     };
     // No caller addresses Money or Calendar to people today; the same rule as
     // `notifyHome` holds anyway, so one that starts to cannot leak past it.
-    if (args.homeId && (await silencedForPlan(ctx, args.homeId, args.category))) {
+    if (
+      args.homeId &&
+      !planExempt &&
+      (await silencedForPlan(ctx, args.homeId, args.category))
+    ) {
       return { sent: 0, dropped: 0 };
     }
 
@@ -888,5 +924,122 @@ export const notifyToUser = internalAction({
       collapseId: args.collapseId,
       category: "test",
     });
+  },
+});
+
+// MARK: - Live Activities
+//
+// Pushes to a Live Activity (lib/liveActivity.ts has the shapes): the same
+// provider JWT and gateways as alerts, but `apns-push-type: liveactivity` and
+// the topic `<bundle>.push-type.liveactivity`. Tokens are per activity (an
+// update token) or per device and activity type (a push-to-start token), each
+// in its own table, and a dead one is dropped as a dead device token is.
+
+export type LiveTarget = {
+  table: "live_activities" | "live_start_tokens";
+  id: string;
+  token: string;
+  environment: "sandbox" | "production";
+};
+
+const liveTarget = v.object({
+  table: v.union(v.literal("live_activities"), v.literal("live_start_tokens")),
+  id: v.string(),
+  token: v.string(),
+  environment,
+});
+
+/** A Live Activity token APNs called dead. */
+export const dropLiveToken = internalMutation({
+  args: { table: liveTarget.fields.table, id: v.string() },
+  handler: async (ctx, { table, id }) => {
+    const normal = ctx.db.normalizeId(table, id);
+    if (!normal) return;
+    const row = await ctx.db.get(normal);
+    if (row) await ctx.db.delete(normal);
+  },
+});
+
+/** The token lives on the other gateway: remember it. */
+export const correctLiveEnvironment = internalMutation({
+  args: { table: liveTarget.fields.table, id: v.string(), environment },
+  handler: async (ctx, { table, id, environment }) => {
+    const normal = ctx.db.normalizeId(table, id);
+    if (!normal) return;
+    const row = await ctx.db.get(normal);
+    if (row) await ctx.db.patch(normal, { environment, updated: Date.now() });
+  },
+});
+
+/**
+ * Sends one Live Activity payload to each target, in parallel. A no-op
+ * (zero sent) until APNs is configured. `priority` 10 is delivered at once
+ * and counts against the activity's budget; 5 is for updates that can wait
+ * (iOS may coalesce them). Returns how many went and how many tokens died.
+ */
+export async function sendLiveActivity(
+  ctx: {
+    runQuery: (ref: any, args: any) => Promise<any>;
+    runMutation: (ref: any, args: any) => Promise<any>;
+  },
+  targets: LiveTarget[],
+  payload: unknown,
+  options: { priority: 5 | 10; collapseId?: string },
+): Promise<{ sent: number; dropped: number }> {
+  if (targets.length === 0 || !isConfigured()) return { sent: 0, dropped: 0 };
+  const jwt = await providerToken(ctx);
+  const topic = `${requireEnv("APNS_BUNDLE_ID")}.push-type.liveactivity`;
+  const headers: Record<string, string> = {
+    "apns-push-type": "liveactivity",
+    "apns-priority": String(options.priority),
+    ...(options.collapseId ? { "apns-collapse-id": options.collapseId.slice(0, 64) } : {}),
+  };
+  const results = await Promise.all(
+    targets.map(async (target): Promise<"sent" | "dropped" | "failed"> => {
+      try {
+        const first = await post(target.environment, target.token, jwt, topic, payload, headers);
+        if (first.status === 200) return "sent";
+        if (first.status === 410 || (first.status === 400 && first.text.includes("ExpiredToken"))) {
+          await ctx.runMutation(internal.push.dropLiveToken, { table: target.table, id: target.id });
+          return "dropped";
+        }
+        if (first.status === 400 && first.text.includes("BadDeviceToken")) {
+          const other = target.environment === "sandbox" ? "production" : "sandbox";
+          const retry = await post(other, target.token, jwt, topic, payload, headers);
+          if (retry.status === 200) {
+            await ctx.runMutation(internal.push.correctLiveEnvironment, {
+              table: target.table,
+              id: target.id,
+              environment: other,
+            });
+            return "sent";
+          }
+          await ctx.runMutation(internal.push.dropLiveToken, { table: target.table, id: target.id });
+          return "dropped";
+        }
+        console.error(`APNs live ${first.status}: ${first.text}`);
+        return "failed";
+      } catch (error) {
+        console.error(`APNs live request failed: ${String(error)}`);
+        return "failed";
+      }
+    }),
+  );
+  return {
+    sent: results.filter((r) => r === "sent").length,
+    dropped: results.filter((r) => r === "dropped").length,
+  };
+}
+
+/** `sendLiveActivity` as an action, for a mutation to schedule. */
+export const liveSend = internalAction({
+  args: {
+    targets: v.array(liveTarget),
+    payload: v.any(),
+    priority: v.union(v.literal(5), v.literal(10)),
+    collapseId: v.optional(v.string()),
+  },
+  handler: async (ctx, { targets, payload, priority, collapseId }) => {
+    return await sendLiveActivity(ctx, targets, payload, { priority, collapseId });
   },
 });

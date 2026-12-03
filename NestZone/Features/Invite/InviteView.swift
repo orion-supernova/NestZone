@@ -15,6 +15,7 @@ struct InviteSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Metrics.sectionSpacing) {
+                    if store.isHouseFull { fullHouseNote.appear(0) }
                     header.appear(0)
                     codeCard.appear(1)
                     countdown.appear(2)
@@ -51,8 +52,23 @@ struct InviteSheet: View {
             Task { try? await invite.revoke(homeID, code.token) }
         }
         .sensoryFeedback(.selection, trigger: store.picks)
+        .sensoryFeedback(.impact(weight: .light), trigger: store.getPlusTaps)
         .sheet(item: $store.share) { item in
             ActivityView(items: [item.text]).presentationDetents([.medium, .large])
+        }
+    }
+
+    /// The next person needs Plus, the house's or their own: a note and the
+    /// way to it, never a lock.
+    private var fullHouseNote: some View {
+        VStack(spacing: 8) {
+            Text(L10n.inviteFullHouseNote)
+                .font(.footnote)
+                .foregroundStyle(.secondaryText)
+                .multilineTextAlignment(.center)
+            SecondaryButton(L10n.inviteGetPlus, symbol: ProFeature.houseSize.symbol) {
+                store.send(.getPlusTapped)
+            }
         }
     }
 

@@ -220,6 +220,9 @@ public struct HouseIssue: Codable, Identifiable, Hashable, Sendable {
     public var taskID: TaskID?
     /// The visit booked for it, if somebody booked one.
     public var eventID: EventID?
+    /// The appliance it is about, and who is coming to fix it (2.1.0).
+    public var assetID: AssetID?
+    public var contactID: ContactID?
 
     /// When anything last happened here — a comment, a status move, a part
     /// added. Not `updated`, which every incidental patch bumps.
@@ -270,6 +273,8 @@ public struct HouseIssue: Codable, Identifiable, Hashable, Sendable {
         case meToo = "me_too"
         case taskID = "task_id"
         case eventID = "event_id"
+        case assetID = "asset_id"
+        case contactID = "contact_id"
         case lastActivityAt = "last_activity_at"
         case created, updated
         case thumbnailURL = "thumbnail_url"
@@ -314,6 +319,8 @@ public struct HouseIssue: Codable, Identifiable, Hashable, Sendable {
         meToo = try c.decodeIfPresent([UserID].self, forKey: .meToo) ?? []
         taskID = try c.decodeIfPresent(TaskID.self, forKey: .taskID)
         eventID = try c.decodeIfPresent(EventID.self, forKey: .eventID)
+        assetID = try c.decodeIfPresent(AssetID.self, forKey: .assetID)
+        contactID = try c.decodeIfPresent(ContactID.self, forKey: .contactID)
         lastActivityAt = try c.decodeIfPresent(Timestamp.self, forKey: .lastActivityAt)
         created = try c.decodeIfPresent(Timestamp.self, forKey: .created)
         updated = try c.decodeIfPresent(Timestamp.self, forKey: .updated)
@@ -360,8 +367,12 @@ public struct HouseIssue: Codable, Identifiable, Hashable, Sendable {
         partsOpen: Int = 0,
         spent: Int = 0,
         spentCurrency: String? = nil,
-        ageDays: Int = 0
+        ageDays: Int = 0,
+        assetID: AssetID? = nil,
+        contactID: ContactID? = nil
     ) {
+        self.assetID = assetID
+        self.contactID = contactID
         self.id = id
         self.title = title
         self.details = details
@@ -489,6 +500,25 @@ public struct IssuePhotoRef: Codable, Identifiable, Hashable, Sendable {
 
 // MARK: - The timeline
 
+/// One picture on a comment: the full image to open, the small one to draw in
+/// the row, and the storage id a report names (never shown).
+public struct IssueCommentPhoto: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let url: String
+    public let thumbURL: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, url
+        case thumbURL = "thumb_url"
+    }
+
+    public init(id: String, url: String, thumbURL: String) {
+        self.id = id
+        self.url = url
+        self.thumbURL = thumbURL
+    }
+}
+
 /// One entry in a problem's history: something somebody said, or something the
 /// app watched happen.
 public struct IssueEntry: Codable, Identifiable, Hashable, Sendable {
@@ -500,6 +530,9 @@ public struct IssueEntry: Codable, Identifiable, Hashable, Sendable {
     public var fromStatus: IssueStatus?
     public var toStatus: IssueStatus?
     public var created: Timestamp
+    /// A comment's pictures (2.1.0). Empty for every other entry, and for
+    /// every entry a server that predates them answers.
+    public var photos: [IssueCommentPhoto]
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
@@ -509,6 +542,7 @@ public struct IssueEntry: Codable, Identifiable, Hashable, Sendable {
         case fromStatus = "from_status"
         case toStatus = "to_status"
         case created
+        case photos = "photo_refs"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -521,6 +555,7 @@ public struct IssueEntry: Codable, Identifiable, Hashable, Sendable {
         toStatus = c.decodeLenientIfPresent(IssueStatus.self, forKey: .toStatus)
         created = try c.decodeIfPresent(Timestamp.self, forKey: .created)
             ?? Timestamp(milliseconds: 0)
+        photos = (try? c.decodeIfPresent([IssueCommentPhoto].self, forKey: .photos)) ?? []
     }
 
     public init(
@@ -530,7 +565,8 @@ public struct IssueEntry: Codable, Identifiable, Hashable, Sendable {
         body: String? = nil,
         fromStatus: IssueStatus? = nil,
         toStatus: IssueStatus? = nil,
-        created: Timestamp
+        created: Timestamp,
+        photos: [IssueCommentPhoto] = []
     ) {
         self.id = id
         self.kind = kind
@@ -539,6 +575,7 @@ public struct IssueEntry: Codable, Identifiable, Hashable, Sendable {
         self.fromStatus = fromStatus
         self.toStatus = toStatus
         self.created = created
+        self.photos = photos
     }
 
     /// Whether the person who wrote it may take it back. Only their own words:
@@ -824,9 +861,12 @@ public struct IssueDetail: Codable, Hashable, Sendable {
     public var event: IssueEventLink?
     /// Times this exact fault has been settled before, newest first.
     public var previously: [IssuePrecedent]
+    /// The appliance and the contact it names, when they still exist (2.1.0).
+    public var asset: IssueAssetLink?
+    public var contact: IssueContactLink?
 
     enum CodingKeys: String, CodingKey {
-        case issue, timeline, parts
+        case issue, timeline, parts, asset, contact
         case partsTotal = "parts_total"
         case partsPurchased = "parts_purchased"
         case expenses, currency, spent, task, event, previously
@@ -845,6 +885,8 @@ public struct IssueDetail: Codable, Hashable, Sendable {
         task = try c.decodeIfPresent(IssueTaskLink.self, forKey: .task)
         event = try c.decodeIfPresent(IssueEventLink.self, forKey: .event)
         previously = try c.decodeIfPresent([IssuePrecedent].self, forKey: .previously) ?? []
+        asset = try? c.decodeIfPresent(IssueAssetLink.self, forKey: .asset)
+        contact = try? c.decodeIfPresent(IssueContactLink.self, forKey: .contact)
     }
 
     public init(
@@ -858,8 +900,12 @@ public struct IssueDetail: Codable, Hashable, Sendable {
         spent: Int = 0,
         task: IssueTaskLink? = nil,
         event: IssueEventLink? = nil,
-        previously: [IssuePrecedent] = []
+        previously: [IssuePrecedent] = [],
+        asset: IssueAssetLink? = nil,
+        contact: IssueContactLink? = nil
     ) {
+        self.asset = asset
+        self.contact = contact
         self.issue = issue
         self.timeline = timeline
         self.parts = parts
@@ -1141,6 +1187,8 @@ public struct NewIssue: Equatable, Sendable {
     /// picked. Both sizes, because the board and the detail screen want
     /// different ones.
     public var photos: [IssuePhotoIDs]
+    public var assetID: AssetID?
+    public var contactID: ContactID?
 
     public init(
         homeID: HomeID,
@@ -1157,8 +1205,12 @@ public struct NewIssue: Equatable, Sendable {
         vendorPhone: String? = nil,
         vendorURL: String? = nil,
         warrantyUntil: Date? = nil,
-        photos: [IssuePhotoIDs] = []
+        photos: [IssuePhotoIDs] = [],
+        assetID: AssetID? = nil,
+        contactID: ContactID? = nil
     ) {
+        self.assetID = assetID
+        self.contactID = contactID
         self.homeID = homeID
         self.title = title
         self.details = details
@@ -1196,6 +1248,9 @@ public struct IssueEdit: Equatable, Sendable {
     public var vendorPhone: String?
     public var vendorURL: String?
     public var warrantyUntil: Date??
+    /// Absent leaves it, `.some(nil)` detaches it.
+    public var assetID: AssetID??
+    public var contactID: ContactID??
 
     public init(
         title: String? = nil,
@@ -1209,8 +1264,12 @@ public struct IssueEdit: Equatable, Sendable {
         vendorName: String? = nil,
         vendorPhone: String? = nil,
         vendorURL: String? = nil,
-        warrantyUntil: Date?? = nil
+        warrantyUntil: Date?? = nil,
+        assetID: AssetID?? = nil,
+        contactID: ContactID?? = nil
     ) {
+        self.assetID = assetID
+        self.contactID = contactID
         self.title = title
         self.details = details
         self.area = area

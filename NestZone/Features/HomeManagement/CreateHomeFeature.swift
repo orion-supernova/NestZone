@@ -126,8 +126,11 @@ public struct JoinHomeFeature: Sendable {
                         do {
                             _ = try await invite.redeem(token)
                         } catch {
-                            // This path never opens the paywall by itself.
-                            if case .proRequired = AppError(error) { paywall.request(.multipleHomes) }
+                            // This path never opens the paywall by itself. A
+                            // full house (`houseSize`) is the sheet's to say.
+                            if case let .proRequired(feature) = AppError(error), feature != .houseSize {
+                                paywall.request(feature ?? .multipleHomes)
+                            }
                             throw error
                         }
                     } else {

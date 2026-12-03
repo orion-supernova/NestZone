@@ -213,6 +213,15 @@ public enum PlanSection: String, CaseIterable, Sendable, Identifiable {
 
     public var id: String { rawValue }
 
+    /// What a house needs to fill the section in: money, a menu and shopping
+    /// on an event are Calendar Plus, the link is free.
+    public var feature: ProFeature? {
+        switch self {
+        case .budget, .shopping, .menu: .calendarPlus
+        case .tickets: nil
+        }
+    }
+
     public var title: LocalizedStringResource {
         switch self {
         case .budget: L10n.calendarPlanBudget

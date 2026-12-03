@@ -24,6 +24,8 @@ public enum Route {
     case movies(MoviesFeature)
     case movieNight(MovieNightFeature)
     case finance(FinanceFeature)
+    /// One expense as a screen: from the ledger, search, a push or an event.
+    case expenseDetail(ExpensePageFeature)
     case calendar(CalendarFeature)
     /// One event as a screen, for an event opened from outside Calendar. Inside
     /// Calendar an event is a sheet over the grid.
@@ -31,6 +33,10 @@ public enum Route {
     case issues(IssuesFeature)
     /// One problem as a screen, for a problem opened from outside Problems.
     case issueDetail(IssuePageFeature)
+    /// One appliance as a screen, from the Home face, a problem or a push.
+    case assetDetail(AssetPageFeature)
+    /// One recurring job as a screen.
+    case maintenanceDetail(MaintenancePageFeature)
     /// House → At a glance: the counters, for anybody who has not put them on
     /// Today.
     case stats(HouseStatsFeature)
@@ -57,7 +63,9 @@ extension Route.State {
         case var .finance(s): s.currentUserID = currentUserID; self = .finance(s)
         case var .calendar(s): s.currentUserID = currentUserID; self = .calendar(s)
         case var .issues(s): s.currentUserID = currentUserID; self = .issues(s)
-        case .shopping, .recipes, .recipeDetail, .movies, .stats, .eventDetail, .issueDetail, .calendarSettings: break
+        case var .assetDetail(s): s.currentUserID = currentUserID; self = .assetDetail(s)
+        case var .maintenanceDetail(s): s.currentUserID = currentUserID; self = .maintenanceDetail(s)
+        case .shopping, .recipes, .recipeDetail, .movies, .stats, .eventDetail, .issueDetail, .calendarSettings, .expenseDetail: break
         }
     }
 
@@ -157,11 +165,20 @@ public struct RouteStack: Sendable {
         case event(EventID, CalendarDay)
         case occurrence(EventOccurrence)
         case issue(IssueID)
+        /// An appliance and a recurring job, each as its own page.
+        case asset(AssetID)
+        case maintenance(MaintenanceID)
         case recipe(Recipe, duplicates: [RecipeID]? = nil)
         case taskArchive
         case contributions
         case movieNight
         case stats
+        /// One expense, as its own page.
+        case expense(ExpenseID)
+        /// Money, on its Bills face (the calendar's "more bills").
+        case bills
+        /// A payment request, opened over Money.
+        case paymentRequest(PaymentRequestID)
         /// Settings → Calendar, pushed from the Calendar screen.
         case calendarSettings
         /// The Chat tab, which has no stack a screen could be pushed onto.
@@ -169,6 +186,8 @@ public struct RouteStack: Sendable {
         /// Deciding tonight's dinner: a sheet over the whole tab bar, so the
         /// dock, Today and Meals all open the same one.
         case decideDinner
+        /// Deciding another day's dinner (`YYYY-MM-DD`): the same sheet.
+        case decideDinnerOn(String)
     }
 
     public enum Action {
@@ -272,6 +291,12 @@ public struct RouteStack: Sendable {
         case .recipes(.delegate(.decideDinner)):
             return .send(.delegate(.open(.decideDinner)))
 
+        case let .recipes(.delegate(.decideDinnerOn(day))):
+            return .send(.delegate(.open(.decideDinnerOn(day))))
+
+        case .calendar(.delegate(.openBills)):
+            return .send(.delegate(.open(.bills)))
+
         case .calendar(.delegate(.openSettings)):
             return .send(.delegate(.open(.calendarSettings)))
 
@@ -321,7 +346,28 @@ public struct RouteStack: Sendable {
              let .recipes(.delegate(.openEvent(eventID, day))):
             return .send(.delegate(.open(.event(eventID, day))))
 
+        case let .issues(.delegate(.openAsset(id))),
+             let .issueDetail(.delegate(.openAsset(id))),
+             let .maintenanceDetail(.delegate(.openAsset(id))):
+            return .send(.delegate(.open(.asset(id))))
+
+        case let .issues(.delegate(.openMaintenance(id))),
+             let .assetDetail(.delegate(.openMaintenance(id))):
+            return .send(.delegate(.open(.maintenance(id))))
+
+        case let .assetDetail(.delegate(.openIssue(id))):
+            return .send(.delegate(.open(.issue(id))))
+
         case let .finance(.delegate(.openIssue(issueID))):
+            return .send(.delegate(.open(.issue(issueID))))
+
+        case let .finance(.delegate(.openExpense(id))):
+            return .send(.delegate(.open(.expense(id))))
+
+        case let .expenseDetail(.delegate(.openEvent(eventID, day))):
+            return .send(.delegate(.open(.event(eventID, day))))
+
+        case let .expenseDetail(.delegate(.openIssue(issueID))):
             return .send(.delegate(.open(.issue(issueID))))
 
         default:
@@ -346,10 +392,13 @@ struct RouteView: View {
         case let .movies(store): MoviesView(store: store)
         case let .movieNight(store): MovieNightView(store: store)
         case let .finance(store): FinanceView(store: store)
+        case let .expenseDetail(store): ExpensePageView(store: store)
         case let .calendar(store): CalendarView(store: store)
         case let .eventDetail(store): EventPageView(store: store)
         case let .issues(store): IssuesView(store: store)
         case let .issueDetail(store): IssuePageView(store: store)
+        case let .assetDetail(store): AssetPageView(store: store)
+        case let .maintenanceDetail(store): MaintenancePageView(store: store)
         case let .stats(store): HouseStatsView(store: store)
         case let .calendarSettings(store): CalendarSettingsView(store: store)
         }

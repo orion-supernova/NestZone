@@ -74,8 +74,12 @@ public struct InvitePreview: Equatable, Sendable, Decodable {
     public let inviter: User?
     public let memberCount: Int?
     public let members: [User]
+    /// The house has no room for this person without Plus: it is a free house
+    /// of two, and neither it nor their own Plus covers a third. Absent from
+    /// an older server, which means "no".
+    public let needsPlus: Bool
 
-    enum CodingKeys: String, CodingKey { case state, homeId, homeName, inviter, memberCount, members }
+    enum CodingKeys: String, CodingKey { case state, homeId, homeName, inviter, memberCount, members, needsPlus }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -85,11 +89,12 @@ public struct InvitePreview: Equatable, Sendable, Decodable {
         inviter = try? c.decodeIfPresent(User.self, forKey: .inviter)
         memberCount = try? c.decodeIfPresent(Int.self, forKey: .memberCount)
         members = (try? c.decodeIfPresent([User].self, forKey: .members)) ?? []
+        needsPlus = (try? c.decodeIfPresent(Bool.self, forKey: .needsPlus)) ?? false
     }
 
     public init(
         state: State, homeID: HomeID? = nil, homeName: String? = nil, inviter: User? = nil,
-        memberCount: Int? = nil, members: [User] = []
+        memberCount: Int? = nil, members: [User] = [], needsPlus: Bool = false
     ) {
         self.state = state
         self.homeID = homeID
@@ -97,6 +102,7 @@ public struct InvitePreview: Equatable, Sendable, Decodable {
         self.inviter = inviter
         self.memberCount = memberCount
         self.members = members
+        self.needsPlus = needsPlus
     }
 }
 

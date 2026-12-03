@@ -56,6 +56,267 @@
   ],
   "entries": [
     {
+      "slug": "2.1.0-live",
+      "version": "2.1.0",
+      "kind": "feature",
+      "draft": true,
+      "title": "The house on your lock screen",
+      "body": "Shopping, Movie night and tonight's dinner now show up on your lock screen and in the Dynamic Island, and they update by themselves.",
+      "highlights": [
+        "Going shopping? Your list follows you on the lock screen, and the house sees you're out",
+        "Movie night shows the votes coming in and the winner the moment you match",
+        "From four in the afternoon, Tonight shows what's for dinner and who's home",
+        "Buttons for Control Center, the Lock Screen and the Action button: add anything, add to shopping, go shopping, what's for dinner",
+        "Turn any of them off in Settings, Notifications"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Ev, kilit ekranında",
+          "body": "Alışveriş, Film gecesi ve bu akşamın yemeği artık kilit ekranında ve Dynamic Island'da, kendi kendine güncelleniyor.",
+          "highlights": [
+            "Markete mi çıktın? Liste kilit ekranında seninle geliyor, evdekiler de alışverişte olduğunu görüyor",
+            "Film gecesinde oylar geldikçe görünüyor, eşleşince kazanan film hemen çıkıyor",
+            "Öğleden sonra dörtten itibaren Bu akşam: ne yeniyor, kim evde",
+            "Denetim Merkezi, kilit ekranı ve Eylem düğmesi için kısayollar: bir şey ekle, alışverişe ekle, alışverişe çık, akşam ne yiyoruz",
+            "İstemediğini Ayarlar > Bildirimler'den kapat"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Hemmet på låsskärmen",
+          "body": "Handling, Filmkväll och kvällens middag syns nu på låsskärmen och i Dynamic Island, och uppdateras av sig själva.",
+          "highlights": [
+            "Ska du handla? Listan följer med på låsskärmen, och hemmet ser att du är ute",
+            "Filmkväll visar rösterna som kommer in och vinnaren så fort ni matchar",
+            "Från klockan fyra visar I kväll vad det blir till middag och vem som är hemma",
+            "Knappar för Kontrollcenter, låsskärmen och Åtgärdsknappen: lägg till, lägg till i inköpslistan, ut och handla, vad blir det till middag",
+            "Stäng av det du inte vill ha i Inställningar, Notiser"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "2.1.0-swipe",
+      "version": "2.1.0",
+      "kind": "feature",
+      "draft": true,
+      "title": "Movie night and dinner, now a proper swipe",
+      "body": "Choosing a film or tonight's dinner together feels like a game now.",
+      "highlights": [
+        "Swipe right for yes, left for no, and take back the last one",
+        "Each card fills the room with its colours",
+        "Film cards show the year, length, genres and rating",
+        "When the house agrees, you'll know it"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Film gecesi ve akşam yemeği artık gerçek bir kaydırma",
+          "body": "Birlikte film ya da bu akşamın yemeğini seçmek artık oyun gibi.",
+          "highlights": [
+            "Sağa kaydır olur, sola kaydır olmaz; sonuncuyu geri al",
+            "Her kart ekranı kendi renkleriyle dolduruyor",
+            "Film kartlarında yılı, süresi, türü ve puanı var",
+            "Ev aynı şeyde buluşunca anlarsın"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Filmkväll och middag, nu med riktiga swipes",
+          "body": "Att välja film eller kvällens middag tillsammans känns som ett spel nu.",
+          "highlights": [
+            "Svep höger för ja, vänster för nej, och ångra den senaste",
+            "Varje kort fyller rummet med sina färger",
+            "Filmkorten visar år, längd, genrer och betyg",
+            "När hemmet är överens märker ni det"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "2.1.0-problems",
+      "version": "2.1.0",
+      "kind": "feature",
+      "draft": true,
+      "title": "Everything about the house, in one place",
+      "body": "Problems now keeps the house's appliances, regular jobs and the people you call, and you can show a problem to the landlord with a link.",
+      "highlights": [
+        "Appliances with their photos, manuals and warranties, and a heads-up before one runs out",
+        "Regular jobs like the boiler service or the filters, with a nudge when they're due",
+        "Your plumber, electrician and landlord, one tap to call",
+        "Send the landlord a read-only link with the photos and what's been done",
+        "Plus, like the rest of Problems"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Evle ilgili her şey tek yerde",
+          "body": "Sorunlar artık evin cihazlarını, düzenli işleri ve aradığın ustaları da tutuyor; bir sorunu ev sahibine bir linkle gösterebiliyorsun.",
+          "highlights": [
+            "Cihazlar fotoğrafı, kılavuzu ve garantisiyle; garanti bitmeden haber veriyor",
+            "Kombi bakımı, filtre değişimi gibi düzenli işler; zamanı gelince hatırlatıyor",
+            "Tesisatçın, elektrikçin, ev sahibin; tek dokunuşla ara",
+            "Ev sahibine fotoğrafları ve yapılanları gösteren, sadece bakılabilen bir link gönder",
+            "Sorunların geri kalanı gibi Plus'ta"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Allt om hemmet, på ett ställe",
+          "body": "Problem håller nu koll på hemmets apparater, återkommande jobb och dem ni ringer, och ni kan visa ett problem för hyresvärden med en länk.",
+          "highlights": [
+            "Apparater med foton, manualer och garantier, och en påminnelse innan en går ut",
+            "Återkommande jobb som pannservice eller filter, med en knuff när det är dags",
+            "Rörmokaren, elektrikern och hyresvärden, ring med ett tryck",
+            "Skicka hyresvärden en länk som bara går att titta på, med foton och vad som gjorts",
+            "Plus, som resten av Problem"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "2.1.0-meals",
+      "version": "2.1.0",
+      "kind": "feature",
+      "draft": true,
+      "title": "Recipes and dinners, made for a real kitchen",
+      "body": "Recipes look the part now, cooking stays on your lock screen, and Plus plans the whole week down to the shopping.",
+      "highlights": [
+        "Our cookbook and Explore, every recipe with a photo or its own icon",
+        "Cook step by step, with timers you can tap right in the text and on the lock screen",
+        "Find a recipe on a cooking site and add it to your cookbook in a tap (Plus)",
+        "Snap a cookbook page and the recipe fills itself in for you to check (Plus)",
+        "Plan the week and get one list, scaled to who's eating and minus what's at home (Plus)",
+        "Prep a few dishes at once: the long oven steps go first, the rest fits in between (Plus)"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Tarifler ve akşam yemekleri, gerçek bir mutfak için",
+          "body": "Tarifler artık göze de hitap ediyor, pişirirken adımlar kilit ekranında duruyor, Plus da bütün haftayı alışverişine kadar planlıyor.",
+          "highlights": [
+            "Yemek defterimiz ve Keşfet: her tarifin bir fotoğrafı ya da kendi simgesi var",
+            "Adım adım pişir; yazıdaki süreye dokun, zamanlayıcı kilit ekranında da görünsün",
+            "Bir yemek sitesinde tarif bul, tek dokunuşla defterine ekle (Plus)",
+            "Yemek kitabından bir sayfanın fotoğrafını çek, tarif kendiliğinden dolsun; sen sadece kontrol et (Plus)",
+            "Haftayı planla, kaç kişi yiyecekse ona göre tek liste çıksın, evde olanlar düşülsün (Plus)",
+            "Birkaç yemeği birden hazırla: fırında uzun sürenler önce başlar, gerisi araya sığar (Plus)"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Recept och middagar, gjorda för ett riktigt kök",
+          "body": "Recepten ser goda ut nu, matlagningen syns på låsskärmen och Plus planerar hela veckan ända fram till inköpen.",
+          "highlights": [
+            "Vår kokbok och Utforska, varje recept med ett foto eller en egen ikon",
+            "Laga steg för steg, med timer du trycker fram direkt i texten och på låsskärmen",
+            "Hitta ett recept på en matsajt och lägg det i kokboken med ett tryck (Plus)",
+            "Fota en sida ur kokboken så fylls receptet i åt dig, du kollar bara att det stämmer (Plus)",
+            "Planera veckan och få en lista, efter hur många som äter och minus det ni har hemma (Plus)",
+            "Förbered flera rätter på en gång: de långa ugnsstegen först, resten passar in emellan (Plus)"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "2.1.0-money",
+      "version": "2.1.0",
+      "kind": "feature",
+      "draft": true,
+      "title": "Splitting money, free and much nicer",
+      "body": "Adding expenses and settling up are free now. Pay each other in a tap, snap the receipt, and Plus adds charts, repeats and the house's monthly report.",
+      "highlights": [
+        "Add expenses and split them any way: equal, shares, percent or a little more for one person",
+        "Settle up with each person's IBAN, bank QR, Revolut, PayPal or Swish, right there",
+        "The person you paid taps \"Got it\", so nobody wonders",
+        "Remind someone who owes you, once a day at most",
+        "Search every expense the house ever logged, and see past payments",
+        "Bills stay on their day, even on the 31st, and can't be paid twice",
+        "Snap or scan a receipt and split it line by line",
+        "Comment on an expense, and log one paid by two of you",
+        "Ask someone for money right in your chat, and they can pay part of it",
+        "Charts, repeating expenses, saved splits, export and your house's month on the 1st (Plus)",
+        "Split the groceries by who was home for dinner, and bills by days away (Plus)"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Para işleri artık ücretsiz, hem de çok daha güzel",
+          "body": "Harcama eklemek ve hesaplaşmak artık ücretsiz. Tek dokunuşla öde, fişin fotoğrafını çek; Plus'la grafikler, tekrarlayan harcamalar ve evin aylık özeti de geliyor.",
+          "highlights": [
+            "Harcamayı istediğin gibi böl: eşit, pay, yüzde ya da birine biraz fazla",
+            "Hesaplaşırken herkesin IBAN'ı, banka QR'ı, Revolut'u, PayPal'ı ya da Swish'i hemen orada",
+            "Parayı alan \"Aldım\" diyor, kimse merak etmiyor",
+            "Sana borcu olana günde en fazla bir kez hatırlat",
+            "Evin bugüne kadarki bütün harcamalarında ara, eski ödemelere bak",
+            "Faturalar ayın 31'i bile olsa kendi gününde kalıyor, iki kez ödenmiyor",
+            "Fişin fotoğrafını çek ya da tara, kalem kalem böl",
+            "Harcamaya yorum yaz; ikinizin birlikte ödediği bir harcamayı da gir",
+            "Sohbetten direkt para iste, karşı taraf bir kısmını da ödeyebilir",
+            "Grafikler, tekrarlayan harcamalar, kayıtlı bölüşümler, dışa aktarma ve her ayın 1'inde evin özeti (Plus)",
+            "Market alışverişini kim akşam evdeydi ona göre, faturaları da kimin kaç gün yok olduğuna göre böl (Plus)"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Dela pengar, gratis och mycket smidigare",
+          "body": "Att lägga till utgifter och göra upp är gratis nu. Betala varandra med ett tryck, fota kvittot, och med Plus får ni diagram, återkommande utgifter och hemmets månad.",
+          "highlights": [
+            "Lägg till utgifter och dela hur ni vill: lika, andelar, procent eller lite mer för en person",
+            "Gör upp med var och ens IBAN, bank-QR, Revolut, PayPal eller Swish, direkt där",
+            "Den du betalade trycker \"Jag har fått den\", så ingen behöver undra",
+            "Påminn den som är skyldig dig, högst en gång om dagen",
+            "Sök bland alla utgifter hemmet någonsin lagt in, och se tidigare betalningar",
+            "Räkningar håller sin dag, även den 31:a, och kan inte betalas två gånger",
+            "Fota eller skanna ett kvitto och dela upp det rad för rad",
+            "Kommentera en utgift, och lägg in en som två av er betalade",
+            "Be om pengar direkt i chatten, och den andra kan betala en del",
+            "Diagram, återkommande utgifter, sparade fördelningar, export och hemmets månad den 1:a (Plus)",
+            "Dela maten efter vem som åt hemma och räkningar efter dagar borta (Plus)"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "2.1.0-calendar-free",
+      "version": "2.1.0",
+      "kind": "feature",
+      "draft": true,
+      "title": "The house calendar is free now",
+      "body": "Plan, repeat and get reminders for the house's events without Plus. Plus adds the extras no other calendar has.",
+      "highlights": [
+        "Add, edit and repeat events in any house",
+        "Reminders reach everyone",
+        "Put the house's events in your own calendar",
+        "Share your own calendars with the house and copy a housemate's into yours"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Ev takvimi artık ücretsiz",
+          "body": "Plan eklemek, tekrarlamak, hatırlatma almak için artık Plus gerekmiyor. Plus'la da başka takvimlerde olmayan ekstralar geliyor.",
+          "highlights": [
+            "Her evde plan ekleyip düzenleyebilir, tekrarlatabilirsin",
+            "Hatırlatmalar herkese ulaşıyor",
+            "Evin planlarını kendi takvimine koyabilirsin",
+            "Kendi takvimlerini evle paylaşabilir, ev arkadaşının takvimini kendi takvimine kopyalayabilirsin"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Hemmets kalender är gratis nu",
+          "body": "Lägg till, upprepa och få påminnelser om hemmets händelser utan Plus. Med Plus får du extra som ingen annan kalender har.",
+          "highlights": [
+            "Lägg till, ändra och upprepa händelser i alla hem",
+            "Påminnelser når alla",
+            "Lägg hemmets händelser i din egen kalender",
+            "Dela dina egna kalendrar med hemmet och kopiera en hemmakamrats till din egen"
+          ]
+        }
+      ]
+    },
+    {
       "slug": "2.1.0-plus-homes",
       "version": "2.1.0",
       "kind": "feature",
@@ -66,29 +327,32 @@
         "Move your Plus to another house whenever you want",
         "See which houses stay on Plus through someone else before you move it",
         "Each house shows who gives it Plus, even when it's more than one of you",
-        "Already have Plus? The app adds it to the house instead of asking you to buy it again"
+        "Already have Plus? The app adds it to the house instead of asking you to buy it again",
+        "Free houses are for two. A third person joins when the house or they have Plus, and nobody already in is taken out"
       ],
       "translations": [
         {
           "language": "tr",
-          "title": "Plus'ın hangi evlerde olacağını sen seç",
-          "body": "Plus'ın iki evde geçerli. Artık hangi iki ev olacağını sen seçiyorsun, her ev de Plus'ın kimden geldiğini gösteriyor.",
+          "title": "Plus'ın hangi evlerde açık olsun, sen seç",
+          "body": "Plus'ın iki evde açık. Artık hangi iki ev olacağını sen seçiyorsun, her evde de Plus'ın kimin sayesinde açık olduğunu görüyorsun.",
           "highlights": [
-            "Plus'ını istediğin zaman başka bir eve taşı",
-            "Taşımadan önce hangi evin başkası sayesinde Plus'ta kalacağını gör",
-            "Her ev Plus'ı kimin verdiğini gösteriyor, birden fazla kişi olsa bile",
-            "Zaten Plus'ın varsa uygulama tekrar satın aldırmıyor, eve ekliyor"
+            "Artık Plus'ını istediğin zaman başka bir eve taşıyabilirsin",
+            "Taşımadan önce hangi evin başkası sayesinde Plus'ta kalacağını görebiliyorsun",
+            "Artık her ev Plus'ın kimden geldiğini gösteriyor, birden fazla kişi olsa bile",
+            "Zaten Plus'ın varsa uygulama bir daha satın aldırmıyor, direkt eve ekliyor",
+            "Ücretsiz evler iki kişilik: üçüncü kişi, evde ya da kendisinde Plus varsa katılabiliyor. Evde olan kimse çıkarılmıyor"
           ]
         },
         {
           "language": "sv",
-          "title": "Välj vilka hem din Plus gäller",
-          "body": "Din Plus gäller två hem. Nu väljer du vilka två, och varje hem visar vems Plus det går på.",
+          "title": "Välj vilka hem ditt Plus gäller i",
+          "body": "Ditt Plus gäller i två hem. Nu bestämmer du vilka, och varje hem visar vems Plus det går på.",
           "highlights": [
-            "Flytta din Plus till ett annat hem när du vill",
-            "Se vilka hem som behåller Plus via någon annan innan du flyttar den",
-            "Varje hem visar vem som ger det Plus, även när ni är flera",
-            "Har du redan Plus? Appen lägger till den i hemmet i stället för att be dig köpa igen"
+            "Flytta ditt Plus till ett annat hem när du vill",
+            "Se vilka hem som har kvar Plus via någon annan innan du flyttar",
+            "Varje hem visar vem som står för Plus, även när ni är flera",
+            "Har du redan Plus? Då använder appen det i hemmet i stället för att be dig köpa igen",
+            "Gratishem rymmer två. En tredje person kan gå med om hemmet eller personen själv har Plus, och ingen som redan är med åker ut"
           ]
         }
       ]
@@ -108,10 +372,10 @@
         {
           "language": "tr",
           "title": "Düzeltmeler ve iyileştirmeler",
-          "body": "Takvimi aşağı çekince güncelleniyor.",
+          "body": "Takvimi aşağı çekince yenileniyor.",
           "highlights": [
-            "Takvimde aşağı çekerek yenileme eklendi: takvimlerin gönderiliyor, evinkiler de yeniden okunuyor",
-            "Üçüncü ev için Plus alınca \"oldu\" deyip evin ücretsiz kalması düzeldi"
+            "Takvimde aşağı çekerek yenileme eklendi: senin takvimlerin gidiyor, evin takvimi de yeniden yükleniyor",
+            "Üçüncü evde Plus alınca ev Plus'a geçmiyordu, düzeldi"
           ]
         },
         {
@@ -119,8 +383,8 @@
           "title": "Fixar och förbättringar",
           "body": "Dra ner i Kalendern för att uppdatera den.",
           "highlights": [
-            "Dra för att uppdatera i Kalendern: dina kalendrar skickas och husets läses om",
-            "Fixat att köp av Plus från ditt tredje hem sa att det gick bra medan hemmet förblev gratis"
+            "Nu kan du dra ner i Kalendern för att uppdatera: dina kalendrar skickas och hemmets läses in igen",
+            "Fixat att det stod att det gick bra när du köpte Plus till ditt tredje hem, fast hemmet fortfarande var gratis"
           ]
         }
       ]

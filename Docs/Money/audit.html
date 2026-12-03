@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Money and Problems: audit and roadmap</title>
+<style>
+/* Same skeleton as Docs/Launch/index.html: one reading column, a sticky index on wide screens, tables that scroll in their own boxes. System fonts only, so the page works offline. */
+:root{
+  --bg:#f5f7f6; --surface:#ffffff; --ink:#15211d; --muted:#5b6b65; --line:#dbe3df;
+  --accent:#1f7a5c; --accent-soft:#e1f1ea; --pro:#7a4fd6; --pro-soft:#efe8fc;
+  --block:#c0392b; --block-soft:#fbe6e3; --warn:#b26b00; --warn-soft:#fdf0d9;
+  --display:ui-rounded,"SF Pro Rounded",ui-sans-serif,system-ui,-apple-system,sans-serif;
+  --body:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#0f1513; --surface:#161e1b; --ink:#e4ece8; --muted:#94a59e; --line:#26322d;
+  --accent:#4cc79b; --accent-soft:#183128; --pro:#a989f0; --pro-soft:#251d3a;
+  --block:#ff7b6b; --block-soft:#3a1d19; --warn:#f0b04d; --warn-soft:#33270f; color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto;padding-block:40px 80px;display:grid;grid-template-columns:210px minmax(0,1fr);gap:44px}
+nav.toc{position:sticky;top:24px;align-self:start;font-size:13px}
+nav.toc a{display:block;color:var(--muted);text-decoration:none;padding:4px 0 4px 12px;border-left:2px solid var(--line)}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--ink);border-left-color:var(--accent);outline:none}
+main{min-width:0}
+header.hero{display:grid;gap:12px;padding-bottom:28px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.eyebrow{font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1{font:700 clamp(30px,5vw,44px)/1.08 var(--display);margin:0;text-wrap:balance}
+h2{font:700 25px/1.2 var(--display);margin:56px 0 12px;text-wrap:balance}
+h3{font:600 17px/1.3 var(--display);margin:28px 0 8px}
+p{margin:0 0 12px;max-width:72ch}
+.lede{font-size:17px;color:var(--muted);max-width:66ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 20px;font:13px var(--mono);color:var(--muted)}
+code{font:12.5px var(--mono);background:var(--accent-soft);padding:1px 5px;border-radius:4px;word-break:break-word}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:16px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:0 0 6px;font:600 15px var(--display)}
+.card p{font-size:14px;margin:0;color:var(--muted)}
+.pill{display:inline-block;font:600 11px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;padding:4px 7px;border-radius:999px;white-space:nowrap}
+.pill.bug{background:var(--block-soft);color:var(--block)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.ok{background:var(--accent-soft);color:var(--accent)}
+.pill.pro{background:var(--pro-soft);color:var(--pro)}
+.pill.free{background:var(--accent-soft);color:var(--accent)}
+.tbl{overflow-x:auto;margin:12px 0 20px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:760px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font:600 11.5px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:var(--bg);position:sticky;top:0}
+tr:last-child td{border-bottom:none}
+td.c{white-space:nowrap;text-align:center}
+ul.list,ol.list{margin:0 0 16px;padding-left:22px;max-width:76ch}
+ul.list li,ol.list li{margin:6px 0}
+.callout{border:1px solid var(--line);border-left:4px solid var(--pro);background:var(--surface);border-radius:8px;padding:14px 16px;margin:16px 0}
+.callout.warn{border-left-color:var(--warn)}
+.callout.ok{border-left-color:var(--accent)}
+.callout p:last-child{margin-bottom:0}
+.wave{display:grid;grid-template-columns:56px minmax(0,1fr);gap:16px;padding:20px 0;border-top:1px solid var(--line)}
+.wave .num{font:700 34px/1 var(--display);color:var(--accent)}
+.wave h3{margin-top:0}
+a{color:var(--accent)}
+.src li{font-size:13.5px}
+@media (max-width:880px){.wrap{grid-template-columns:minmax(0,1fr);gap:16px}nav.toc{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="toc" aria-label="Sections">
+  <a href="#summary">In short</a>
+  <a href="#splitwise">Splitwise today</a>
+  <a href="#money-now">Money in NestZone</a>
+  <a href="#money-bugs">Money: bugs and rough edges</a>
+  <a href="#problems-now">Problems in NestZone</a>
+  <a href="#problems-bench">Problems vs the best</a>
+  <a href="#gap">Gap table</a>
+  <a href="#perks">NestZone-only perks</a>
+  <a href="#payments">Paying each other</a>
+  <a href="#tiers">Free and Plus</a>
+  <a href="#roadmap">Roadmap</a>
+  <a href="#compat">Compatibility</a>
+  <a href="#sources">Sources</a>
+</nav>
+<main>
+
+<header class="hero">
+  <span class="eyebrow">NestZone · Money + House problems · audit</span>
+  <h1>Money and Problems: where they stand, and how to make them the best in the house</h1>
+  <p class="lede">An audit of House → Money (<code>Features/Finance</code>, <code>backend/convex/finance.ts</code>) and House → Problems (<code>Features/Issues</code>, <code>backend/convex/issues.ts</code>) against Splitwise and the home-maintenance apps, with a gap table, the things only NestZone can do because it also has the shopping list, meals, the calendar, presence and chores, and a three-wave plan. Read-only: nothing in the code was changed.</p>
+  <div class="meta"><span>Written 2026-12-03</span><span>Branch: dev @ ee15866</span><span>Status: proposal, nothing decided</span></div>
+</header>
+
+<section id="summary">
+<h2>In short</h2>
+<div class="grid">
+  <div class="card"><h4>The engine is already better than Splitwise's</h4><p>Server-owned splits in minor units that always add up, all-time balances, a fewest-payments settle-up plan, per-document currency, bills that write expenses and roll forward, budgets, event and repair rollups, a six-month chart. All live, one read.</p></div>
+  <div class="card"><h4>What is missing is the everyday stuff</h4><p>No receipt photo, no comments, no percent or adjustment split, no multiple payers, no search past the month on screen, no settlement history, no export, no way to actually pay somebody from the app. Splitwise has all of these, most of them free.</p></div>
+  <div class="card"><h4>One rule is broken by a gate</h4><p><code>finance:settle</code> refuses a house without Plus (<code>finance.ts:1025</code>). A house whose Plus lapses keeps its debts and cannot clear them. CLAUDE.md says Plus gates features, never the household's data; a debt is data.</p></div>
+  <div class="card"><h4>Problems is ahead of every flatmate app, behind the home apps</h4><p>Status machine, photos, me-too, chore, visit, parts and cost links are rare. What is missing is the house's memory: appliances and warranties as records, recurring maintenance, a contacts book, before/after photos, and a way to show it to the landlord.</p></div>
+</div>
+<div class="callout ok">
+<p><strong>Recommended wave 1 (about two weeks, all additive):</strong> settle-up free forever, settlement history with undo, "how to pay me" details and payment links/QR on each suggested payment, a "nudge" for a debt; percent and adjustment splits (client-only, they resolve to the existing <code>shares</code> and <code>exact</code>); full-history search; fix the monthly bill drift and the double-pay race; per-person shares on bills; a push to the people in a split when an expense is edited or deleted. For Problems: keep the fix note on reopen, and photos on timeline entries (before/after). Details in <a href="#roadmap">the roadmap</a>.</p>
+</div>
+</section>
+
+<section id="splitwise">
+<h2>Splitwise today (late 2026)</h2>
+<p>From the Splitwise Pro page, the App Store listing and reviews. Where sources disagree, the table says so. Splitwise does not hold money: it records debts and hands off to Venmo or PayPal (US), Paytm (India) and Pay by Bank through Tink (UK).</p>
+<div class="tbl"><table>
+<thead><tr><th>Area</th><th>Free</th><th>Pro (about $4.99/month or $39.99 to $49.99/year, by country)</th></tr></thead>
+<tbody>
+<tr><td>Entering expenses</td><td>Capped per day, with ads and a wait between entries (reported as 3 or 4 a day; tightened since late 2023)</td><td>"Unlimited expenses", no ads</td></tr>
+<tr><td>Groups and friends</td><td>Groups and one-to-one friendships, non-group expenses, IOUs</td><td>Same</td></tr>
+<tr><td>Split types</td><td>Equal, exact amounts, percentages, shares; adjustments; multiple payers on one expense</td><td>Plus "default split settings" per group (for example 60/40, or shares per family)</td></tr>
+<tr><td>Receipts</td><td>Photo attachment on an expense</td><td>Receipt scanning (OCR), itemization (assign each line to people), 10 GB of high-resolution receipt storage</td></tr>
+<tr><td>Currencies</td><td>100+ currencies, any expense in any currency</td><td>Conversion at current rates (Open Exchange Rates)</td></tr>
+<tr><td>Recurring</td><td>Recurring expenses: weekly, fortnightly, monthly, yearly</td><td>Same</td></tr>
+<tr><td>Simplify debts</td><td>Group setting; re-plans the fewest payments on every new transaction</td><td>Same</td></tr>
+<tr><td>Settle up</td><td>Record cash; Venmo/PayPal (US), Paytm (India), Pay by Bank via Tink (UK)</td><td>Same</td></tr>
+<tr><td>Social</td><td>Comments on expenses, activity feed, push, edit history, restore deleted expenses and groups</td><td>Same</td></tr>
+<tr><td>Categories and charts</td><td>Categories, group totals</td><td>Charts and graphs: spend by category, trends over time</td></tr>
+<tr><td>Search</td><td>Recent only</td><td>"Search full expense history"</td></tr>
+<tr><td>Export</td><td>CSV export</td><td>JSON backups</td></tr>
+<tr><td>Bank import</td><td>None</td><td>Card transaction import, US only</td></tr>
+<tr><td>Reminders</td><td>"Remind" a friend of a balance</td><td>Same</td></tr>
+<tr><td>Offline</td><td>Entry offline, syncs later</td><td>Same</td></tr>
+<tr><td>Budgets</td><td>None</td><td>Category charts sold as budgeting tools; no real per-category limit</td></tr>
+</tbody></table></div>
+<p>The free tier's cap is the most common complaint in reviews, and Tricount (now without a paid tier) is the usual answer. That is the opening: a household app that is generous with the basics and charges for the parts that save real time.</p>
+</section>
+
+<section id="money-now">
+<h2>Money in NestZone today</h2>
+<h3>Backend</h3>
+<div class="tbl"><table>
+<thead><tr><th>Capability</th><th>How it works</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Expenses</td><td>Title, amount in minor units, currency per document, 10 categories, payer, date, note, optional links to a bill, an event or a problem. Notify the whole house on create.</td><td><code>finance.ts:809</code>, schema <code>expenses</code></td></tr>
+<tr><td>Split modes</td><td><code>equal</code> (over chosen people), <code>shares</code> (weights, largest remainder), <code>exact</code> (must add up). Resolved on the server; authored weights kept so editing shows what was typed.</td><td><code>finance.ts:128-219</code></td></tr>
+<tr><td>Balances</td><td>All time, per currency. Left and deleted members keep a row while they carry a balance.</td><td><code>finance.ts:426</code> (<code>summary</code>)</td></tr>
+<tr><td>Settle-up plan</td><td>Greedy match of the biggest creditor and debtor: at most n−1 payments. Always on (no toggle, as Splitwise has).</td><td><code>finance.ts:605-631</code></td></tr>
+<tr><td>Settlements</td><td>Own table, never a spend. Any member records any payment; nobody confirms it.</td><td><code>finance.ts:1012</code></td></tr>
+<tr><td>Bills</td><td>A schedule: once, weekly, biweekly, monthly, quarterly, yearly; responsible person; equal split across the whole house or all on one person; up to three reminders plus one overdue nudge (daily cron, keyed so it never repeats). Paying writes the expense and rolls the date.</td><td><code>finance.ts:1082-1270</code>, <code>1376-1482</code></td></tr>
+<tr><td>Budgets</td><td>One monthly ceiling per category, in its own currency.</td><td><code>finance.ts:1287</code></td></tr>
+<tr><td>Month view</td><td>Total, previous month, category split, six-month series, per-person paid and share this month.</td><td><code>summary</code></td></tr>
+<tr><td>Event and repair rollups</td><td>Up to 12 events with a budget or spend, and 12 problems with an estimate or spend, not month-scoped.</td><td><code>finance.ts:650-779</code></td></tr>
+<tr><td>Plus</td><td>Every write except deletes needs Plus (<code>requirePro(..., "finance")</code>).</td><td><code>finance.ts:836, 932, 1025, 1098, 1157, 1205, 1297</code></td></tr>
+</tbody></table></div>
+<h3>Client</h3>
+<p>One screen with an inner switch: <strong>Overview</strong> (your net, the square-up stamp, settle-up, month total and trend, category donut, events, repairs, people), <strong>Expenses</strong> (month ledger by day, in-content search, category chips, swipe to delete with undo), <strong>Bills</strong> (overdue, due soon, later; quick pay for fixed bills, a sheet for variable ones), <strong>Budgets</strong> (cards with progress). A month stepper and a currency switch when the house uses more than one. Composers: expense (with equal/shares/exact), bill, pay bill, budget, settle up (pre-filled with the payment you are part of). Add anything (<code>CaptureClassifier</code>) can already file a line as an expense.</p>
+<p>It is a well-built screen. The weak points are not the engine but the moments around it: adding an expense at the till, proving it with a receipt, asking about it, and getting the money back.</p>
+</section>
+
+<section id="money-bugs">
+<h2>Money: bugs and rough edges</h2>
+<div class="tbl"><table>
+<thead><tr><th></th><th>What</th><th>Where</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td><span class="pill bug">rule</span></td><td><strong>Settling up needs Plus.</strong> A house whose Plus lapsed, or that never had it but has balances from a trial, cannot record a payment. The debt is stuck on screen.</td><td><code>finance.ts:1025</code>, <code>FinanceComposers.swift</code> <code>SettleUpFeature.writes</code></td><td>Drop the gate on <code>settle</code> (widening, safe for old builds) and on the client.</td></tr>
+<tr><td><span class="pill bug">bug</span></td><td><strong>Monthly bills drift.</strong> <code>addMonths</code> carries the current due day, so a bill on the 31st becomes the 28th in February and stays on the 28th for ever. It also reads the UTC day: a bill due at local midnight east of UTC (Türkiye, Sweden) is stored on the previous UTC day, so the 31st local can roll to the 1st of the month after next.</td><td><code>finance.ts:243-272</code></td><td>Optional <code>anchor_day</code> and <code>tz_offset</code> on the bill (set on create and edit; old rows fall back to today's behaviour).</td></tr>
+<tr><td><span class="pill bug">bug</span></td><td><strong>Double pay.</strong> <code>payBill</code> has no idempotency: two phones (or a retry after a timeout) each write an expense and each move the date a cycle. The client guard (<code>paying</code>) covers one phone only.</td><td><code>finance.ts:1191</code>, <code>FinanceFeature.swift:782</code></td><td>Optional <code>expectedDue</code> arg: when it no longer matches <code>due_date</code>, answer <code>alreadyPaid</code> and write nothing.</td></tr>
+<tr><td><span class="pill warn">gap</span></td><td><strong>Bills split equally across every member,</strong> or all on one person. Rent by room size, a couple paying one share, the person away for a month: none can be said.</td><td><code>finance.ts:1216-1219</code></td><td>Optional <code>split_weights</code> on the bill, used by <code>payBill</code>.</td></tr>
+<tr><td><span class="pill warn">gap</span></td><td><strong>Search covers one month.</strong> <code>listExpenses</code> is month-scoped and the filter runs over that page, so "when did we buy the vacuum" means stepping back month by month.</td><td><code>finance.ts:316</code>, <code>FinanceFeature.swift:148</code></td><td>Search index on <code>expenses.title</code> filtered by <code>home_id</code>; a <code>finance:search</code> query.</td></tr>
+<tr><td><span class="pill warn">gap</span></td><td><strong>Settlements are write-only.</strong> <code>listSettlements</code> and <code>removeSettlement</code> exist and a client subscription exists, but no screen shows a payment or lets anyone undo a wrong one.</td><td><code>finance.ts:405, 1068</code>, <code>FinanceClient.swift:79</code></td><td>A "Payments" list under Settle up, with swipe to delete and undo.</td></tr>
+<tr><td><span class="pill warn">gap</span></td><td><strong>Edits and deletes are silent.</strong> Any member can change the amount or delete an expense somebody else is in; nobody is told and nothing is kept.</td><td><code>finance.ts:904, 997</code></td><td>Push to the people in the split (not the whole house), a small <code>expense_log</code> table for "edited by", soft delete with restore (wave 2).</td></tr>
+<tr><td><span class="pill warn">noise</span></td><td><strong>Every expense pushes the whole house,</strong> including people who are not in it.</td><td><code>finance.ts:886</code></td><td>Address the people in the split (<code>notifyUsers</code>), keep the feed row for the house.</td></tr>
+<tr><td><span class="pill warn">scale</span></td><td><strong><code>summary</code> reads every expense and settlement the house ever wrote,</strong> on every push. Fine at a year, slow at five, and it re-runs on every ledger change.</td><td><code>finance.ts:452-453</code></td><td>A per-currency balance row per member, updated in the same transaction as each write (the <code>task_completions</code> pattern), plus a monthly rollup. Backfill once.</td></tr>
+<tr><td><span class="pill warn">gap</span></td><td><strong>One budget per category, whatever the currency.</strong> Setting groceries in euros replaces the lira one.</td><td><code>finance.ts:1287</code>, index <code>by_home_category</code></td><td>Look up by category and currency; leave the index, filter in the read.</td></tr>
+<tr><td><span class="pill warn">copy</span></td><td><strong>Money pushes are English only and carry no amount</strong> ("Bill due soon"), so a Turkish house gets English nudges.</td><td><code>finance.ts:1453-1482</code>, <code>push.ts</code></td><td>APNs <code>title-loc-key</code>/<code>loc-args</code> with keys in the app's catalog; send the amount and currency as args and format on the phone. App-wide, not just Money.</td></tr>
+<tr><td><span class="pill warn">gap</span></td><td><strong>A payment is never confirmed.</strong> Anyone can record "Mike paid me 40" or "I paid Mike 40" and it moves both balances.</td><td><code>finance.ts:1012</code></td><td>Optional <code>confirmed_by</code>: the receiver sees "Mike says he paid you 40. Got it?" A record, not a gate.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="problems-now">
+<h2>House problems in NestZone today</h2>
+<div class="tbl"><table>
+<thead><tr><th>Capability</th><th>How it works</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>A problem</td><td>Title, details, 14 areas, 12 categories, 4 severities, 7 statuses (reported, acknowledged, scheduled, in progress, blocked, fixed, won't fix), due by, assignee, blocked reason, resolution.</td><td>schema <code>issues</code>, <code>issues.ts:712</code></td></tr>
+<tr><td>Photos</td><td>Up to 6, stored twice (full and a 320 px thumb), uploader recorded, JPEG only so a plumber can open them, reportable.</td><td><code>issues.ts:1182-1343</code></td></tr>
+<tr><td>Timeline</td><td>Comments, status moves with both ends, link and system entries.</td><td><code>issue_comments</code>, <code>issues.ts:1123</code></td></tr>
+<tr><td>Me too</td><td>Housemates add themselves; sorts the list.</td><td><code>issues.ts:1049</code></td></tr>
+<tr><td>Links out</td><td>Make a chore (ticking it notes progress), book a visit (a calendar event), send parts to the shopping list, log a cost (an expense with <code>issue_id</code>).</td><td><code>issues.ts:1345-1657</code></td></tr>
+<tr><td>Money</td><td>Cost estimate in its own currency, spend from linked expenses, shown on the problem and in Money's repairs rollup.</td><td><code>issues.ts:576</code>, <code>finance.ts:720</code></td></tr>
+<tr><td>Vendor and warranty</td><td>One vendor name, phone (tap to call) and URL, and a "covered until" date, all on the problem.</td><td>schema, <code>IssueDetailView.swift:507</code></td></tr>
+<tr><td>"Happened before"</td><td>The detail lists fixed problems like this one, from the last 200.</td><td><code>issues.ts:602-615</code></td></tr>
+<tr><td>Nudges</td><td>Daily cron: overdue once per due date, stale after 7 quiet days once per stretch.</td><td><code>issues.ts:1696-1821</code></td></tr>
+<tr><td>Faces</td><td>Board (what needs attention), List (search, filters by area/severity/status/category, mine, 5 sorts), Rooms, History (a year of spend, fixed count).</td><td><code>IssuesFeature.swift:65</code></td></tr>
+</tbody></table></div>
+<h3>Bugs and rough edges</h3>
+<ul class="list">
+<li><span class="pill bug">bug</span> <strong>Reopening a fixed problem erases what fixed it.</strong> <code>resolution</code> is set to <code>undefined</code> on any move that is not to <code>fixed</code> (<code>issues.ts:951</code>), so "the plumber tightened the trap" is lost from the card the moment the leak comes back, which is exactly when it is needed. The timeline still has it; the card does not. Keep <code>resolution</code> on reopen and show it as "Last time".</li>
+<li><span class="pill warn">gap</span> <strong>Board spend forgets after a year.</strong> <code>byHome</code> totals per-problem spend from the last 12 months of expenses (<code>issues.ts:154, 398</code>), so the boiler fixed 14 months ago reads as free on the board while its detail (read by <code>by_issue</code>) shows the real cost. Label it "this year" or read per-problem totals by index.</li>
+<li><span class="pill warn">gap</span> <strong>Vendor and warranty live on the problem.</strong> The same plumber is retyped on every leak, and the washing machine's warranty is only known once it breaks.</li>
+<li><span class="pill warn">gap</span> <strong>Comments are text only.</strong> No "after" photo, so there is no before/after and no proof for a deposit.</li>
+<li><span class="pill warn">gap</span> <strong>No way to show it to someone outside the house</strong> (landlord, agent, insurer) except screenshots.</li>
+</ul>
+</section>
+
+<section id="problems-bench">
+<h2>Problems against the best home and rental apps</h2>
+<div class="tbl"><table>
+<thead><tr><th>What the good ones do</th><th>Who</th><th>NestZone</th></tr></thead>
+<tbody>
+<tr><td>Appliance records: brand, model, serial from a photo of the nameplate, manual found automatically, warranty per item, recall alerts</td><td>Centriq</td><td>Warranty date per problem only</td></tr>
+<tr><td>Recurring maintenance with reminders until done (filters, gutters, boiler service, smoke alarm batteries)</td><td>HomeZada, Centriq</td><td>None (a repeating chore is the closest)</td></tr>
+<tr><td>Home inventory with values, for insurance</td><td>HomeZada</td><td>None</td></tr>
+<tr><td>Tenant reports with photos into the landlord's or agent's queue; an auditable thread with the contractor</td><td>Fixflo, Arthur Online</td><td>House-internal only</td></tr>
+<tr><td>Contractor app or link: accept, update, close</td><td>Fixflo, Arthur</td><td>None (not needed; a read-only link is the useful part)</td></tr>
+<tr><td>Cost history per item and per house</td><td>HomeZada</td><td>Per problem, a year on the board</td></tr>
+<tr><td>Status, assignment, me-too, link to chores, calendar visit, shopping for parts, split the bill</td><td>Nobody does all of these</td><td>All of them: this is NestZone's lead</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="gap">
+<h2>Gap table</h2>
+<p>Effort: S under 3 days, M about a week, L two weeks or more, client and backend together. "Plus" means behind <code>requirePro</code>; see <a href="#tiers">Free and Plus</a> for the proposed split.</p>
+<div class="tbl"><table>
+<thead><tr><th>Feature</th><th>Splitwise</th><th>NestZone today</th><th>Proposal</th><th>Effort</th><th>Tier</th></tr></thead>
+<tbody>
+<tr><td>Unlimited expenses</td><td>Pro (free is capped)</td><td>Plus, unlimited</td><td>Basic expenses free and uncapped</td><td class="c">S</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Equal / exact / shares</td><td>Free</td><td>Yes</td><td>Keep</td><td class="c">-</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Percent split</td><td>Free</td><td>No</td><td>Client mode that sends <code>shares</code> with weights summing to 100</td><td class="c">S</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Adjustment (+/−) split</td><td>Free</td><td>No</td><td>Client mode: equal plus adjustments, sent as <code>exact</code></td><td class="c">S</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Multiple payers</td><td>Free</td><td>No</td><td>Optional <code>payers[]</code>; <code>paid_by</code> stays the largest payer for old builds</td><td class="c">M</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Default split per house</td><td>Pro</td><td>No</td><td><code>homes.default_split</code> (weights), pre-filled in the composer and on bills</td><td class="c">S</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Receipt photo</td><td>Free</td><td>No</td><td><code>expenses.receipt</code> + thumb, <code>IssuePhoto.plan</code> (JPEG), file claims, <code>REF_TABLES</code></td><td class="c">M</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Receipt scan</td><td>Pro</td><td>No</td><td>On device: VisionKit camera, Vision <code>RecognizeDocumentsRequest</code>, Foundation Models guided generation into merchant, date, total, lines</td><td class="c">M</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Itemization</td><td>Pro</td><td>No</td><td>Assign scanned lines to people (tap avatars), tax/tip spread pro rata, sent as <code>exact</code>; optional <code>items[]</code> stored for display</td><td class="c">L</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Comments on an expense</td><td>Free</td><td>No</td><td><code>expense_comments</code> table (the <code>issue_comments</code> shape), push to people in the split</td><td class="c">M</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Edit history, restore deleted</td><td>Free</td><td>No</td><td><code>expense_log</code> rows; soft delete with <code>deleted_at</code>, filtered in every read, purged after 30 days</td><td class="c">M</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Recurring expenses</td><td>Free</td><td>Bills (manual pay)</td><td>Optional "log it for us on the day" on fixed bills (cron writes the expense, notifies)</td><td class="c">M</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Bill shares per person</td><td>Free (as recurring split)</td><td>Equal or one person</td><td><code>bills.split_weights</code></td><td class="c">S</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Simplify debts</td><td>Free, toggle</td><td>Always on</td><td>Keep; add "show who owes whom directly" as a second view</td><td class="c">S</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Settle up</td><td>Free</td><td>Plus</td><td>Free, always, with history and undo</td><td class="c">S</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Payment hand-off</td><td>Venmo/PayPal US, Paytm IN, Tink UK</td><td>None</td><td>"How to pay me" per person; links and QR per country (see <a href="#payments">Paying each other</a>)</td><td class="c">M</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Remind someone</td><td>Free</td><td>No</td><td>"Nudge" on a suggested payment, once a day per pair, addressed push</td><td class="c">S</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Payment confirmation</td><td>No</td><td>No</td><td>Receiver confirms "got it"; unconfirmed shows a dotted mark</td><td class="c">S</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Currency conversion</td><td>Pro</td><td>Never (by rule)</td><td>Only by choice, rate shown and editable, stored on the row (<code>fx</code>); settle a lira debt in euros</td><td class="c">M</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Categories</td><td>Free</td><td>10 fixed</td><td>Keep; add sub-labels later if asked</td><td class="c">-</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Charts</td><td>Pro</td><td>Donut, 6-month bars, per person this month</td><td>Year view, category trend, who carried the house this year, per-person spend</td><td class="c">M</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Budgets</td><td>Charts only</td><td>Per category, monthly</td><td>Fix the currency overwrite; alert at 80% and 100% (addressed, once a month)</td><td class="c">S</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Full search</td><td>Pro</td><td>Month only</td><td>Search index on title and note</td><td class="c">S</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Export</td><td>CSV free, JSON Pro</td><td>None</td><td>CSV and a PDF statement per month or year, built on the phone from a bounded <code>finance:export</code></td><td class="c">M</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Bank or card import</td><td>Pro, US only</td><td>None</td><td>Not now: an aggregator, licences and a data-protection review for little gain in TR/SE</td><td class="c">L</td><td>-</td></tr>
+<tr><td>Offline entry</td><td>Free</td><td>Writes wait 8 s then fail and roll back</td><td>Queue expense creates while offline (client outbox, idempotency key)</td><td class="c">M</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Notifications</td><td>Free</td><td>Whole house, English</td><td>Addressed to the split, localized with the amount</td><td class="c">M</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Totals per person per month</td><td>Free</td><td>Yes (paid and share)</td><td>Keep</td><td class="c">-</td><td><span class="pill free">free</span></td></tr>
+<tr><td>Widgets, Siri</td><td>Limited</td><td>None</td><td>App Intent "Add an expense"; widget "You owe Mike 23 €"</td><td class="c">M</td><td><span class="pill free">free</span></td></tr>
+<tr><td colspan="6"><strong>Problems</strong></td></tr>
+<tr><td>Appliances and warranties</td><td colspan="2">Centriq / per problem only</td><td><code>house_items</code> table: name, room, brand, model, serial, bought on, price, warranty until, manual URL, photos, receipt; a problem links to one. Nameplate scan on device.</td><td class="c">L</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Recurring maintenance</td><td colspan="2">HomeZada / none</td><td><code>maintenance_plans</code>: every N weeks or months, optional item; on the day it makes a chore (with <code>issue_id</code>-like link) and nudges until done</td><td class="c">M</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Contacts book</td><td colspan="2">Most / per problem</td><td><code>house_contacts</code>: plumber, electrician, landlord, agent; a problem picks one; old vendor fields read as a fallback</td><td class="c">M</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Before/after photos</td><td colspan="2">Fixflo / none</td><td>Photos on timeline entries; "after" prompted on Fixed</td><td class="c">M</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Landlord link</td><td colspan="2">Fixflo, Arthur / none</td><td>A read-only web page per problem (<code>/p/&lt;token&gt;</code>, token hashed, expires, revocable), on the same host as invites</td><td class="c">M</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Who pays the repair</td><td colspan="2">None / split in the house</td><td>"Landlord pays" flag: the expense is a claim, not a split, until reimbursed; a "landlord owes us" line in Money</td><td class="c">M</td><td><span class="pill pro">plus</span></td></tr>
+<tr><td>Report for the deposit or insurer</td><td colspan="2">HomeZada / none</td><td>PDF of a problem or a year: photos, timeline, costs, contacts</td><td class="c">M</td><td><span class="pill pro">plus</span></td></tr>
+</tbody></table></div>
+</section>
+
+<section id="perks">
+<h2>NestZone-only perks</h2>
+<p>Things a stand-alone splitter cannot do, because they need the shopping list, the meal plan, the calendar, presence, chores or Nestie. Each is buildable on what exists; the links named are already in the schema.</p>
+<div class="grid">
+  <div class="card"><h4>Shopping trip → expense</h4><p>"Done shopping" after ticking items off: amount (or scan), and the split is pre-filled from what was bought. Items tagged to an event go on that event; items marked "just mine" go to the buyer; a problem's parts go on the problem. Needs a trip id on the ticked items (<code>shopping_items.trip_id</code>, optional). <strong>M</strong>, Plus.</p></div>
+  <div class="card"><h4>Groceries split by who ate</h4><p>Home for dinner? already says who was in each night (<code>dinner_presence</code>) and I'm away who was gone (<code>away</code>). A grocery expense can offer "split by dinners this week": weights from nights present. Opt-in per expense, never silent. <strong>M</strong>, Plus.</p></div>
+  <div class="card"><h4>Bills that know you were away</h4><p>A utility bill split by days in the house this cycle, from <code>away</code> rows, shown as "Ayşe was away 9 days: her share is 0.7". The household decides per bill. <strong>M</strong>, Plus.</p></div>
+  <div class="card"><h4>The party ledger</h4><p>An event already has a budget, a roster (RSVP) and linked expenses. Add "split the party" among the people who came, and a budget bar on the event page. A weekend trip is the same thing: an event becomes a small ledger with its own settle-up at the end. <strong>M</strong>, Plus.</p></div>
+  <div class="card"><h4>Bills on the calendar and the dock</h4><p>Due dates drawn on Calendar (read-only, from <code>listBills</code>), "Rent due tomorrow" in the dock, tap to pay. <strong>S</strong>, Plus.</p></div>
+  <div class="card"><h4>Repair cost with proof</h4><p>A problem's cost card already logs an expense. Add the receipt photo, the after photo and the landlord flag, and the problem becomes a claim: "landlord owes the house 120 €", with a link to send them. <strong>M</strong>, Plus.</p></div>
+  <div class="card"><h4>Ask in chat</h4><p>A settle-up request as a message card in the 1:1 (amount, what for, the payment link); the receiver taps "Paid" and the settlement is recorded. Messages is Plus; the request card works in a free house as a push. <strong>M</strong>.</p></div>
+  <div class="card"><h4>Receipt scan that knows your list</h4><p>Lines on a scanned receipt matched to this week's shopping items and recipes ("milk" → Shopping, "chicken thighs" → Tuesday's dinner). Foundation Models with the list as context; on device, nothing sent. <strong>L</strong>, Plus.</p></div>
+  <div class="card"><h4>The month in the house</h4><p>On the 1st: what the house spent and on what, who carried most, bills paid on time, problems fixed, chores done, Nestie's growth. One card in the bell and on Today, shareable as an image. Server-computed from existing rollups. <strong>M</strong>, Plus.</p></div>
+  <div class="card"><h4>Maintenance that becomes a chore</h4><p>"Change the extractor filter every 3 months" turns into a chore on the day, with the part sent to Shopping and the warranty item linked. Ticking it feeds Nestie like any chore. <strong>M</strong>, Plus.</p></div>
+  <div class="card"><h4>Nestie for being square</h4><p>A house that settles up within the month earns Leaves, like a fixed problem does (<code>noteGrowth</code>). A stamp, not confetti (money moving never gets confetti). Never a penalty for owing. <strong>S</strong>.</p></div>
+  <div class="card"><h4>Chores and money: carefully</h4><p>"Pay to skip a chore" turns the house into a market and the person with less money into the cleaner: not recommended. Offer a <em>swap</em> instead ("I'll take your bins if you take my bathroom"), counted in chores, not money. If the owner wants it later, it should be a fixed, house-agreed rate and visible to all.</p></div>
+</div>
+</section>
+
+<section id="payments">
+<h2>Paying each other: what is realistic</h2>
+<div class="callout warn">
+<p><strong>NestZone must never hold or move money.</strong> Holding funds or initiating payments from someone's bank account is a licensed activity (e-money, or a payment-initiation service under PSD2 in the EU and UK; Splitwise's UK Pay by Bank is Tink's licence, not Splitwise's). App Review guideline 3.2.1(viii) expects money-management features to come from the institution or use its public API. Everything below is information handed to another app: a link, a QR code, an IBAN to copy. Recording the payment stays a separate tap ("I paid"), confirmed by the receiver. Apple Pay cannot be used: Apple Cash person-to-person is Apple's own (Messages and Wallet), with no API for other apps.</p>
+</div>
+<div class="tbl"><table>
+<thead><tr><th>Where</th><th>Method</th><th>How</th><th>Confidence</th></tr></thead>
+<tbody>
+<tr><td>Euro countries</td><td>EPC QR (GiroCode)</td><td>A QR the payer scans in their banking app: IBAN, name, amount (EUR only), text. Generated on the phone (Core Image QR). Standard EPC069-12.</td><td><span class="pill ok">standard</span></td></tr>
+<tr><td>Everywhere with an IBAN (incl. TR, SE)</td><td>Copy IBAN and amount</td><td>Two copy buttons and the reference text. In Türkiye, FAST transfers by IBAN are the norm; no bank-neutral deep link exists.</td><td><span class="pill ok">safe</span></td></tr>
+<tr><td>Sweden</td><td>Swish</td><td>A prefilled Swish QR (payee number, amount, message, editable flags) from Swish's QR service, or the same payload as a <code>swish://payment</code> link. Check the official Swish QR manual before shipping.</td><td><span class="pill warn">verify</span></td></tr>
+<tr><td>Europe, UK</td><td>Revolut</td><td><code>revolut.me/&lt;handle&gt;</code>: the payer can enter the amount; personal requests can carry one.</td><td><span class="pill ok">documented</span></td></tr>
+<tr><td>Many countries</td><td>PayPal.me</td><td><code>paypal.me/&lt;name&gt;/&lt;amount&gt;&lt;CUR&gt;</code> opens PayPal pre-filled.</td><td><span class="pill warn">verify</span></td></tr>
+<tr><td>US</td><td>Venmo, Cash App</td><td>Venmo's pay URL with recipient, amount and note; Cash App <code>cash.app/$tag/amount</code>. Not official APIs.</td><td><span class="pill warn">verify</span></td></tr>
+<tr><td>Türkiye</td><td>Papara</td><td>Do not build on it now: its licence was revoked in October 2025, suspended by a court in December, and it runs under trusteeship. Offer IBAN instead.</td><td><span class="pill bug">avoid</span></td></tr>
+</tbody></table></div>
+<p><strong>Shape:</strong> a per-person, per-home "How to pay me" (optional <code>pay_methods</code> on a new <code>member_payment_info</code> table: kind, value, label; visible only to housemates, never in <code>publicUser</code>, deleted with the account and on departure). The settle-up row then shows the receiver's methods as buttons. Free.</p>
+</section>
+
+<section id="tiers">
+<h2>Free and Plus</h2>
+<p>Today a free house has no Money at all (every write is Plus) and no Problems writes. Splitwise's free tier is the bar people compare to, and its cap is the most hated thing about it. Proposal:</p>
+<div class="grid">
+  <div class="card"><h4><span class="pill free">free</span> The basics, uncapped</h4><p>Add, edit and delete expenses with any split; balances; settle up with history, payment links and nudges; comments; receipt photo; search. Enough that nobody leaves for Tricount, and every free house has a reason to open Money daily.</p></div>
+  <div class="card"><h4><span class="pill pro">plus</span> What saves time</h4><p>Bills with reminders and auto-logging, budgets, receipt scan and itemization, conversion, charts, export, default splits, everything presence- and event-aware, the month report. All of Problems' records (items, maintenance, contacts, landlord link).</p></div>
+</div>
+<p>Moving expenses to free is a widening (the server stops refusing), safe for every build. It is the owner's call; Plus revenue comes from bills and scanning, which are what households pay for. If Money stays wholly Plus, at least <code>settle</code> must be free (see bugs).</p>
+</section>
+
+<section id="roadmap">
+<h2>Roadmap in three waves</h2>
+
+<div class="wave"><div class="num">1</div><div>
+<h3>Quick wins (about 2 weeks)</h3>
+<div class="tbl"><table>
+<thead><tr><th>Item</th><th>Backend</th><th>Client</th><th>Size</th></tr></thead>
+<tbody>
+<tr><td>Settle up free, history, undo, confirm</td><td>Drop <code>requirePro</code> in <code>settle</code>; optional <code>confirmedBy</code> via new <code>confirmSettlement</code>; <code>listSettlements</code> takes optional <code>currency</code></td><td>Payments list in the settle-up sheet, swipe to delete with undo, "Got it" for the receiver</td><td>S</td></tr>
+<tr><td>How to pay me + links/QR</td><td><code>member_payment_info</code> table, <code>payInfo:mine/forHome/set/remove</code>; purge on departure and deletion</td><td>Settings row, buttons on each transfer, EPC QR and Swish QR on device</td><td>M</td></tr>
+<tr><td>Nudge a debt</td><td><code>finance:nudge</code> (addressed push, once a day per pair, keyed like reminders)</td><td>"Nudge" on transfers where you are owed</td><td>S</td></tr>
+<tr><td>Percent and adjustment splits</td><td>None (they resolve to <code>shares</code> and <code>exact</code>)</td><td>Two more modes in the composer; reopen as typed (store <code>authored_mode</code> later if needed)</td><td>S</td></tr>
+<tr><td>Full-history search</td><td>Search index <code>search_title</code> on <code>expenses</code> (filter <code>home_id</code>); <code>finance:search</code>, 50 results</td><td>System search in the bar on Expenses (<code>segmentSearchable</code>), results across months</td><td>S</td></tr>
+<tr><td>Bill drift fix</td><td>Optional <code>anchor_day</code>, <code>tz_offset</code> on bills; <code>nextDue</code> uses them; set on create/update</td><td>Send them from the bill composer</td><td>S</td></tr>
+<tr><td>Double-pay guard</td><td>Optional <code>expectedDue</code> on <code>payBill</code>; answer <code>{ alreadyPaid: true }</code></td><td>Send it; show "Already paid by Mike"</td><td>S</td></tr>
+<tr><td>Bill shares</td><td>Optional <code>split_weights</code> on bills, used by <code>payBill</code></td><td>Shares section in the bill composer</td><td>S</td></tr>
+<tr><td>Addressed money pushes</td><td>Create/edit/delete notify the people in the split; feed row for the house</td><td>None</td><td>S</td></tr>
+<tr><td>Budget currency overwrite</td><td>Match on category and currency in <code>setBudget</code></td><td>None</td><td>S</td></tr>
+<tr><td>Problems: keep the fix note, after photo</td><td>Keep <code>resolution</code> on reopen; optional <code>photos</code> on <code>issue_comments</code> via <code>commentWithPhotos</code></td><td>"Last time" line; photo button in the comment bar; "Add an after photo?" on Fixed</td><td>M</td></tr>
+</tbody></table></div>
+</div></div>
+
+<div class="wave"><div class="num">2</div><div>
+<h3>Core parity (4 to 6 weeks)</h3>
+<ul class="list">
+<li><strong>Receipt photo and comments on expenses.</strong> <code>expenses.receipt</code>/<code>receipt_thumb</code> (claimed, <code>discardFile</code> on delete, in <code>REF_TABLES</code>), <code>expense_comments</code> table, <code>finance:detail</code> query. Client: an expense detail page (today the row opens the editor straight away).</li>
+<li><strong>Receipt scan and itemization.</strong> Client only for reading (Vision <code>RecognizeDocumentsRequest</code>, Foundation Models <code>@Generable</code> receipt; falls back to "total only" where Apple Intelligence is off). Server: optional <code>items[]</code> (label, amount, people) for display; the split is still <code>exact</code>, so old builds read it correctly.</li>
+<li><strong>Multiple payers.</strong> Optional <code>payers[]</code> on expenses, balances credit each; <code>paid_by</code> kept as the largest payer so old builds draw something true.</li>
+<li><strong>Edit history and restore.</strong> <code>expense_log</code> rows (who, when, what changed); soft delete (<code>deleted_at</code>) filtered in every read, restored from a "Recently deleted" list, purged by a daily sweep after 30 days.</li>
+<li><strong>Balance rows</strong> so <code>summary</code> stops reading the whole ledger: <code>balances</code> (home, currency, user, net) written in each money transaction, a backfill action, and <code>summary</code> switched to it once backfilled.</li>
+<li><strong>Auto-logged bills</strong> (opt-in per fixed bill), <strong>default split per house</strong>, <strong>budget alerts</strong> at 80% and 100%.</li>
+<li><strong>Conversion by choice:</strong> settle a debt in another currency with a rate the person sees and can edit, stored as <code>fx: { from, to, rate, source }</code> on the settlement. Rates from a free daily source fetched by a server action and cached, never applied silently.</li>
+<li><strong>Charts and export:</strong> year view, per-person spend, category trend; CSV and PDF on the phone from a bounded <code>finance:export</code> (one year per call).</li>
+<li><strong>Localized pushes</strong> with the amount (APNs <code>loc-key</code>), app-wide.</li>
+<li><strong>Problems:</strong> contacts book (<code>house_contacts</code>), appliances and warranties (<code>house_items</code>, linked from problems), recurring maintenance (<code>maintenance_plans</code> → chore on the day), board spend labelled "this year".</li>
+</ul>
+</div></div>
+
+<div class="wave"><div class="num">3</div><div>
+<h3>Signature perks (6 weeks and on)</h3>
+<ul class="list">
+<li>Shopping trip → expense, with event, problem and "just mine" items routed.</li>
+<li>Groceries split by who was home for dinner; bills split by days away.</li>
+<li>Party and trip ledgers on events (split among who came, budget bar, settle at the end).</li>
+<li>Bills on Calendar and in the dock.</li>
+<li>Landlord link and "landlord owes us" claims; PDF report of a problem or a year for a deposit or insurer.</li>
+<li>Ask in chat: a payment request card in Messages.</li>
+<li>The month in the house: one server-built card on the 1st.</li>
+<li>Receipt lines matched to the shopping list and meal plan.</li>
+<li>App Intents ("Add 40 for groceries, split with everyone") and a balance widget.</li>
+<li>Offline outbox for new expenses (client idempotency key, server dedupe on <code>client_id</code>).</li>
+</ul>
+</div></div>
+</section>
+
+<section id="compat">
+<h2>Compatibility notes</h2>
+<ul class="list">
+<li>Every backend change above is <strong>add, widen, default</strong>: new optional fields, new tables, new functions, optional arguments. No existing argument becomes required, nothing is renamed.</li>
+<li>Dropping <code>requirePro</code> from <code>settle</code> (and later from expense writes) is a widening: old builds still open the paywall on their own side until they update, which is harmless.</li>
+<li><code>payers[]</code>, <code>items[]</code> and <code>split_weights</code> all keep the old fields true (<code>paid_by</code>, <code>splits</code>), so a build from March still shows correct balances, because balances are computed on the server.</li>
+<li>Soft delete must be filtered in <code>listExpenses</code>, <code>summary</code>, <code>issues:byHome</code>, <code>issues:detail</code>, <code>stats</code> and <code>events</code> rollups in the same deploy, or old builds will show deleted rows.</li>
+<li>New file fields go into <code>REF_TABLES</code> and through <code>claimFile</code>/<code>discardFile</code>, or the weekly reap reports them as orphans.</li>
+<li>Payment details are personal data: never in <code>publicUser</code>, readable only by current housemates, deleted on departure and account deletion (<code>departHome</code>, <code>deleteAccountStep</code>), and mentioned in the privacy policy and the App Store privacy label.</li>
+<li>Each user-visible step gets a line in the next version's changelog (<code>2.1.0-fixes</code> or its own entry for scanning and payment links), EN and TR.</li>
+</ul>
+</section>
+
+<section id="sources">
+<h2>Sources</h2>
+<p>Read 2026-12-03. Vendor pages are marketing; reviews are single accounts. Where they disagree the doc says so.</p>
+<ul class="list src">
+<li>Splitwise Pro page: <a href="https://www.splitwise.com/pro">splitwise.com/pro</a></li>
+<li>Splitwise on the App Store (features, Pro list, payment integrations): <a href="https://apps.apple.com/us/app/splitwise/id458023433">apps.apple.com/us/app/splitwise/id458023433</a></li>
+<li>Money Crashers review (prices, free daily cap, Pro-only conversion and search): <a href="https://www.moneycrashers.com/splitwise-review/">moneycrashers.com/splitwise-review</a></li>
+<li>Locals Insider review (2026 pricing and cap): <a href="https://localsinsider.com/?p=27826">localsinsider.com/?p=27826</a></li>
+<li>Splitwise help: simplify debts: <a href="https://splitwise.uservoice.com/knowledgebase/articles/107220-what-does-the-simplify-debts-setting-do">uservoice 107220</a>; why simplification changed nothing: <a href="https://splitwise.uservoice.com/knowledgebase/articles/150674-why-didn-t-debt-simplification-change-anything">uservoice 150674</a></li>
+<li>Splitwise help: PayPal and Venmo: <a href="https://splitwise.uservoice.com/knowledgebase/articles/475734-how-do-i-send-money-via-paypal-or-venmo">uservoice 475734</a></li>
+<li>Splitwise and Tink (UK Pay by Bank): <a href="https://en.wikipedia.org/wiki/Splitwise">Wikipedia: Splitwise</a></li>
+<li>Centriq on the App Store: <a href="https://apps.apple.com/us/app/centriq/id1122170439">apps.apple.com/us/app/centriq/id1122170439</a>; This Old House on Centriq: <a href="https://www.thisoldhouse.com/smart-homes/keep-track-of-home-maintenance-with-the-centriq-home-app">thisoldhouse.com</a>; Inman: <a href="https://www.inman.com/2016/11/11/centriq-app-upgrades-build-impressive-home-data-libraries/">inman.com</a></li>
+<li>HomeZada (maintenance reminders): <a href="https://www.bobvila.com/articles/home-remodeling-apps-productivity">bobvila.com</a></li>
+<li>Fixflo repair reporting: <a href="https://fixflo.com/features/reactive-repair-reporting">fixflo.com</a>; Arthur Online maintenance workflow: <a href="https://www.arthuronline.co.uk/features/workflow-management">arthuronline.co.uk</a>; Fixflo in Arthur: <a href="https://www.fixflo.com/integrations/lettings/arthur">fixflo.com/integrations/lettings/arthur</a></li>
+<li>EPC QR code guideline EPC069-12 v3.0: <a href="https://europeanpaymentscouncil.eu/sites/default/files/kb/file/2022-09/EPC069-12%20v3.0%20Quick%20Response%20Code%20-%20Guidelines%20to%20Enable%20the%20Data%20Capture%20for%20the%20Initiation%20of%20an%20SCT_0.pdf">europeanpaymentscouncil.eu</a>; <a href="https://en.wikipedia.org/wiki/EPC_QR_code">Wikipedia: EPC QR code</a></li>
+<li>Revolut.me links: <a href="https://help.revolut.com/en-AU/help/transfers/payment-links/revolut-me-link/">help.revolut.com</a></li>
+<li>Swish prefilled QR (secondhand, via a client library): <a href="https://www.ruby-toolbox.com/projects/swish_qr">ruby-toolbox.com/projects/swish_qr</a></li>
+<li>Papara licence: <a href="https://www.hurriyetdailynews.com/turkiye-revokes-popular-payment-platform-paparas-operating-license-215224">Hürriyet Daily News</a>; court suspension: <a href="https://turkishminute.com/2025/12/17/turkish-court-suspends-central-bank-decision-revoking-fintech-company-paparas-license/">Turkish Minute</a></li>
+<li>Vision document reading (WWDC25 session 272): <a href="https://developer.apple.com/videos/play/wwdc2025/272/">developer.apple.com/videos/play/wwdc2025/272</a>; <a href="https://developer.apple.com/documentation/vision/recognizedocumentsrequest">RecognizeDocumentsRequest</a></li>
+<li>App Review Guidelines (3.2.1): <a href="https://developer.apple.com/app-store/review/guidelines/">developer.apple.com/app-store/review/guidelines</a></li>
+</ul>
+</section>
+
+</main>
+</div>
+</body>
+</html>

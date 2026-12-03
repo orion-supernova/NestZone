@@ -627,6 +627,8 @@ public struct IssuePhotoStrip: View {
     private let onDelete: ((String) -> Void)?
     /// Also handed the storage id: a report names the picture, not its URL.
     private let onReport: ((String) -> Void)?
+    /// Whether a picture may be reported: not one's own. Defaults to all.
+    private let canReport: (String) -> Bool
 
     @State private var index = 0
 
@@ -634,8 +636,10 @@ public struct IssuePhotoStrip: View {
         photos: [IssuePhotoRef],
         height: CGFloat = 210,
         onDelete: ((String) -> Void)? = nil,
-        onReport: ((String) -> Void)? = nil
+        onReport: ((String) -> Void)? = nil,
+        canReport: @escaping (String) -> Bool = { _ in true }
     ) {
+        self.canReport = canReport
         self.photos = photos
         self.height = height
         self.onDelete = onDelete
@@ -684,7 +688,7 @@ public struct IssuePhotoStrip: View {
         .overlay(alignment: .topTrailing) {
             if photos.indices.contains(index), onDelete != nil || onReport != nil {
                 HStack(spacing: 8) {
-                    if let onReport {
+                    if let onReport, canReport(photos[index].id) {
                         control("flag.fill", label: L10n.reportPhoto) { onReport(photos[index].id) }
                     }
                     if let onDelete {

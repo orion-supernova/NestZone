@@ -7,6 +7,7 @@ import { requireUser, requireHomeMember, requireDocHome } from "./lib/auth";
 import { requireMembers, requireRef, requireSameHome, unlinkEvent } from "./lib/relations";
 import { outstandingNames } from "./lib/pending";
 import { requirePro } from "./lib/pro";
+import { shoppingChanged } from "./lib/liveNudge";
 import { internal } from "./_generated/api";
 
 // The household calendar.
@@ -183,7 +184,7 @@ function startOfDay(at: number, tzOffset: number): number {
  * An occurrence counts as overlapping if any part of it does — an event that
  * started yesterday and runs through today belongs on today.
  */
-function expand(event: EventDoc, from: number, to: number): number[] {
+export function expand(event: EventDoc, from: number, to: number): number[] {
   const tz = event.tz_offset ?? 0;
   const duration = Math.max(0, event.ends_at - event.starts_at);
   const skipped = new Set(event.exdates ?? []);
@@ -387,7 +388,7 @@ type Occurrence = ReturnType<typeof occurrence>;
  * memory because it is the cheaper of the two bounds to apply second: what is
  * left after the index is tens of rows, not thousands.
  */
-async function seriesFor(
+export async function seriesFor(
   ctx: { db: any },
   homeId: Id<"homes">,
   from: number,
@@ -786,7 +787,7 @@ export const detail = query({
  * occurrence's start when there is only one to mean; a series names no single
  * date, so it goes as the event alone and the app picks the next one.
  */
-function eventLink(
+export function eventLink(
   id: Id<"events">,
   event: { starts_at: number; recurrence?: unknown },
 ): string {
@@ -800,7 +801,7 @@ export const stockUp = mutation({
     const event = await ctx.db.get(id);
     if (!event) throw new Error("Event not found");
     const home = await requireDocHome(ctx, event, "Event");
-    await requirePro(ctx, home, "calendar");
+    await requirePro(ctx, home, "calendarPlus");
     requireNotOver(event.series_end);
 
     const recipeIds = event.recipe_ids ?? [];
@@ -860,6 +861,8 @@ export const stockUp = mutation({
     // needs to wait for the row before it.
     await Promise.all(pending.map((doc) => ctx.db.insert("shopping_items", doc)));
     const added = pending.length;
+    // Whoever is at the shops sees the new lines (liveActivity.ts).
+    if (added > 0) await shoppingChanged(ctx, event.home_id);
 
     if (added > 0) {
       await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
@@ -892,7 +895,7 @@ export const addItems = mutation({
     const event = await ctx.db.get(id);
     if (!event) throw new Error("Event not found");
     const home = await requireDocHome(ctx, event, "Event");
-    await requirePro(ctx, home, "calendar");
+    await requirePro(ctx, home, "calendarPlus");
     requireNotOver(event.series_end);
 
     const outstanding = await outstandingNames(ctx, event.home_id);
@@ -920,6 +923,8 @@ export const addItems = mutation({
     // In one round rather than fifty, for the reason `stockUp` above gives.
     await Promise.all(pending.map((doc) => ctx.db.insert("shopping_items", doc)));
     const added = pending.length;
+    // Whoever is at the shops sees the new lines (liveActivity.ts).
+    if (added > 0) await shoppingChanged(ctx, event.home_id);
 
     if (added > 0) {
       await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
@@ -936,6 +941,97 @@ export const addItems = mutation({
     return { added, skipped: names.length - added };
   },
 });
+
+/** What `insertEvent` takes: `events:create`'s arguments, without the home. */
+export type NewEvent = {
+  title: string;
+  notes?: string;
+  location?: string;
+  kind?: EventDoc["kind"];
+  startsAt: number;
+  endsAt: number;
+  isAllDay?: boolean;
+  tzOffset?: number;
+  recurrence?: Recurrence;
+  attendees?: Id<"users">[];
+  reminders?: number[];
+  url?: string;
+  budget?: number;
+  currency?: string;
+  recipeIds?: Id<"recipes">[];
+};
+
+/**
+ * Writes one house event: the one path `events:create` and a closed date poll
+ * (`timePolls:close`) share, so an event made either way is validated,
+ * normalised and announced the same. The caller has already checked the
+ * caller and the membership and made whatever Plus decision is its own; this
+ * checks the attendees and recipes against `home`.
+ *
+ * `notify: false` leaves the "added an event" push to the caller, for a path
+ * that says something better ("It's set") in its place.
+ */
+export async function insertEvent(
+  ctx: MutationCtx,
+  user: Doc<"users">,
+  home: Doc<"homes">,
+  args: NewEvent,
+  opts: { notify?: boolean } = {},
+): Promise<Id<"events">> {
+  const title = args.title.trim();
+  if (!title) throw new Error("An event needs a name");
+  if (args.endsAt < args.startsAt) throw new Error("An event cannot end before it starts");
+
+  const attendees = [...new Set(args.attendees ?? [])];
+  await requireMembers(ctx, home, attendees, "Event attendee");
+  const recipeIds = await checkedRecipes(ctx, home._id, args.recipeIds);
+
+  const recurrence = normaliseRecurrence(args.recurrence, args.startsAt);
+  const now = Date.now();
+
+  const id = await ctx.db.insert("events", {
+    home_id: home._id,
+    title,
+    notes: args.notes?.trim() || undefined,
+    location: args.location?.trim() || undefined,
+    kind: args.kind ?? "general",
+    starts_at: args.startsAt,
+    ends_at: args.endsAt,
+    is_all_day: args.isAllDay ?? false,
+    tz_offset: args.tzOffset ?? 0,
+    recurrence,
+    series_end: seriesEndFor(args.startsAt, args.endsAt, recurrence),
+    url: args.url?.trim() || undefined,
+    budget: requireBudget(args.budget),
+    currency: args.budget !== undefined ? (args.currency ?? "EUR") : undefined,
+    recipe_ids: recipeIds.length ? recipeIds : undefined,
+    attendees,
+    // Whoever wrote it is coming, unless they say otherwise. Anything else
+    // makes the organiser's own event show "nobody has answered".
+    rsvps: [{ user_id: user._id, status: "going" as const }],
+    reminders: cleanReminders(args.reminders),
+    created_by: user._id,
+    created: now,
+    updated: now,
+  });
+
+  if (opts.notify !== false) {
+    // Scheduled rather than awaited: a mutation must not block on APNs, and a
+    // push that fails must never roll back the event.
+    await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
+      homeId: home._id,
+      actor: user._id,
+      title: user.name ? `${user.name} added an event` : "New event",
+      body: title,
+      category: "calendar",
+      topic: "calendar.events",
+      collapseId: `event-${id}`,
+      link: eventLink(id, { starts_at: args.startsAt, recurrence }),
+    });
+  }
+
+  return id;
+}
 
 export const create = mutation({
   args: {
@@ -959,59 +1055,12 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     const home = await requireHomeMember(ctx, args.homeId);
-    await requirePro(ctx, home, "calendar");
-
-    const title = args.title.trim();
-    if (!title) throw new Error("An event needs a name");
-    if (args.endsAt < args.startsAt) throw new Error("An event cannot end before it starts");
-
-    const attendees = [...new Set(args.attendees ?? [])];
-    await requireMembers(ctx, home, attendees, "Event attendee");
-    const recipeIds = await checkedRecipes(ctx, args.homeId, args.recipeIds);
-
-    const recurrence = normaliseRecurrence(args.recurrence, args.startsAt);
-    const now = Date.now();
-
-    const id = await ctx.db.insert("events", {
-      home_id: args.homeId,
-      title,
-      notes: args.notes?.trim() || undefined,
-      location: args.location?.trim() || undefined,
-      kind: args.kind ?? "general",
-      starts_at: args.startsAt,
-      ends_at: args.endsAt,
-      is_all_day: args.isAllDay ?? false,
-      tz_offset: args.tzOffset ?? 0,
-      recurrence,
-      series_end: seriesEndFor(args.startsAt, args.endsAt, recurrence),
-      url: args.url?.trim() || undefined,
-      budget: requireBudget(args.budget),
-      currency: args.budget !== undefined ? (args.currency ?? "EUR") : undefined,
-      recipe_ids: recipeIds.length ? recipeIds : undefined,
-      attendees,
-      // Whoever wrote it is coming, unless they say otherwise. Anything else
-      // makes the organiser's own event show "nobody has answered".
-      rsvps: [{ user_id: user._id, status: "going" as const }],
-      reminders: cleanReminders(args.reminders),
-      created_by: user._id,
-      created: now,
-      updated: now,
-    });
-
-    // Scheduled rather than awaited: a mutation must not block on APNs, and a
-    // push that fails must never roll back the event.
-    await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
-      homeId: args.homeId,
-      actor: user._id,
-      title: user.name ? `${user.name} added an event` : "New event",
-      body: title,
-      category: "calendar",
-      topic: "calendar.events",
-      collapseId: `event-${id}`,
-      link: eventLink(id, { starts_at: args.startsAt, recurrence }),
-    });
-
-    return id;
+    // The basics are free; money and recipes on an event are Calendar Plus.
+    if ((args.budget ?? 0) > 0 || (args.recipeIds?.length ?? 0) > 0) {
+      await requirePro(ctx, home, "calendarPlus");
+    }
+    const { homeId: _homeId, ...fields } = args;
+    return await insertEvent(ctx, user, home, fields);
   },
 });
 
@@ -1038,7 +1087,10 @@ export const update = mutation({
     const event = await ctx.db.get(args.id);
     if (!event) throw new Error("Event not found");
     const home = await requireDocHome(ctx, event, "Event");
-    await requirePro(ctx, home, "calendar");
+    // The basics are free; money and recipes on an event are Calendar Plus.
+    if ((args.budget ?? 0) > 0 || (args.recipeIds?.length ?? 0) > 0) {
+      await requirePro(ctx, home, "calendarPlus");
+    }
 
     // One occurrence is over when *it* has ended; the series only when its
     // last one has — editing "every Friday" from last Friday's sheet is still
@@ -1216,7 +1268,6 @@ export const rsvp = mutation({
     const event = await ctx.db.get(id);
     if (!event) throw new Error("Event not found");
     const home = await requireDocHome(ctx, event, "Event");
-    await requirePro(ctx, home, "calendar");
     // Per series, so a series with dates still to come still takes an answer.
     requireNotOver(event.series_end);
 
@@ -1286,7 +1337,7 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "Tue 3 Dec", on the house's own day. English, like every server push. */
-function shortDay(at: number, tzOffset: number): string {
+export function shortDay(at: number, tzOffset: number): string {
   const d = new Date(at + tzOffset * MINUTE);
   return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }

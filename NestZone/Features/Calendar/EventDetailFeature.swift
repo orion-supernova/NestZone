@@ -292,7 +292,8 @@ public struct EventDetailFeature: Sendable {
     private enum CancelID { case plan }
 
     @Dependency(\.paywall) var paywall
-    /// The calendar is Plus: a free house reads an event and the controls that write ask for the paywall.
+    /// The calendar is free; money and shopping on an event are Calendar Plus,
+    /// and their controls ask a free house for the paywall.
     @Shared(.pro) var pro: ProStatus
 
     @Dependency(\.events) var events
@@ -302,11 +303,12 @@ public struct EventDetailFeature: Sendable {
 
     public init() {}
 
-    /// What needs Plus here, so a free house gets the paywall at the tap and
-    /// not the server's refusal after it.
+    /// What needs Calendar Plus here (shopping and money on an event), so a free
+    /// house gets the paywall at the tap and not the server's refusal after
+    /// it. Answering, editing and deleting are free.
     static func writes(_ action: Action) -> Bool {
         switch action {
-        case .rsvpTapped, .addItemTapped, .stockUpTapped, .addExpenseTapped, .editTapped: true
+        case .addItemTapped, .stockUpTapped, .addExpenseTapped: true
         default: false
         }
     }
@@ -316,7 +318,7 @@ public struct EventDetailFeature: Sendable {
 
         Reduce { state, action in
             if !pro.isPro, Self.writes(action) {
-                return .run { _ in paywall.request(.calendar) }
+                return .run { _ in paywall.request(.calendarPlus) }
             }
             switch action {
             case .task:

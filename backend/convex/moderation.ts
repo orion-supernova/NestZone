@@ -32,7 +32,10 @@ import {
 } from "./lib/moderation";
 import { fingerprintEndsAt, itemFingerprint } from "./lib/calendarShare";
 import { refreshPreview } from "./messages";
-import { detachPhoto } from "./issues";
+import { detachCommentPhoto, detachPhoto } from "./issues";
+import { detachReceipt } from "./finance";
+import { deleteExpenseComment } from "./expenseComments";
+import { detachAssetPhoto } from "./assets";
 
 // ---------------------------------------------------------------------------
 // Shapes
@@ -42,6 +45,11 @@ const reportKind = v.union(
   v.literal("issuePhoto"),
   v.literal("avatar"),
   v.literal("calendarItem"),
+  v.literal("issueCommentPhoto"),
+  v.literal("expenseReceipt"),
+  v.literal("expenseComment"),
+  // A photo of something the house owns (assets.ts, 2.1.0), by storage id.
+  v.literal("assetPhoto"),
 );
 const reportReason = v.union(
   v.literal("abuse"),
@@ -58,7 +66,15 @@ const reportAction = v.union(
   v.literal("none"),
 );
 
-type ReportKind = "message" | "issuePhoto" | "avatar" | "calendarItem";
+type ReportKind =
+  | "message"
+  | "issuePhoto"
+  | "avatar"
+  | "calendarItem"
+  | "issueCommentPhoto"
+  | "expenseReceipt"
+  | "expenseComment"
+  | "assetPhoto";
 type ReportReason = "abuse" | "harassment" | "sexual" | "spam" | "other";
 
 /** Reports one person may file in a rolling day. */
@@ -99,6 +115,9 @@ const snapshotValidator = v.object({
   thumb_id: v.optional(v.id("_storage")),
   issue_id: v.optional(v.id("issues")),
   issue_title: v.optional(v.string()),
+  comment_id: v.optional(v.id("issue_comments")),
+  expense_id: v.optional(v.id("expenses")),
+  expense_title: v.optional(v.string()),
   user_name: v.optional(v.string()),
   location: v.optional(v.string()),
   calendar_key: v.optional(v.string()),
@@ -125,6 +144,7 @@ async function toRow(ctx: QueryCtx, report: Doc<"reports">) {
   const preview =
     report.snapshot.text?.slice(0, 200) ??
     report.snapshot.issue_title ??
+    report.snapshot.expense_title ??
     report.snapshot.location?.slice(0, 200) ??
     null;
   return {
@@ -194,8 +214,131 @@ async function resolveTarget(
     targetId: string;
     issueId?: Id<"issues">;
     homeId?: Id<"homes">;
+    commentId?: Id<"issue_comments">;
+    expenseId?: Id<"expenses">;
+    assetId?: Id<"home_assets">;
   },
 ): Promise<Resolved> {
+  if (args.kind === "expenseReceipt") {
+    // A receipt photo on an expense (2.1.0), filed under the full-size id
+    // like a problem photo; whoever attached it is the person it is about.
+    if (!args.expenseId) throw invalid("expenseId is required for a receipt");
+    const storageId = ctx.db.system.normalizeId("_storage", args.targetId);
+    if (!storageId) throw invalid("Not a storage id");
+    const expense = await ctx.db.get(args.expenseId);
+    if (!expense) throw notFound();
+    await memberOrNotFound(ctx, expense.home_id);
+    const photos = expense.receipts ?? [];
+    const thumbs = expense.receipt_thumbs ?? [];
+    let index = photos.indexOf(storageId);
+    if (index === -1) index = thumbs.indexOf(storageId);
+    if (index === -1 || !photos[index]) throw notFound();
+    const photo = photos[index];
+    const thumb = thumbs[index] && thumbs[index] !== photo ? thumbs[index] : undefined;
+    const uploader = expense.receipt_uploaders?.[index] ?? undefined;
+    if (uploader === caller._id) throw invalid("That is your own photo");
+    return {
+      homeId: expense.home_id,
+      targetId: photo,
+      hideId: photo,
+      targetUserId: uploader,
+      snapshot: {
+        storage_id: photo,
+        thumb_id: thumb,
+        expense_id: expense._id,
+        expense_title: expense.title,
+      },
+      files: [photo, thumb],
+    };
+  }
+
+  if (args.kind === "expenseComment") {
+    // A comment on an expense (2.1.0): `targetId` is the comment's id, hidden
+    // from the reporter by the server (`expenseComments:list`).
+    const id = ctx.db.normalizeId("expense_comments", args.targetId);
+    if (!id) throw invalid("Not a comment id");
+    const comment = await ctx.db.get(id);
+    if (!comment) throw notFound();
+    await memberOrNotFound(ctx, comment.home_id);
+    if (comment.author_id === caller._id) throw invalid("That is your own comment");
+    const expense = await ctx.db.get(comment.expense_id);
+    return {
+      homeId: comment.home_id,
+      targetId: id,
+      hideId: id,
+      targetUserId: comment.author_id,
+      snapshot: {
+        text: comment.body,
+        expense_id: comment.expense_id,
+        expense_title: expense?.title,
+      },
+      files: [],
+    };
+  }
+
+  if (args.kind === "assetPhoto") {
+    // A photo of something the house owns (2.1.0), filed under the full-size
+    // id like a problem photo, naming whoever attached it.
+    if (!args.assetId) throw invalid("assetId is required for an asset photo");
+    const storageId = ctx.db.system.normalizeId("_storage", args.targetId);
+    if (!storageId) throw invalid("Not a storage id");
+    const asset = await ctx.db.get(args.assetId);
+    if (!asset) throw notFound();
+    await memberOrNotFound(ctx, asset.home_id);
+    const photos = asset.photos ?? [];
+    const thumbs = asset.photo_thumbs ?? [];
+    let index = photos.indexOf(storageId);
+    if (index === -1) index = thumbs.indexOf(storageId);
+    if (index === -1 || !photos[index]) throw notFound();
+    const photo = photos[index];
+    const thumb = thumbs[index] && thumbs[index] !== photo ? thumbs[index] : undefined;
+    const uploader = asset.photo_uploaders?.[index] ?? undefined;
+    if (uploader === caller._id) throw invalid("That is your own photo");
+    return {
+      homeId: asset.home_id,
+      targetId: photo,
+      hideId: photo,
+      targetUserId: uploader,
+      snapshot: { storage_id: photo, thumb_id: thumb, asset_id: asset._id, asset_name: asset.name },
+      files: [photo, thumb],
+    };
+  }
+
+  if (args.kind === "issueCommentPhoto") {
+    // A photo on a problem's comment (2.1.0), filed under the full-size id
+    // like a problem photo; the comment's author is who attached it.
+    if (!args.commentId) throw invalid("commentId is required for a comment photo");
+    const storageId = ctx.db.system.normalizeId("_storage", args.targetId);
+    if (!storageId) throw invalid("Not a storage id");
+    const entry = await ctx.db.get(args.commentId);
+    if (!entry) throw notFound();
+    await memberOrNotFound(ctx, entry.home_id);
+    const photos = entry.photos ?? [];
+    const thumbs = entry.photo_thumbs ?? [];
+    let index = photos.indexOf(storageId);
+    if (index === -1) index = thumbs.indexOf(storageId);
+    if (index === -1 || !photos[index]) throw notFound();
+    const photo = photos[index];
+    const thumb = thumbs[index] && thumbs[index] !== photo ? thumbs[index] : undefined;
+    if (entry.author_id === caller._id) throw invalid("That is your own photo");
+    const issue = await ctx.db.get(entry.issue_id);
+    return {
+      homeId: entry.home_id,
+      targetId: photo,
+      hideId: photo,
+      targetUserId: entry.author_id,
+      snapshot: {
+        text: entry.body,
+        storage_id: photo,
+        thumb_id: thumb,
+        issue_id: entry.issue_id,
+        issue_title: issue?.title,
+        comment_id: entry._id,
+      },
+      files: [photo, thumb],
+    };
+  }
+
   if (args.kind === "message") {
     const id = ctx.db.normalizeId("messages", args.targetId);
     if (!id) throw invalid("Not a message id");
@@ -339,6 +482,12 @@ export const report = mutation({
     note: v.optional(v.string()),
     issueId: v.optional(v.id("issues")),
     homeId: v.optional(v.id("homes")),
+    /** With `issueCommentPhoto`: the comment the photo is on. */
+    commentId: v.optional(v.id("issue_comments")),
+    /** With `expenseReceipt`: the expense the receipt is on. */
+    expenseId: v.optional(v.id("expenses")),
+    /** With `assetPhoto`: the asset the photo is on. */
+    assetId: v.optional(v.id("home_assets")),
   },
   returns: v.object({
     /** `null` only with `limited`. */
@@ -351,7 +500,15 @@ export const report = mutation({
 
     // Hidden first, and kept whatever happens next: the person who reported
     // it should not have to look at it again, cap or no cap.
-    await hideFor(ctx, caller._id, args.kind, target.hideId, target.conversationId);
+    // A comment photo is hidden as a problem photo (by its storage id): that
+    // is the kind every build's `hiddenByMe` decodes and hides by id, and a
+    // new kind there would fail the whole list on builds that predate it.
+    // A receipt photo is hidden the same way, for the same reason.
+    const hideKind =
+      args.kind === "issueCommentPhoto" || args.kind === "expenseReceipt" || args.kind === "assetPhoto"
+        ? "issuePhoto"
+        : args.kind;
+    await hideFor(ctx, caller._id, hideKind, target.hideId, target.conversationId);
 
     const existing = await ctx.db
       .query("reports")
@@ -421,12 +578,16 @@ const KIND_LABEL: Record<ReportKind, string> = {
   issuePhoto: "a problem photo",
   avatar: "a profile photo",
   calendarItem: "a shared calendar item",
+  issueCommentPhoto: "a photo on a problem's comment",
+  expenseComment: "a comment on an expense",
+  expenseReceipt: "a receipt photo",
+  assetPhoto: "a photo of something in the house",
 };
 
 async function hideFor(
   ctx: MutationCtx,
   userId: Id<"users">,
-  kind: ReportKind,
+  kind: Exclude<ReportKind, "issueCommentPhoto" | "expenseReceipt" | "assetPhoto">,
   targetId: string,
   conversationId: Id<"conversations"> | undefined,
 ) {
@@ -673,6 +834,22 @@ async function contentStillThere(
     const issue = report.snapshot.issue_id ? await ctx.db.get(report.snapshot.issue_id) : null;
     return Boolean(issue && (issue.photos ?? []).some((p) => p === report.target_id));
   }
+  if (report.kind === "issueCommentPhoto") {
+    const entry = report.snapshot.comment_id ? await ctx.db.get(report.snapshot.comment_id) : null;
+    return Boolean(entry && (entry.photos ?? []).some((p) => p === report.target_id));
+  }
+  if (report.kind === "expenseReceipt") {
+    const expense = report.snapshot.expense_id ? await ctx.db.get(report.snapshot.expense_id) : null;
+    return Boolean(expense && (expense.receipts ?? []).some((p) => p === report.target_id));
+  }
+  if (report.kind === "expenseComment") {
+    const id = ctx.db.normalizeId("expense_comments", report.target_id);
+    return Boolean(id && (await ctx.db.get(id)));
+  }
+  if (report.kind === "assetPhoto") {
+    const asset = report.snapshot.asset_id ? await ctx.db.get(report.snapshot.asset_id) : null;
+    return Boolean(asset && (asset.photos ?? []).some((p) => p === report.target_id));
+  }
   if (report.kind === "calendarItem") {
     return (await sharedItemRows(ctx, report)).length > 0;
   }
@@ -788,6 +965,31 @@ export const deleteContent = mutation({
       const storageId = ctx.db.system.normalizeId("_storage", report.target_id);
       if (issue && storageId) {
         removed = (await detachPhoto(ctx, issue, storageId)).removed;
+      }
+    } else if (report.kind === "issueCommentPhoto") {
+      const entry = report.snapshot.comment_id ? await ctx.db.get(report.snapshot.comment_id) : null;
+      const storageId = ctx.db.system.normalizeId("_storage", report.target_id);
+      if (entry && storageId) {
+        removed = await detachCommentPhoto(ctx, entry, storageId);
+      }
+    } else if (report.kind === "expenseReceipt") {
+      const expense = report.snapshot.expense_id ? await ctx.db.get(report.snapshot.expense_id) : null;
+      const storageId = ctx.db.system.normalizeId("_storage", report.target_id);
+      if (expense && storageId) {
+        removed = await detachReceipt(ctx, expense, storageId);
+      }
+    } else if (report.kind === "assetPhoto") {
+      const asset = report.snapshot.asset_id ? await ctx.db.get(report.snapshot.asset_id) : null;
+      const storageId = ctx.db.system.normalizeId("_storage", report.target_id);
+      if (asset && storageId) {
+        removed = await detachAssetPhoto(ctx, asset, storageId);
+      }
+    } else if (report.kind === "expenseComment") {
+      const id = ctx.db.normalizeId("expense_comments", report.target_id);
+      const comment = id ? await ctx.db.get(id) : null;
+      if (comment) {
+        await deleteExpenseComment(ctx, comment);
+        removed = true;
       }
     } else if (report.kind === "calendarItem") {
       // The row goes now; the owner's next sync cannot write it back, because
@@ -1070,6 +1272,9 @@ export const sweepHidden = internalMutation({
       let exists: boolean;
       if (row.kind === "message") {
         const id = ctx.db.normalizeId("messages", row.target_id);
+        exists = id !== null && (await ctx.db.get(id)) !== null;
+      } else if (row.kind === "expenseComment") {
+        const id = ctx.db.normalizeId("expense_comments", row.target_id);
         exists = id !== null && (await ctx.db.get(id)) !== null;
       } else if (row.kind === "calendarItem") {
         // Keyed on a fingerprint, not a row (lib/calendarShare.ts): it is

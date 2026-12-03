@@ -15,6 +15,7 @@ public struct CalendarView: View {
     /// What the calendar passes are doing right now; a pull stays down until
     /// they are done.
     @Shared(.calendarSyncActive) private var syncActive
+    @Shared(.pro) private var pro: ProStatus
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var daySelection
@@ -47,6 +48,16 @@ public struct CalendarView: View {
                     modePicker
                 }
                 if store.state.showsFilterRow { filterRow }
+                PollsCard(
+                    polls: store.polls,
+                    me: store.currentUserID,
+                    memberCount: store.members.count,
+                    isPro: pro.isPro || !pro.isLoaded,
+                    open: { store.send(.pollTapped($0)) },
+                    upgrade: { store.send(.pollComposeTapped) }
+                )
+
+                billsDue
 
                 // Overlaid rather than stacked. In the lazy stack the face on its
                 // way out and the one on its way in sat one above the other for
@@ -86,6 +97,8 @@ public struct CalendarView: View {
                         .transition(.opacity.combined(with: .offset(y: 10)))
                     }
                 }
+
+                PlusFootnote(.calendar, isReady: store.hasLoadedOnce)
             }
             .padding(.bottom, Metrics.scrollBottomInset)
             .animation(Motion.spring, value: store.mode)
@@ -132,13 +145,6 @@ public struct CalendarView: View {
         // underneath it.
         .onChange(of: store.hiddenSharersRaw) { store.send(.hiddenSharersChanged) }
         .stagedBuild(3)
-        // A house without Plus: locked when there is nothing here, read-only
-        // under a banner when there is.
-        .proModule(
-            .calendar,
-            hasData: store.sawEvents || !store.occurrences.isEmpty,
-            isLoaded: store.hasLoadedOnce
-        )
         .alert($store.scope(state: \.alert, action: \.alert))
         .hostedSheet(item: $store.scope(
             state: \.destination?.compose,
@@ -158,6 +164,7 @@ public struct CalendarView: View {
         )) { store in
             EventHistorySheet(store: store)
         }
+        .modifier(PlusSheets(store: store))
         .hostedSheet(item: $store.scope(
             state: \.destination?.sharedItem,
             action: \.destination.sharedItem
@@ -203,12 +210,32 @@ public struct CalendarView: View {
         .transition(.opacity)
     }
 
+    /// The add, with the Plus tools beside it: a house without Plus sees them
+    /// with the lock and is taken to the paywall by a tap.
     private var addButton: some View {
-        Button { store.send(.addTapped) } label: {
+        Menu {
+            Button { store.send(.addTapped) } label: {
+                Label { Text(L10n.calendarAddEvent) } icon: { Image(systemName: "calendar.badge.plus") }
+            }
+            Section {
+                plusTool(L10n.calendarPlusFindTime, "clock.badge.questionmark") { store.send(.findTimeTapped) }
+                plusTool(L10n.calendarPlusPoll, "checklist") { store.send(.pollComposeTapped) }
+                plusTool(L10n.calendarPlusAway, "airplane") { store.send(.awayTapped) }
+            }
+        } label: {
             Image(systemName: "plus")
         }
         .accessibilityLabel(Text(L10n.calendarAddEvent))
-        .proLocked(.calendar, placement: .inset)
+    }
+
+    private func plusTool(_ title: LocalizedStringResource, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: pro.isPro || !pro.isLoaded ? symbol : PlusStyle.lockedSymbol)
+            }
+        }
     }
 
     /// The month everything on this screen is about.
@@ -217,6 +244,31 @@ public struct CalendarView: View {
     /// scrubs *to*. Unlike the ledger's, this one steps forward without limit —
     /// a calendar is mostly about the future, and stopping at the current month
     /// would make it useless.
+    /// Bills under the filters, kept short: the agenda shows what is overdue
+    /// and the next fortnight, the month grid the selected day's, the week its
+    /// visible days'. The server answers for at most 92 days.
+    private var billsDue: some View {
+        let calendar = Calendar.current
+        let startOfToday = calendar.startOfDay(for: Date())
+        let from: Date
+        let to: Date
+        switch store.mode {
+        case .agenda:
+            from = startOfToday.addingTimeInterval(-60 * 86_400)
+            to = startOfToday.addingTimeInterval(15 * 86_400)
+        case .month:
+            from = store.selectedDay.date(calendar)
+            to = from.addingTimeInterval(86_400)
+        case .week:
+            let days = store.visibleWeek
+            from = (days.first ?? store.selectedDay).date(calendar)
+            to = (days.last ?? store.selectedDay).date(calendar).addingTimeInterval(86_400)
+        }
+        return BillsDueCard(homeID: store.homeID, from: from, to: to) {
+            store.send(.delegate(.openBills))
+        }
+    }
+
     private var monthScrubber: some View {
         HStack(spacing: 4) {
             stepper(-1, symbol: "chevron.left", label: L10n.calendarPreviousMonth)
@@ -1145,5 +1197,40 @@ struct RSVPTaps: Equatable {
     static func feedback(_ old: RSVPTaps, _ new: RSVPTaps) -> SensoryFeedback? {
         guard new.count != old.count else { return nil }
         return new.answer == .going ? .success : .selection
+    }
+}
+
+
+/// The Calendar Plus sheets, apart from the screen's own chain of modifiers
+/// (which the compiler cannot type-check any longer).
+private struct PlusSheets: ViewModifier {
+    @Bindable var store: StoreOf<CalendarFeature>
+
+    func body(content: Content) -> some View {
+        content
+            .hostedSheet(item: $store.scope(
+                state: \.destination?.findTime,
+                action: \.destination.findTime
+            )) { store in
+                FindTimeSheet(store: store)
+            }
+            .hostedSheet(item: $store.scope(
+                state: \.destination?.pollComposer,
+                action: \.destination.pollComposer
+            )) { store in
+                PollComposerSheet(store: store)
+            }
+            .hostedSheet(item: $store.scope(
+                state: \.destination?.poll,
+                action: \.destination.poll
+            )) { store in
+                TimePollSheet(store: store)
+            }
+            .hostedSheet(item: $store.scope(
+                state: \.destination?.away,
+                action: \.destination.away
+            )) { store in
+                AwaySheet(store: store)
+            }
     }
 }

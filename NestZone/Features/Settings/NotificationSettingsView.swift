@@ -183,7 +183,11 @@ struct NotificationSettingsView: View {
 
     @ViewBuilder
     private func groupFooter(_ group: NotificationGroup, isLocked: Bool) -> some View {
-        if group == .messages || isLocked, let feature = group.feature {
+        if group == .calendar {
+            Text(L10n.notifDigestFooter)
+        } else if group == .around {
+            Text(L10n.notifLiveFooter)
+        } else if group == .messages || isLocked, let feature = group.feature {
             VStack(alignment: .leading, spacing: 6) {
                 if group == .messages {
                     Text(L10n.notifMentionsFooter)

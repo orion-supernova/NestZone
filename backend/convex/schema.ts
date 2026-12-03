@@ -29,6 +29,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { authTables } from "@convex-dev/auth/server";
 import { pinnedValidator, reactionValidator, replyToValidator } from "./lib/chat";
+import { houseRecordTables, liveActivityTables } from "./lib/recordTables";
 
 // The categories a household's money goes into. One list, shared by expenses,
 // bills and budgets — a budget that could name a category no expense can carry
@@ -226,6 +227,10 @@ const updateKind = v.union(
 
 export default defineSchema({
   ...authTables,
+  // Problems' records (assets, maintenance, contacts, landlord links) and
+  // server-pushed Live Activities: lib/recordTables.ts.
+  ...houseRecordTables,
+  ...liveActivityTables,
 
   users: defineTable({
     // --- Convex Auth managed fields ---
@@ -567,6 +572,15 @@ export default defineSchema({
     // the problem is closed and tidied away.
     issue_id: v.optional(v.id("issues")),
     issue_title: v.optional(v.string()),
+    // Set when the line came from a week's meal prep
+    // (`meals:addPrepToShopping`): the planned days it is for, so the list can
+    // group "for this week's meals". `amount_qty`/`amount_unit` are the amount
+    // as numbers (lib/ingredients.ts units); `description` carries the same
+    // amount as text for builds that know nothing of them.
+    prep_from: v.optional(v.string()),
+    prep_to: v.optional(v.string()),
+    amount_qty: v.optional(v.number()),
+    amount_unit: v.optional(v.string()),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
   }).index("by_pbId", ["pbId"])
@@ -635,6 +649,12 @@ export default defineSchema({
     reactions: v.optional(v.array(reactionValidator)),
     reply_to: v.optional(replyToValidator),
     mentions: v.optional(v.array(v.id("users"))),
+    /**
+     * A payment request card (paymentRequests.ts, 2.1.0). The message itself
+     * is plain text, so every build shows it; a build that knows this field
+     * draws the card from the request instead.
+     */
+    payment_request_id: v.optional(v.id("payment_requests")),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
   })
@@ -657,10 +677,119 @@ export default defineSchema({
     home_id: v.id("homes"),
     created_by: v.id("users"),
     tags: v.optional(v.array(v.string())), // PB multi-select; kept loose for flexibility
+    /**
+     * The page a recipe was imported from (`recipeImport:fromUrl`, then
+     * `recipes:create`'s `sourceUrl`), so the card can credit and open it.
+     * Absent on every recipe written by hand.
+     */
+    source_url: v.optional(v.string()),
+    /**
+     * Where the recipe came from (`recipes:create`'s `origin`): written by
+     * the house (`own`), adopted from the bundled Explore shelf (`explore`)
+     * or saved from a web page (`web`, with `source_url` and `source_name`).
+     * Absent on rows written before it existed; readers compute it
+     * (`recipeOrigin`, recipes.ts): `source_url` present is `web`, else `own`.
+     */
+    origin: v.optional(v.union(v.literal("own"), v.literal("explore"), v.literal("web"))),
+    /** The site a `web` recipe came from, by name ("BBC Good Food"). */
+    source_name: v.optional(v.string()),
+    /**
+     * The ingredients as amounts (2.1.0, meal prep): `recipes:create` and
+     * `recipes:update`'s `structuredIngredients`, written by a client that
+     * edits them as such. Never required: a row without it (every older
+     * one) is read through the server's parser (lib/ingredients.ts) from its
+     * `ingredients` lines. `unit` is one of lib/ingredients.ts's
+     * `CANONICAL_UNITS`; stored as a string so a later unit is not a schema
+     * change. Dropped when `ingredients` is replaced without it.
+     */
+    ingredients_structured: v.optional(
+      v.array(
+        v.object({
+          qty: v.optional(v.number()),
+          unit: v.optional(v.string()),
+          name: v.string(),
+          note: v.optional(v.string()),
+          raw: v.string(),
+        }),
+      ),
+    ),
+    /** One emoji the house picked for the recipe (2.1.0). Absent: none. */
+    icon: v.optional(v.string()),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
   }).index("by_pbId", ["pbId"])
     .index("by_home", ["home_id"]),
+
+  /**
+   * The recipe sites a house added to its in-app recipe browser
+   * (recipeSites.ts), each verified by the server to carry schema.org
+   * recipes. `domain` is the exact host, lowercased, with only a leading `www.` dropped
+   * (lib/recipeSites.ts); the browser allows it and its subdomains. At most
+   * 30 per house. `added_by` may name somebody who has since left or deleted
+   * their account; readers tolerate it.
+   */
+  recipe_sites: defineTable({
+    home_id: v.id("homes"),
+    domain: v.string(),
+    name: v.string(),
+    start_url: v.string(),
+    added_by: v.id("users"),
+    created: v.number(),
+  })
+    // A house's sites, and one domain in a house (the dedupe);
+    // also `homes:purgeHomeData`.
+    .index("by_home", ["home_id", "domain"]),
+
+  /**
+   * What the house already has in (pantry.ts, 2.1.0): one row per name,
+   * keyed by `name_key` (lib/ingredients.ts `nameKey`), so "Tomatoes" and
+   * "tomato" are one row. `qty`/`unit` absent means "we have some".
+   * Subtracted from `meals:prepList`. Free to read; writes are Dinner Plus.
+   * `updated_by` may name somebody who has since left; readers tolerate it.
+   */
+  pantry_items: defineTable({
+    home_id: v.id("homes"),
+    name: v.string(),
+    name_key: v.string(),
+    qty: v.optional(v.number()),
+    unit: v.optional(v.string()),
+    updated: v.number(),
+    updated_by: v.id("users"),
+  })
+    // The list, and the upsert by name; also `homes:purgeHomeData`.
+    .index("by_home", ["home_id", "name_key"]),
+
+  /**
+   * A saved meal-prep session (prep.ts, 2.1.0): which recipes are cooked
+   * together, and the merged plan as it stood when it was saved (`steps`,
+   * lib/prepPlan.ts). Dinner Plus to create; reading and removing never
+   * refuse.
+   */
+  prep_sessions: defineTable({
+    home_id: v.id("homes"),
+    title: v.string(),
+    recipe_ids: v.array(v.id("recipes")),
+    /** The house's day it is planned for (`YYYY-MM-DD`). */
+    planned_for: v.optional(v.string()),
+    created_by: v.id("users"),
+    created: v.number(),
+    steps: v.optional(
+      v.array(
+        v.object({
+          recipe_id: v.string(),
+          step_index: v.number(),
+          text: v.string(),
+          minutes: v.optional(v.number()),
+          duration_minutes: v.number(),
+          passive: v.boolean(),
+          start_at_minute: v.number(),
+        }),
+      ),
+    ),
+    total_minutes: v.optional(v.number()),
+  })
+    // A house's sessions, newest first; also `homes:purgeHomeData`.
+    .index("by_home", ["home_id", "created"]),
 
   // What the household is eating, one row per home per day. The winner of a
   // "what should we cook" round writes one, and so does planning a recipe by
@@ -695,6 +824,12 @@ export default defineSchema({
      * eating that night.
      */
     event_id: v.optional(v.id("events")),
+    /**
+     * How many to cook for that day (2.1.0, `meals:set`/`meals:setServings`).
+     * Absent: the day's "Home for dinner?" count when anybody answered, else
+     * the recipe's own servings (`meals:prepList`).
+     */
+    servings: v.optional(v.number()),
     planned_by: v.optional(v.id("users")),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
@@ -851,11 +986,70 @@ export default defineSchema({
     created_by: v.id("users"),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
+    // --- Money wave 2 and 3 (2.1.0): every field optional, so a build that
+    // knows none of them reads the expense exactly as before.
+    /**
+     * Several payers: each credited their own part, the parts summing to
+     * `amount`. Absent when one person paid (`paid_by` paid it all). With
+     * it, `paid_by` is the largest payer, so older builds draw a true name.
+     */
+    payers: v.optional(v.array(v.object({ user_id: v.id("users"), amount: v.number() }))),
+    /**
+     * The receipt's lines (read on the phone). When any line names people,
+     * `splits` was derived from them (lib/money.ts `itemizedSplits`) and the
+     * split is stored as `exact`, so older builds read it correctly.
+     */
+    items: v.optional(
+      v.array(
+        v.object({
+          name: v.string(),
+          amount: v.number(),
+          assigned_to: v.optional(v.array(v.id("users"))),
+        }),
+      ),
+    ),
+    /**
+     * Receipt photos, at most four: the full picture and a small copy,
+     * parallel arrays like `issues.photos`/`photo_thumbs`, with who attached
+     * each (`receipt_uploaders`, for a report). Claimed by the house, freed
+     * through `discardFile` with the expense or the house.
+     */
+    receipts: v.optional(v.array(v.id("_storage"))),
+    receipt_thumbs: v.optional(v.array(v.id("_storage"))),
+    receipt_uploaders: v.optional(v.array(v.id("users"))),
+    /**
+     * Where an automatic split came from, so the screen can say so ("split by
+     * dinners, 1-7 Dec"). The split itself is stored exactly as computed then
+     * and never recomputed from this.
+     */
+    split_source: v.optional(
+      v.object({
+        kind: v.union(
+          v.literal("presence"),
+          v.literal("away"),
+          v.literal("preset"),
+          v.literal("items"),
+        ),
+        from: v.optional(v.string()),
+        to: v.optional(v.string()),
+        preset_id: v.optional(v.id("split_presets")),
+      }),
+    ),
+    /** Written by a recurring rule (financeRecurring.ts): the rule, and the due instant. */
+    recurrence_id: v.optional(v.id("expense_recurrences")),
+    recurrence_at: v.optional(v.number()),
+    /** Comments on it (`expense_comments`), kept in step by their writes. */
+    comment_count: v.optional(v.number()),
   })
     .index("by_home", ["home_id"])
     .index("by_home_spent", ["home_id", "spent_at"])
+    .index("by_recurrence", ["recurrence_id", "recurrence_at"])
     .index("by_event", ["event_id"])
-    .index("by_issue", ["issue_id"]),
+    .index("by_issue", ["issue_id"])
+    // `finance:search`: the whole history, not one month. Two indexes because a
+    // search index has one search field; the query reads both and merges.
+    .searchIndex("search_title", { searchField: "title", filterFields: ["home_id", "currency"] })
+    .searchIndex("search_note", { searchField: "note", filterFields: ["home_id", "currency"] }),
 
   // A payment from one member to another, squaring up what the expenses say
   // they owe. Kept as its own table rather than as a negative expense: it moves
@@ -870,9 +1064,21 @@ export default defineSchema({
     note: v.optional(v.string()),
     settled_at: v.number(),
     created_by: v.id("users"),
+    /**
+     * The receiver's "got it" (`finance:confirmSettlement`, or recorded by the
+     * receiver themselves). A record, not a gate: an unconfirmed payment
+     * moves the balances exactly as a confirmed one does.
+     */
+    confirmed_at: v.optional(v.number()),
+    confirmed_by: v.optional(v.id("users")),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
-  }).index("by_home", ["home_id"]),
+  })
+    .index("by_home", ["home_id"])
+    // Payment history, newest first (`finance:listSettlements`), all
+    // currencies or one.
+    .index("by_home_settled", ["home_id", "settled_at"])
+    .index("by_home_currency_settled", ["home_id", "currency", "settled_at"]),
 
   // The bills that come round again — rent, power, the streaming service nobody
   // admits to. A bill is a *schedule*, not a spend: paying one writes an
@@ -915,6 +1121,53 @@ export default defineSchema({
      */
     reminded: v.optional(v.array(v.string())),
     last_paid_at: v.optional(v.number()),
+    /**
+     * The day of the month a monthly, quarterly or yearly bill belongs to,
+     * 1-31. A bill on the 31st is paid on the last day of a shorter month and
+     * comes back to the 31st after it, instead of staying on the 28th for
+     * ever. Absent on bills from before 2.1.0: `payBill` derives it once from
+     * the due date it is paying, so those stop drifting from then on.
+     */
+    anchor_day: v.optional(v.number()),
+    /**
+     * The house's offset from UTC when the bill was written, in minutes east
+     * (Türkiye is 180), the same convention as `events.tz_offset` and every
+     * `tzOffsetMinutes`. Day arithmetic happens on the house's own calendar.
+     * Absent: UTC, which is how every bill before it was rolled.
+     */
+    tz_offset: v.optional(v.number()),
+    /**
+     * The house's IANA zone ("Europe/Istanbul"), when the phone sent one. Wins
+     * over `tz_offset`, so a bill due at 09:00 stays at 09:00 across daylight
+     * saving. Absent: the fixed offset.
+     */
+    time_zone: v.optional(v.string()),
+    /**
+     * Who shares a paid bill, and how (2.1.0). Absent: equally across every
+     * member, as before. Used by `payBill` only while `auto_split` is not
+     * false, through the same `resolveSplits` an expense uses; people who
+     * have left are dropped at payment time.
+     */
+    split_mode: v.optional(v.union(v.literal("equal"), v.literal("shares"))),
+    /** For `equal`: who is in it. */
+    split_participants: v.optional(v.array(v.id("users"))),
+    /** For `shares`: the weights, as typed. */
+    split_weights: v.optional(
+      v.array(v.object({ user_id: v.id("users"), weight: v.number() })),
+    ),
+    /**
+     * The expense the last payment wrote, and when the server wrote it: what
+     * `payBill` answers a repeated payment with (`alreadyPaid`).
+     */
+    last_expense_id: v.optional(v.id("expenses")),
+    last_pay_written_at: v.optional(v.number()),
+    /** The `due_date` the last payment settled: what `expectedDue` is checked against. */
+    last_paid_due: v.optional(v.number()),
+    /**
+     * Share each payment by the days of its cycle each person was not away
+     * (`away`), on top of the split above (2.1.0, Plus). Absent: as before.
+     */
+    split_by_away: v.optional(v.boolean()),
     created_by: v.id("users"),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
@@ -927,9 +1180,10 @@ export default defineSchema({
     // overdue, so a range on the date is the whole working set.
     .index("by_due_date", ["due_date"]),
 
-  // A monthly ceiling for one category. One row per home per category — a
-  // budget is a standing intention, not a per-month document, so changing it
-  // does not rewrite history.
+  // A monthly ceiling for one category. One row per home per category *and
+  // currency* (2.1.0; before it, setting groceries in euros replaced the lira
+  // one) — a budget is a standing intention, not a per-month document, so
+  // changing it does not rewrite history.
   budgets: defineTable({
     home_id: v.id("homes"),
     category: financeCategory,
@@ -1162,6 +1416,14 @@ export default defineSchema({
     task_id: v.optional(v.id("tasks")),
     /** The visit booked for it, if somebody booked one. */
     event_id: v.optional(v.id("events")),
+    /**
+     * The appliance or fixture it is about (`home_assets`, 2.1.0), which
+     * gives the asset its repair history. A link, not an owner: deleting the
+     * asset detaches it.
+     */
+    asset_id: v.optional(v.id("home_assets")),
+    /** Who is coming to fix it (`home_contacts`, 2.1.0). A link, like the asset. */
+    contact_id: v.optional(v.id("home_contacts")),
 
     /**
      * When anything last happened here — a comment, a status move, a part
@@ -1193,7 +1455,11 @@ export default defineSchema({
     // one issue read that is not home-scoped. Bounded on both ends by the
     // activity range: a problem is only worth nudging about between a few days
     // and a few weeks of silence.
-    .index("by_open_activity", ["is_open", "last_activity_at"]),
+    .index("by_open_activity", ["is_open", "last_activity_at"])
+    // An asset's repair history, and detaching on its delete.
+    .index("by_asset", ["asset_id"])
+    // Detaching a contact on its delete.
+    .index("by_contact", ["contact_id"]),
 
   // A problem's history: what people said, and what the app watched happen.
   //
@@ -1217,6 +1483,19 @@ export default defineSchema({
     /** Both ends of a status move, so the timeline reads as a sentence. */
     from_status: v.optional(issueStatus),
     to_status: v.optional(issueStatus),
+    /**
+     * Pictures on a comment (2.1.0): the "after" photo, the plumber's note.
+     * The same pair as `issues.photos` / `photo_thumbs`: parallel arrays,
+     * claimed by the house, freed through `discardFile` when the comment,
+     * the problem or the house goes. The author is the uploader.
+     */
+    photos: v.optional(v.array(v.id("_storage"))),
+    photo_thumbs: v.optional(v.array(v.id("_storage"))),
+    /**
+     * On an "Assigned to …" system entry (2.1.0): who, so the landlord page
+     * (issueShares.ts) can show a first name instead of the stored full one.
+     */
+    assignee_id: v.optional(v.id("users")),
     created: v.number(),
   })
     .index("by_issue", ["issue_id"])
@@ -1840,6 +2119,13 @@ export default defineSchema({
       v.literal("issuePhoto"),
       v.literal("avatar"),
       v.literal("calendarItem"),
+      // A photo on a problem's comment (2.1.0), keyed on its storage id.
+      v.literal("issueCommentPhoto"),
+      // A receipt photo on an expense (2.1.0), keyed on its storage id.
+      v.literal("expenseReceipt"),
+      v.literal("expenseComment"),
+      // A photo of something the house owns (assets.ts, 2.1.0), by storage id.
+      v.literal("assetPhoto"),
     ),
     /**
      * What the report is about: the message id, or the storage id of the
@@ -1867,6 +2153,14 @@ export default defineSchema({
       thumb_id: v.optional(v.id("_storage")),
       issue_id: v.optional(v.id("issues")),
       issue_title: v.optional(v.string()),
+      /** The comment an `issueCommentPhoto` is on. */
+      comment_id: v.optional(v.id("issue_comments")),
+      /** The expense an `expenseReceipt` is on, and its title then. */
+      expense_id: v.optional(v.id("expenses")),
+      expense_title: v.optional(v.string()),
+      /** The asset an `assetPhoto` is on, and its name then. */
+      asset_id: v.optional(v.id("home_assets")),
+      asset_name: v.optional(v.string()),
       user_name: v.optional(v.string()),
       /**
        * A shared calendar item (`calendarItem`): what the reporter could see
@@ -1943,6 +2237,9 @@ export default defineSchema({
       v.literal("issuePhoto"),
       v.literal("avatar"),
       v.literal("calendarItem"),
+      // A comment on an expense (2.1.0). Never listed by `hiddenByMe`, which old builds
+      // decode strictly: `expenseComments:list` drops these on the server.
+      v.literal("expenseComment"),
     ),
     target_id: v.string(),
     conversation_id: v.optional(v.id("conversations")),
@@ -2066,4 +2363,314 @@ export default defineSchema({
     .index("by_home", ["home_id", "expires_at"])
     // The daily sweep: invites expired more than a day ago.
     .index("by_expires", ["expires_at"]),
+
+  /**
+   * "When suits everyone?" (convex/timePolls.ts, Calendar Plus).
+   *
+   * A handful of candidate times, and who can make which. The options and
+   * votes live on the row rather than in tables of their own: a poll is at
+   * most eight options and a household's worth of people, so the whole
+   * thing is one small document, one read and one push per change.
+   * `options` never change once written (their `id`s are what votes point
+   * at); `votes` hold one entry per person and option. Closing names the
+   * chosen option and the house event it became (`event_id`); that event is
+   * a link, not an owner, and deleting it leaves the poll's record alone.
+   */
+  time_polls: defineTable({
+    home_id: v.id("homes"),
+    title: v.string(),
+    note: v.optional(v.string()),
+    location: v.optional(v.string()),
+    kind: v.optional(eventKind),
+    created_by: v.id("users"),
+    options: v.array(
+      v.object({ id: v.string(), start: v.number(), end: v.number() }),
+    ),
+    votes: v.array(
+      v.object({
+        user_id: v.id("users"),
+        option_id: v.string(),
+        answer: v.union(v.literal("yes"), v.literal("maybe"), v.literal("no")),
+      }),
+    ),
+    is_all_day: v.optional(v.boolean()),
+    /** Minutes east of UTC where it was written; carried to the event. */
+    tz_offset: v.optional(v.number()),
+    /** The latest option's end: when the poll stops being about the future. */
+    ends_at: v.number(),
+    closed_at: v.optional(v.number()),
+    closed_by: v.optional(v.id("users")),
+    chosen_option_id: v.optional(v.string()),
+    event_id: v.optional(v.id("events")),
+    created: v.number(),
+    updated: v.number(),
+  })
+    // A home's open polls (`closed_at` absent) and its recently closed ones;
+    // also `homes:purgeHomeData`, which reads it by `home_id` alone.
+    .index("by_home", ["home_id", "closed_at"])
+    // The sweep: closed more than 30 days ago.
+    .index("by_closed", ["closed_at"])
+    // The sweep: every option more than 30 days past, closed or not.
+    .index("by_ends", ["ends_at"]),
+
+  /**
+   * "Home for dinner?" (convex/presence.ts, Calendar Plus): one row per
+   * person, home and day. `day` is the house's own calendar day as the
+   * phone sends it (`YYYY-MM-DD`, like `meal_plans.date`): dinner is a day,
+   * not an instant. No row is no answer; clearing an answer deletes the row.
+   */
+  dinner_presence: defineTable({
+    home_id: v.id("homes"),
+    user_id: v.id("users"),
+    day: v.string(),
+    status: v.union(v.literal("home"), v.literal("out"), v.literal("late")),
+    /** People they are bringing, beyond themselves. */
+    guests: v.optional(v.number()),
+    note: v.optional(v.string()),
+    updated: v.number(),
+  })
+    // A home's days (`presence:forRange`); also `homes:purgeHomeData`.
+    .index("by_home", ["home_id", "day"])
+    // The upsert, departing a home, and account deletion (by `user_id`).
+    .index("by_user_home_day", ["user_id", "home_id", "day"])
+    // The sweep: days more than 30 days past.
+    .index("by_day", ["day"]),
+
+  /**
+   * How many recipe imports one person started on one UTC day
+   * (`recipeImport:fromUrl`): the rate limit, 30 a day; and, in `site_adds`,
+   * how many recipe sites (`recipeSites:add`, 20 a day). One counter row per
+   * person per day, deleted by the daily sweep once the day is past and with
+   * the account.
+   */
+  recipe_import_counts: defineTable({
+    user_id: v.id("users"),
+    day: v.string(),
+    count: v.number(),
+    /** Recipe sites this person started adding that day (`recipeSites:add`, 20 a day). */
+    site_adds: v.optional(v.number()),
+  })
+    .index("by_user_day", ["user_id", "day"])
+    .index("by_day", ["day"]),
+
+  /**
+   * "I'm away" (convex/away.ts, Calendar Plus): one person, one home, a run
+   * of the house's own days, `from` to `to` inclusive (`YYYY-MM-DD`, like
+   * `meal_plans.date`), at most 60 days. Read by `presence:forRange` (away
+   * reads as out), `calendarShare:freeSlots` and `clashes` (busy all day),
+   * and the Sunday digest. Rows may overlap; readers take the union.
+   */
+  away: defineTable({
+    home_id: v.id("homes"),
+    user_id: v.id("users"),
+    from: v.string(),
+    to: v.string(),
+    note: v.optional(v.string()),
+    created: v.number(),
+    updated: v.number(),
+  })
+    // A home's away rows still running on or after a day (`to >= day`); also
+    // `homes:purgeHomeData`.
+    .index("by_home", ["home_id", "to"])
+    // One person's rows in one home: the per-person cap, departing, and
+    // account deletion (by `user_id` alone).
+    .index("by_user_home", ["user_id", "home_id", "to"])
+    // The sweep: ended more than 30 days ago.
+    .index("by_to", ["to"]),
+
+  /**
+   * Which Sunday digests a house has been sent (convex/digest.ts): one row
+   * per house per week, written before the push is scheduled, so a rerun of
+   * the hourly sweep never sends a second. `week` is the house's local
+   * Sunday. Dropped after eight weeks.
+   */
+  home_digests: defineTable({
+    home_id: v.id("homes"),
+    week: v.string(),
+    sent_at: v.number(),
+  })
+    .index("by_home", ["home_id", "week"])
+    .index("by_sent", ["sent_at"]),
+
+  /**
+   * "How to pay me" (convex/paymentProfiles.ts): one row per person, the
+   * details a housemate needs to send them money in their own banking app.
+   * Never card data, never a balance: NestZone holds and moves no money.
+   * Personal data: read only by people who share a home with the owner
+   * (`paymentProfiles:forHome`, current members only, never `publicUser`),
+   * deleted with the account. Every field is optional; a row with none is
+   * deleted rather than kept empty.
+   */
+  payment_profiles: defineTable({
+    user_id: v.id("users"),
+    /** Normalised: upper case, no spaces, checksum verified. */
+    iban: v.optional(v.string()),
+    account_holder: v.optional(v.string()),
+    /** The revolut.me handle, without the @. */
+    revolut: v.optional(v.string()),
+    /** A Swedish Swish number, normalised to 07XXXXXXXX (or 123XXXXXXX). */
+    swish: v.optional(v.string()),
+    /** The paypal.me name. */
+    paypal: v.optional(v.string()),
+    updated: v.number(),
+  }).index("by_user", ["user_id"]),
+
+  /**
+   * When one person last nudged another about a debt (`finance:nudge`), so
+   * a pair hears it at most once a day per currency. One row per pair and
+   * currency, overwritten; purged with the house.
+   */
+  finance_nudges: defineTable({
+    home_id: v.id("homes"),
+    from_user: v.id("users"),
+    to_user: v.id("users"),
+    currency: v.string(),
+    sent_at: v.number(),
+  }).index("by_home", ["home_id", "from_user", "to_user", "currency"]),
+  // --- Money, waves 2 and 3 (2.1.0) -------------------------------------------
+  // Every table here is the house's and goes with it (HOME_TABLES,
+  // lib/relations.ts). None holds a file except `finance_exports`, whose file
+  // is deleted a day after it is made.
+
+  /** Comments on an expense (expenseComments.ts). Free; the house's record. */
+  expense_comments: defineTable({
+    home_id: v.id("homes"),
+    expense_id: v.id("expenses"),
+    author_id: v.id("users"),
+    body: v.string(),
+    created: v.number(),
+    updated: v.optional(v.number()),
+  })
+    .index("by_expense", ["expense_id", "created"])
+    .index("by_home", ["home_id"]),
+
+  /**
+   * A recurring expense (financeRecurring.ts, Plus): a template copied from
+   * an expense, written again by the daily sweep at every `next_at`. One
+   * expense per occurrence, keyed `recurrence_id` + `recurrence_at` on the
+   * expense, so a rerun never writes it twice.
+   */
+  expense_recurrences: defineTable({
+    home_id: v.id("homes"),
+    title: v.string(),
+    amount: v.number(),
+    currency: v.string(),
+    category: v.optional(financeCategory),
+    paid_by: v.id("users"),
+    payers: v.optional(v.array(v.object({ user_id: v.id("users"), amount: v.number() }))),
+    split_mode: v.union(v.literal("equal"), v.literal("shares"), v.literal("exact")),
+    splits: v.array(v.object({ user_id: v.id("users"), amount: v.number() })),
+    weights: v.optional(v.array(v.object({ user_id: v.id("users"), weight: v.number() }))),
+    note: v.optional(v.string()),
+    event_id: v.optional(v.id("events")),
+    issue_id: v.optional(v.id("issues")),
+    cycle: v.union(v.literal("weekly"), v.literal("monthly"), v.literal("yearly")),
+    anchor_day: v.optional(v.number()),
+    time_zone: v.optional(v.string()),
+    tz_offset: v.optional(v.number()),
+    next_at: v.number(),
+    /** False while paused; the sweep reads only active rules. */
+    active: v.boolean(),
+    paused_at: v.optional(v.number()),
+    last_at: v.optional(v.number()),
+    last_expense_id: v.optional(v.id("expenses")),
+    source_expense_id: v.optional(v.id("expenses")),
+    created_by: v.id("users"),
+    created: v.number(),
+    updated: v.number(),
+  })
+    .index("by_home", ["home_id"])
+    .index("by_active_next", ["active", "next_at"]),
+
+  /** A house's saved splits ("Rent: 60/40", splitPresets.ts, Plus to write). */
+  split_presets: defineTable({
+    home_id: v.id("homes"),
+    name: v.string(),
+    mode: v.union(v.literal("equal"), v.literal("shares")),
+    participants: v.optional(v.array(v.id("users"))),
+    weights: v.optional(v.array(v.object({ user_id: v.id("users"), weight: v.number() }))),
+    category: v.optional(financeCategory),
+    created_by: v.id("users"),
+    created: v.number(),
+    updated: v.number(),
+  }).index("by_home", ["home_id"]),
+
+  /**
+   * Shopping items bought with an expense ("Done shopping", Plus): a link,
+   * never a copy. One row per item; an item is on one expense at most.
+   * Readers tolerate an item or expense that has since gone.
+   */
+  expense_trip_items: defineTable({
+    home_id: v.id("homes"),
+    expense_id: v.id("expenses"),
+    item_id: v.id("shopping_items"),
+    created: v.number(),
+  })
+    .index("by_home", ["home_id"])
+    .index("by_expense", ["expense_id"])
+    .index("by_item", ["item_id"]),
+
+  /**
+   * A CSV export (financeExport.ts, Plus). The file lives a day: deleted by
+   * the scheduled `discard` and, as a belt, by the daily sweep. Also the
+   * per-person daily limit.
+   */
+  finance_exports: defineTable({
+    home_id: v.id("homes"),
+    user_id: v.id("users"),
+    storage_id: v.optional(v.id("_storage")),
+    expires_at: v.number(),
+    created: v.number(),
+  })
+    .index("by_home", ["home_id"])
+    .index("by_user_created", ["user_id", "created"])
+    .index("by_expires", ["expires_at"]),
+
+  /**
+   * The ECB's euro reference rates, one row per working day (fx.ts), the
+   * last 30 kept. Not any house's.
+   */
+  fx_rates: defineTable({
+    date: v.string(),
+    base: v.string(),
+    rates: v.array(v.object({ currency: v.string(), rate: v.number() })),
+    fetched_at: v.number(),
+  }).index("by_date", ["date"]),
+
+  /**
+   * "Pay me back" in chat (paymentRequests.ts). `from_user` asks, `to_user`
+   * owes. Paid through a settlement (`settlement_id`), like any payment.
+   */
+  payment_requests: defineTable({
+    home_id: v.id("homes"),
+    from_user: v.id("users"),
+    to_user: v.id("users"),
+    amount: v.number(),
+    currency: v.string(),
+    note: v.optional(v.string()),
+    status: v.union(v.literal("open"), v.literal("paid"), v.literal("cancelled")),
+    conversation_id: v.optional(v.id("conversations")),
+    message_id: v.optional(v.id("messages")),
+    /** The latest payment recorded against it (`settlement_ids` has them all). */
+    settlement_id: v.optional(v.id("settlements")),
+    /** Paid so far, minor units; a part payment keeps the request open with the rest. */
+    paid_amount: v.optional(v.number()),
+    settlement_ids: v.optional(v.array(v.id("settlements"))),
+    resolved_by: v.optional(v.id("users")),
+    resolved_at: v.optional(v.number()),
+    created: v.number(),
+    updated: v.number(),
+  })
+    .index("by_home", ["home_id", "created"])
+    .index("by_to_status", ["to_user", "status"])
+    .index("by_from_status", ["from_user", "status"]),
+
+  /** Which monthly reports a house was sent (financeInsights.ts): one per month, written first. */
+  finance_reports_sent: defineTable({
+    home_id: v.id("homes"),
+    month: v.string(),
+    sent_at: v.number(),
+  })
+    .index("by_home", ["home_id", "month"])
+    .index("by_sent", ["sent_at"]),
 });

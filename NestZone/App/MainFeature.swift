@@ -603,7 +603,6 @@ public struct MainFeature: Sendable {
                 guard !state.heardPro else { return firstRun }
                 state.heardPro = true
                 if !state.pro.status.isPro {
-                    if state.plans.selected == .calendar { state.plans.selected = .recipes }
                     // Money and Problems are both Plus: a free house opens
                     // House on Notes, the one segment it can use.
                     if state.house.selected == .finance || state.house.selected == .maintenance {
@@ -927,11 +926,9 @@ public struct MainFeature: Sendable {
             return .none
         case .decideDinner:
             return .send(.now(.decideDinnerTapped))
-        // The calendar is Plus: a specific event for a house without it is
-        // the paywall, not a screen it cannot use. (The module itself opens
-        // on its own locked or read-only screen.)
+        case let .decideDinnerOn(day):
+            return .send(.now(.decideDinnerOnTapped(day)))
         case .event, .occurrence:
-            if !state.pro.status.isPro { return .send(.paywallRequested(.calendar)) }
             return openEvent(target, &state, from: tab)
         // Problems are Plus too: a specific one for a house without it is the
         // paywall. (The module opens on its own locked or read-only screen.)
@@ -942,6 +939,43 @@ public struct MainFeature: Sendable {
                 currentUserID: state.user?.id,
                 issueID: issueID
             ))
+        // An appliance or a recurring job. Not gated: a house that lapsed
+        // reads what it has, and the page's own controls ask for the paywall.
+        case let .asset(id):
+            screen = .assetDetail(AssetPageFeature.State(
+                homeID: state.homeID,
+                currentUserID: state.user?.id,
+                assetID: id
+            ))
+        case let .maintenance(id):
+            screen = .maintenanceDetail(MaintenancePageFeature.State(
+                homeID: state.homeID,
+                currentUserID: state.user?.id,
+                jobID: id
+            ))
+        case let .expense(id):
+            screen = .expenseDetail(ExpensePageFeature.State(
+                homeID: state.homeID,
+                currentUserID: state.user?.id,
+                expenseID: id
+            ))
+        // Money, with the request open over it.
+        case .bills:
+            let effect = open(.module(.finance), from: tab, &state)
+            let house = Tab(HubModule.finance.group)
+            if case var .finance(finance)? = state[stack: house].segments[id: .finance]?.screen {
+                finance.section = .bills
+                state[stack: house].segments[id: .finance]?.screen = .finance(finance)
+            }
+            return effect
+        case let .paymentRequest(id):
+            let effect = open(.module(.finance), from: tab, &state)
+            let house = Tab(HubModule.finance.group)
+            if case var .finance(finance)? = state[stack: house].segments[id: .finance]?.screen {
+                finance.requestToOpen = id
+                state[stack: house].segments[id: .finance]?.screen = .finance(finance)
+            }
+            return effect
         case let .recipe(recipe, duplicates):
             screen = .recipeDetail(RecipeDetailFeature.State(
                 recipe: recipe,
@@ -1017,8 +1051,8 @@ public struct MainFeature: Sendable {
         switch target {
         case let .module(module): Tab(module.group)
         case .taskArchive, .contributions: .lists
-        case .event, .occurrence, .recipe, .movieNight, .decideDinner: .plans
-        case .issue, .stats: .house
+        case .event, .occurrence, .recipe, .movieNight, .decideDinner, .decideDinnerOn: .plans
+        case .issue, .stats, .expense, .paymentRequest, .bills, .asset, .maintenance: .house
         case .calendarSettings: .plans
         case .messages: .messages
         }
@@ -1048,6 +1082,8 @@ public struct MainFeature: Sendable {
     private func routePush(_ state: inout State, _ tap: PushTap) -> Effect<Action> {
         let from = state.selectedTab
         switch tap.link {
+        case let .control(kind):
+            return routeControl(&state, kind)
         case let .event(eventID, startMs?):
             let day = CalendarDay(Date(timeIntervalSince1970: Double(startMs) / 1000))
             return open(.event(eventID, day), from: from, &state)
@@ -1055,8 +1091,19 @@ public struct MainFeature: Sendable {
         // so it opens the calendar rather than a page that says "gone".
         case .event, .none:
             return route(&state, to: tap.category)
+        // The poll waits in a card at the top of the calendar.
+        case .timePoll:
+            return route(&state, to: .calendar)
         case let .issue(issueID):
             return open(.issue(issueID), from: from, &state)
+        case let .asset(id):
+            return open(.asset(id), from: from, &state)
+        case let .maintenance(id):
+            return open(.maintenance(id), from: from, &state)
+        case let .expense(id):
+            return open(.expense(id), from: from, &state)
+        case let .paymentRequest(id):
+            return open(.paymentRequest(id), from: from, &state)
         case let .conversation(id):
             state.selectedTab = .messages
             return .send(.messages(.openRequested(id)))
@@ -1085,6 +1132,39 @@ public struct MainFeature: Sendable {
                 await send(.pushRecipeFound(found))
             }
             .cancellable(id: PushTapCancel.routing, cancelInFlight: true)
+        }
+    }
+
+    /// A control pressed outside the app. Each one is an action the app
+    /// already has, so this only picks which.
+    private func routeControl(_ state: inout State, _ kind: ControlLink.Kind) -> Effect<Action> {
+        switch kind {
+        case .add:
+            state.selectedTab = .today
+            state.presentCapture()
+            return .none
+        case .shoppingAdd:
+            state.presentCapture(kind: .shopping)
+            return .none
+        case .shoppingTrip:
+            let tab = Tab(HubModule.shopping.group)
+            let opened = open(.module(.shopping), from: state.selectedTab, &state)
+            // The trip starts once the list has said whether one is running.
+            return .merge(
+                opened,
+                .send(Self.shoppingAction(tab, .goingShoppingRequested))
+            )
+        case .dinner:
+            return open(.decideDinner, from: state.selectedTab, &state)
+        }
+    }
+
+    private static func shoppingAction(_ tab: Tab, _ action: ShoppingFeature.Action) -> Action {
+        let screen = RouteStack.Action.segments(.element(id: .shopping, action: .screen(.shopping(action))))
+        switch tab {
+        case .plans: return .plans(screen)
+        case .house: return .house(screen)
+        default: return .lists(screen)
         }
     }
 
@@ -1239,8 +1319,9 @@ extension RouteStack.Target {
     /// whole subject.
     var isSpecific: Bool {
         switch self {
-        case .event, .occurrence, .issue, .recipe: true
-        case .module, .taskArchive, .contributions, .movieNight, .stats, .messages, .decideDinner, .calendarSettings: false
+        case .event, .occurrence, .issue, .recipe, .expense, .asset, .maintenance: true
+        case .paymentRequest, .bills: false
+        case .module, .taskArchive, .contributions, .movieNight, .stats, .messages, .decideDinner, .decideDinnerOn, .calendarSettings: false
         }
     }
 }

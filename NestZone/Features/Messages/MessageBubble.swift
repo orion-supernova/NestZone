@@ -1,3 +1,4 @@
+import ComposableArchitecture
 import SwiftUI
 
 /// Everything a bubble can ask for, as one value, so `ChatView` builds it once
@@ -60,6 +61,8 @@ struct MessageBubble: View, Equatable {
     }
 
     @Environment(\.theme) private var theme
+    /// Read only when the menu is built, never in `body`.
+    @Shared(.pro) private var pro
     @Environment(\.chatMenuRegistry) private var menuRegistry
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -265,6 +268,7 @@ struct MessageBubble: View, Equatable {
             canCopy: message.kind != .image,
             isPinned: isPinned,
             canModify: canModify,
+            isLocked: !pro.isPro,
             senderName: senderName,
             handlers: handlers
         )
@@ -303,14 +307,20 @@ struct MessageBubble: View, Equatable {
                             .fill(isMine ? AnyShapeStyle(Self.quoteWell) : AnyShapeStyle(.quaternary))
                     }
             }
-            MessageText(
-                content: message.content,
-                mentionNames: mentionNames,
-                highlight: highlight,
-                isMine: isMine
-            )
-            .font(.subheadline)
-            .foregroundStyle(isMine ? theme.onAccent : Color.primary)
+            if let requestID = message.paymentRequestID {
+                PaymentRequestCard(
+                    requestID: requestID, fallbackText: message.content, me: me, isMine: isMine
+                )
+            } else {
+                MessageText(
+                    content: message.content,
+                    mentionNames: mentionNames,
+                    highlight: highlight,
+                    isMine: isMine
+                )
+                .font(.subheadline)
+                .foregroundStyle(isMine ? theme.onAccent : Color.primary)
+            }
         }
     }
 
