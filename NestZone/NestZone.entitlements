@@ -11,6 +11,10 @@
 		<string>applinks:nestzone.walhallaa.com</string>
 		<string>applinks:nestzone-convex-api.walhallaa.com</string>
 	</array>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.walhallaa.NestZone</string>
+	</array>
 	<key>aps-environment</key>
 	<string>development</string>
 </dict>

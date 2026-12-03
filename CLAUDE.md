@@ -466,6 +466,36 @@ before changing anything here.
   only and never sells. What isn't drawn yet is sketched as its emoji
   (`Species.art`, `DecorItem.isDrawn`) until the art pass.
 
+## Widgets and Live Activities
+
+`NestZoneWidgets/` is the widget extension (`com.walhallaa.NestZone.Widgets`,
+embedded in the app, same team and automatic signing). `NestZoneShared/` is
+compiled into **both** targets and must stay free of TCA and of anything from
+the app's design system: the activity's attributes, its intents, the channel
+the buttons use, `CookingAccent` (the five themes' accent by value, copied from
+`Palette`; change both together) and `CookingActivity.xcstrings`. The extension
+cannot see `L10n`, so its words are `CookingActivityText` over that catalog
+(same rules: no literals, Turkish written as Turkish), each built for the
+locale the activity carries (`CookingActivityAttributes.localeID`), because
+the in-app language picker is invisible to it. Both entitlements carry
+`group.com.walhallaa.NestZone` (unused until the home-screen widgets).
+
+- **The cooking Live Activity** (free) mirrors cooking mode
+  (`CookingActivityClient`, `RecipeDetailFeature`): it starts when cooking
+  opens, updates when a step or timer changes (never per tick: clocks are
+  `Text(timerInterval:)` and `ProgressView(timerInterval:)`, drawn by the
+  system), finishes with "Enjoy your meal!" and goes after five minutes, and
+  ends at once when the cook leaves unfinished. One at a time; any left by a
+  killed run end at launch. The nearest timer's `endsAt` is the `staleDate`,
+  so it redraws as "Time's up" while the app sleeps.
+- **Its buttons** (`LiveActivityIntent`: next step, +1 min, stop) run in the
+  app process and only post a `CookingCommand` to `CookingActivityChannel`;
+  the feature turns it into the action the screen already has, so the screen
+  and the activity cannot disagree. With nobody listening (the app was killed)
+  the intent ends the activity instead.
+- Never add a new target's membership by hand-editing the group lists: both
+  folders are file-system synchronized, so a new file in them is in the build.
+
 ## Shipping a change
 
 ```bash

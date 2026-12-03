@@ -168,8 +168,12 @@ public struct RecipeDetailFeature: Sendable {
         case timerTicked
         /// The app came back to the front: re-read the clock.
         case sceneBecameActive
+        /// +1 minute on the timer (or a fresh minute if it has rung).
+        case timerExtended
         case timerStopped
         case timerFinished
+        /// A button on the lock screen or in the Dynamic Island.
+        case liveActivityCommand(CookingCommand)
         case shoppingUpdated([ShoppingItem])
         case mealsUpdated([MealPlan])
         case presenceUpdated(PresenceRange)
@@ -196,7 +200,7 @@ public struct RecipeDetailFeature: Sendable {
         }
     }
 
-    private enum CancelID { case timer, addConfirmation, shopping, meals, presence }
+    private enum CancelID { case timer, addConfirmation, shopping, meals, presence, activityCommands }
 
     @Dependency(\.recipes) var recipes
     @Dependency(\.shopping) var shopping
@@ -206,6 +210,9 @@ public struct RecipeDetailFeature: Sendable {
     @Dependency(\.continuousClock) var clock
     @Dependency(\.date) var date
     @Dependency(\.push) var push
+    @Dependency(\.cookingActivity) var cookingActivity
+    @Shared(.theme) var theme
+    @Shared(.language) var language
 
     public init() {}
 
@@ -291,7 +298,23 @@ public struct RecipeDetailFeature: Sendable {
                 state.isCooking = true
                 state.isDone = false
                 state.step = 0
-                return .none
+                let attributes = CookingActivityAttributes(
+                    recipeTitle: state.recipe.title,
+                    themeID: theme.rawValue,
+                    localeID: language.explicitLocale?.identifier
+                )
+                let content = state.cookingActivityState
+                return .merge(
+                    .run { _ in await cookingActivity.start(attributes, content) },
+                    // The activity's buttons come back as actions, so the
+                    // screen and the activity never disagree.
+                    .run { send in
+                        for await command in cookingActivity.commands() {
+                            await send(.liveActivityCommand(command))
+                        }
+                    }
+                    .cancellable(id: CancelID.activityCommands, cancelInFlight: true)
+                )
 
             // Tonight is one row per home per day, so this replaces whatever
             // was decided rather than adding to it.
@@ -380,12 +403,19 @@ public struct RecipeDetailFeature: Sendable {
                 return .none
 
             case .alert(.presented(.confirmQuit)), .quitConfirmed, .finishDismissed:
+                // A finished cook's activity is already ending on its own
+                // (`finishTapped`); one left unfinished goes at once.
+                let finished = state.isDone
                 state.isCooking = false
                 state.isDone = false
                 state.timer = StepTimer()
                 return .merge(
                     .cancel(id: CancelID.timer),
-                    .run { _ in await push.cancelTimer() }
+                    .cancel(id: CancelID.activityCommands),
+                    .run { _ in
+                        await push.cancelTimer()
+                        if !finished { await cookingActivity.end() }
+                    }
                 )
 
             // The timer is not reset: it follows the cook to the next step as
@@ -393,7 +423,7 @@ public struct RecipeDetailFeature: Sendable {
             // the cook has moved on to.
             case let .stepChanged(step):
                 state.step = max(0, min(step, max(state.recipe.steps.count - 1, 0)))
-                return .none
+                return syncActivity(state)
 
             case .nextStepTapped:
                 guard !state.isLastStep else { return .send(.finishTapped) }
@@ -405,7 +435,22 @@ public struct RecipeDetailFeature: Sendable {
 
             case .finishTapped:
                 state.isDone = true
-                return .none
+                let content = state.cookingActivityState
+                return .merge(
+                    .cancel(id: CancelID.activityCommands),
+                    .run { _ in await cookingActivity.finish(content) }
+                )
+
+            // A button outside the app. Each is the action the screen has
+            // already: the same rules, the same haptics, the same activity
+            // update.
+            case let .liveActivityCommand(command):
+                guard state.isCooking, !state.isDone else { return .none }
+                switch command {
+                case .nextStep: return .send(.nextStepTapped)
+                case .addMinute: return .send(.timerExtended)
+                case .stopTimer: return .send(.timerStopped)
+                }
 
             case let .timerRequested(seconds):
                 guard seconds > 0 else { return .none }
@@ -418,6 +463,8 @@ public struct RecipeDetailFeature: Sendable {
                 state.timer.endsAt = date.now.addingTimeInterval(TimeInterval(seconds))
                 state.timer.step = state.step
                 return .merge(
+                    syncActivity(state),
+
                     // The on-screen countdown.
                     .run { send in
                         for await _ in clock.timer(interval: .seconds(1)) {
@@ -446,10 +493,31 @@ public struct RecipeDetailFeature: Sendable {
                     .send(.timerFinished)
                 )
 
+            // The ticker reads `endsAt`, so moving it is all the screen
+            // needs; the notification is the one thing that has to be told.
+            case .timerExtended:
+                // A timer that has rung (or rings this instant) is a fresh
+                // minute, not an extension of the past.
+                guard state.timer.isRunning, let endsAt = state.timer.endsAt, endsAt > date.now else {
+                    return .send(.timerRequested(seconds: 60))
+                }
+                let newEnd = max(endsAt, date.now).addingTimeInterval(60)
+                state.timer.endsAt = newEnd
+                state.timer.totalSeconds += 60
+                state.timer.remainingSeconds = max(0, Int(ceil(newEnd.timeIntervalSince(date.now))))
+                return .merge(
+                    syncActivity(state),
+                    .run { [seconds = state.timer.remainingSeconds, step = state.currentStepText] _ in
+                        guard await push.requestAuthorization() else { return }
+                        await push.scheduleTimer(seconds, step)
+                    }
+                )
+
             case .timerStopped:
                 state.timer = StepTimer()
                 return .merge(
                     .cancel(id: CancelID.timer),
+                    syncActivity(state),
                     .run { _ in await push.cancelTimer() }
                 )
 
@@ -457,7 +525,10 @@ public struct RecipeDetailFeature: Sendable {
             // The notification already fired if we were backgrounded; clear
             // it so a returning cook does not see a stale banner.
             case .timerFinished:
-                return .run { _ in await push.cancelTimer() }
+                return .merge(
+                    syncActivity(state),
+                    .run { _ in await push.cancelTimer() }
+                )
 
             case .saveToHomeTapped:
                 guard state.canSaveToHome, !state.isSaving else { return .none }
@@ -498,7 +569,10 @@ public struct RecipeDetailFeature: Sendable {
             // The recipe is gone: close its screen, wherever it was opened from.
             case .deleted:
                 state.isSaving = false
-                return .run { _ in await dismiss() }
+                return .run { [wasCooking = state.isCooking] _ in
+                    if wasCooking { await cookingActivity.end() }
+                    await dismiss()
+                }
 
             // Every one of these paths used to reset its flag and return, which
             // is why a rejected write looked exactly like a button that did
@@ -516,6 +590,15 @@ public struct RecipeDetailFeature: Sendable {
             }
         }
         .ifLet(\.$alert, action: \.alert)
+    }
+
+    /// Tells the cooking Live Activity what the screen now shows. Called when a
+    /// step or a timer changes, never per tick: the clocks on the activity are
+    /// the system's.
+    private func syncActivity(_ state: State) -> Effect<Action> {
+        guard state.isCooking, !state.isDone else { return .none }
+        let content = state.cookingActivityState
+        return .run { _ in await cookingActivity.update(content) }
     }
 
     /// Tonight's dinner starts at the number of plates the house asked for,
@@ -536,6 +619,31 @@ public struct RecipeDetailFeature: Sendable {
 extension RecipeDetailFeature.State {
     var currentStepText: String {
         recipe.steps.indices.contains(step) ? recipe.steps[step] : ""
+    }
+
+    /// What the lock screen and the Dynamic Island show of this cook. The one
+    /// timer the screen has is the activity's only one; the activity can carry
+    /// two when the screen does.
+    var cookingActivityState: CookingActivityAttributes.ContentState {
+        let timers: [CookingTimer] = if timer.isActive, let endsAt = timer.endsAt {
+            [
+                CookingTimer(
+                    id: "step-\(timer.step)",
+                    label: String(localized: CookingActivityText.timerStep(timer.step + 1, L10n.locale)),
+                    endsAt: endsAt,
+                    total: TimeInterval(timer.totalSeconds)
+                )
+            ]
+        } else {
+            []
+        }
+        return CookingActivityAttributes.ContentState(
+            step: step,
+            stepCount: recipe.steps.count,
+            stepText: CookingActivityAttributes.ContentState.shortened(currentStepText),
+            timers: timers,
+            isFinished: isDone
+        )
     }
 }
 

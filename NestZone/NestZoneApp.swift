@@ -93,6 +93,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         // Before launch ends, or iOS refuses the handler.
         CalendarBackgroundSync.register()
+        // A cook cannot be under way at launch: an activity from a run that
+        // was killed mid-cook would only show buttons that do nothing.
+        Task { await CookingActivityController.shared.end() }
         return true
     }
 
