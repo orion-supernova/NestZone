@@ -128,6 +128,9 @@ public struct RecipeDetailFeature: Sendable {
         public var totalSeconds: Int = 0
         public var remainingSeconds: Int = 0
         public var isRunning = false
+        /// When it rings. The countdown is read off this, not counted down by
+        /// ticks, so a lock screen or a suspended app cannot make it late.
+        public var endsAt: Date?
         /// The step it was started on, so the pill can say so.
         public var step = 0
 
@@ -163,6 +166,8 @@ public struct RecipeDetailFeature: Sendable {
         case finishDismissed
         case timerRequested(seconds: Int)
         case timerTicked
+        /// The app came back to the front: re-read the clock.
+        case sceneBecameActive
         case timerStopped
         case timerFinished
         case shoppingUpdated([ShoppingItem])
@@ -199,6 +204,7 @@ public struct RecipeDetailFeature: Sendable {
     @Dependency(\.calendarPlus) var calendarPlus
     @Dependency(\.dismiss) var dismiss
     @Dependency(\.continuousClock) var clock
+    @Dependency(\.date) var date
     @Dependency(\.push) var push
 
     public init() {}
@@ -409,6 +415,7 @@ public struct RecipeDetailFeature: Sendable {
                 state.timer.totalSeconds = seconds
                 state.timer.remainingSeconds = seconds
                 state.timer.isRunning = true
+                state.timer.endsAt = date.now.addingTimeInterval(TimeInterval(seconds))
                 state.timer.step = state.step
                 return .merge(
                     // The on-screen countdown.
@@ -428,9 +435,9 @@ public struct RecipeDetailFeature: Sendable {
                     }
                 )
 
-            case .timerTicked:
-                guard state.timer.isRunning else { return .none }
-                state.timer.remainingSeconds -= 1
+            case .timerTicked, .sceneBecameActive:
+                guard state.timer.isRunning, let endsAt = state.timer.endsAt else { return .none }
+                state.timer.remainingSeconds = max(0, Int(ceil(endsAt.timeIntervalSince(date.now))))
                 guard state.timer.remainingSeconds <= 0 else { return .none }
                 state.timer.remainingSeconds = 0
                 state.timer.isRunning = false

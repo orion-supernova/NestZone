@@ -37,6 +37,7 @@ struct RecipeBrowserSheet: View {
             }
         }
         .task { await store.send(.task).finish() }
+        .onDisappear { store.send(.readCancelled) }
         .alert($store.scope(state: \.alert, action: \.alert))
         .hostedSheet(item: $store.scope(state: \.compose, action: \.compose)) { ComposeRecipeSheet(store: $0) }
     }

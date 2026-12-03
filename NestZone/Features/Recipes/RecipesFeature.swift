@@ -50,6 +50,8 @@ public struct RecipesFeature: Sendable {
         /// The strip as drawn: built when `week` changes, so a day's name is
         /// never formatted in a `body`.
         var weekDays: [WeekDay] = []
+        /// The local day (`YYYY-MM-DD`) the week's subscription was built for.
+        var weekAnchor = ""
         public var isShoppingWeek = false
         /// What "Add the week's ingredients" just did, shown for a moment.
         public var weekShopped: WeekShopResult?
@@ -166,6 +168,8 @@ public struct RecipesFeature: Sendable {
         /// "Find on the web": the recipe browser. Browsing is free.
         case findOnWebTapped
         case weekUpdated([MealPlan])
+        /// Midnight passed, or the app came back: is the strip still today's?
+        case dayMayHaveChanged
         case weekDayTapped(String)
         case shopWeekTapped
         case weekShopped(WeekShopResult)
@@ -212,6 +216,24 @@ public struct RecipesFeature: Sendable {
 
     public init() {}
 
+    /// The week's live read, from today, remembering which day that was.
+    private func weekEffect(_ state: inout State) -> Effect<Action> {
+        let today = Date()
+        state.weekAnchor = MealDate.key(today)
+        let last = Calendar.current.date(byAdding: .day, value: 6, to: today) ?? today
+        return .run { [homeID = state.homeID] send in
+            for try await plans in calendarPlus.mealsRange(
+                homeID, MealDate.key(today), MealDate.key(last)
+            ) {
+                await send(.weekUpdated(plans))
+            }
+        } catch: { _, _ in
+            // An empty week is the normal case, and a failed read
+            // reads the same way.
+        }
+        .cancellable(id: CancelID.week, cancelInFlight: true)
+    }
+
     public var body: some ReducerOf<Self> {
         BindingReducer()
 
@@ -235,25 +257,20 @@ public struct RecipesFeature: Sendable {
                     // Dinner Plus's week. A read, free for everyone: a free
                     // house sees what is planned, and asks for Plus only to
                     // plan past tomorrow.
-                    .run { [homeID = state.homeID] send in
-                        let today = Date()
-                        let last = Calendar.current.date(byAdding: .day, value: 6, to: today) ?? today
-                        for try await plans in calendarPlus.mealsRange(
-                            homeID, MealDate.key(today), MealDate.key(last)
-                        ) {
-                            await send(.weekUpdated(plans))
-                        }
-                    } catch: { _, _ in
-                        // An empty week is the normal case, and a failed read
-                        // reads the same way.
-                    }
-                    .cancellable(id: CancelID.week, cancelInFlight: true)
+                    weekEffect(&state)
                 )
 
             case let .weekUpdated(plans):
                 state.week = plans
                 state.weekDays = WeekDay.week(from: plans)
                 return .none
+
+            // Labels, data and the free/locked cutoff all follow the day the
+            // subscription was built for, so a new day rebuilds all three.
+            case .dayMayHaveChanged:
+                guard !state.weekAnchor.isEmpty, MealDate.key(Date()) != state.weekAnchor else { return .none }
+                state.weekDays = WeekDay.week(from: state.week)
+                return weekEffect(&state)
 
             case let .weekDayTapped(key):
                 // Tonight and tomorrow are free; a day further out is Plus.

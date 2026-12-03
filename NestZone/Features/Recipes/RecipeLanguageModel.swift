@@ -42,12 +42,12 @@ enum RecipeLanguageModel {
     reword anything. If the page is not one recipe, answer isRecipe false.
     """
 
-    static func read(text: String, pageURL: String, siteName: String?) async -> RecipeDraft? {
+    static func read(text: String, pageURL: String, siteName: String?) async throws -> RecipeDraft? {
         if #available(iOS 27.0, *) {
             let cloud = PrivateCloudComputeLanguageModel()
             if cloud.isAvailable {
                 let session = LanguageModelSession(model: cloud, instructions: instructions)
-                if let page = await respond(session, RecipePageReader.focus(text, limit: 24_000)) {
+                if let page = try await respond(session, RecipePageReader.focus(text, limit: 24_000)) {
                     return draft(page, pageURL: pageURL, siteName: siteName)
                 }
             }
@@ -55,14 +55,16 @@ enum RecipeLanguageModel {
         let model = SystemLanguageModel.default
         guard model.availability == .available else { return nil }
         let session = LanguageModelSession(model: model, instructions: instructions)
-        guard let page = await respond(session, RecipePageReader.focus(text, limit: 5_500)) else { return nil }
+        guard let page = try await respond(session, RecipePageReader.focus(text, limit: 5_500)) else { return nil }
         return draft(page, pageURL: pageURL, siteName: siteName)
     }
 
-    private static func respond(_ session: LanguageModelSession, _ text: String) async -> GeneratedRecipePage? {
+    private static func respond(_ session: LanguageModelSession, _ text: String) async throws -> GeneratedRecipePage? {
         do {
             let response = try await session.respond(to: "Page text:\n\(text)", generating: GeneratedRecipePage.self)
             return response.content
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             // A refusal, a window too small or a model that went away: all
             // read as "this did not work", and the caller moves on.

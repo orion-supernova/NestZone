@@ -72,6 +72,7 @@ public struct RecipePageSnapshot: Equatable, Sendable {
             text: (object["text"] as? String) ?? "",
             siteName: (object["siteName"] as? String).flatMap { $0.isEmpty ? nil : $0 },
             image: (object["image"] as? String).flatMap { URL(string: $0) }
+                .flatMap { $0.scheme?.lowercased() == "https" && $0.host() != nil ? $0 : nil }
         )
     }
 }
@@ -92,11 +93,11 @@ enum RecipePageReader {
     /// A draft read by the language model, or nil when there is none on this
     /// phone (Apple Intelligence off, an unsupported device or language), the
     /// page is not one recipe, or the model refused.
-    static func generated(_ page: RecipePageSnapshot, siteName: String?) async -> RecipeDraft? {
+    static func generated(_ page: RecipePageSnapshot, siteName: String?) async throws -> RecipeDraft? {
         guard #available(iOS 26.0, *) else { return nil }
         let text = page.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count > 200 else { return nil }
-        guard let draft = await RecipeLanguageModel.read(
+        guard let draft = try await RecipeLanguageModel.read(
             text: text, pageURL: page.url, siteName: siteName ?? page.siteName
         ) else { return nil }
         var result = draft

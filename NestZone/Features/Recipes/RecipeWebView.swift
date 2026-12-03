@@ -19,8 +19,20 @@ final class RecipeWebController {
     /// The page in front of the person, read by `RecipePageSnapshot.script`.
     func snapshot() async -> RecipePageSnapshot? {
         guard let webView else { return nil }
-        let result = try? await webView.evaluateJavaScript(RecipePageSnapshot.script)
-        return RecipePageSnapshot(json: result)
+        // The page's own scripts live in the page world; this one runs in the
+        // app's, so a page cannot see it or forge what it returns.
+        // Ten seconds at most, so a page that never answers cannot leave the
+        // button spinning.
+        let result = try? await Deadline.run(.seconds(10)) { @MainActor in
+            try await webView.evaluateJavaScript(
+                RecipePageSnapshot.script, in: nil, contentWorld: .defaultClient
+            ) as? String
+        }
+        guard var snapshot = RecipePageSnapshot(json: result) else { return nil }
+        // The address is the web view's, never the page's own claim.
+        guard let current = webView.url else { return nil }
+        snapshot.url = current.absoluteString
+        return snapshot
     }
 }
 
@@ -126,31 +138,34 @@ struct RecipeWebView: UIViewRepresentable {
             let frame = navigationAction.targetFrame
 
             // A new window (`target="_blank"`, `window.open`).
+            let linked = navigationAction.navigationType == .linkActivated
             if frame == nil {
-                route(url, in: webView)
+                route(url, in: webView, linked: linked)
                 return .cancel
             }
             if url.scheme?.lowercased() == "about" { return .allow }
             if RecipeSiteRules.allows(url, domains: domains) { return .allow }
             // A frame on another domain is an ad or an embed: refused, and
             // not worth sending anybody to Safari for.
-            if frame?.isMainFrame == true { openOutside(url) }
+            if frame?.isMainFrame == true, linked { openOutside(url) }
             return .cancel
         }
 
         /// A link that wants its own window: here if it is a recipe site's,
         /// Safari if not.
-        private func route(_ url: URL, in webView: WKWebView) {
+        private func route(_ url: URL, in webView: WKWebView, linked: Bool) {
             if RecipeSiteRules.allows(url, domains: domains) {
                 webView.load(URLRequest(url: url))
-            } else {
+            } else if linked {
                 openOutside(url)
             }
         }
 
+        /// Only a link the person tapped, and only to the web or a mail
+        /// address: a script or a redirect never opens Safari or another app.
         private func openOutside(_ url: URL) {
             guard let scheme = url.scheme?.lowercased(),
-                  !["about", "javascript", "data", "blob", "file"].contains(scheme) else { return }
+                  ["http", "https", "mailto"].contains(scheme) else { return }
             UIApplication.shared.open(url)
         }
 
@@ -162,7 +177,9 @@ struct RecipeWebView: UIViewRepresentable {
             for navigationAction: WKNavigationAction,
             windowFeatures: WKWindowFeatures
         ) -> WKWebView? {
-            if let url = navigationAction.request.url { route(url, in: webView) }
+            if let url = navigationAction.request.url {
+                route(url, in: webView, linked: navigationAction.navigationType == .linkActivated)
+            }
             return nil
         }
 

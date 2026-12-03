@@ -90,13 +90,14 @@ struct RecipeDetailView: View {
         ZStack(alignment: .bottomLeading) {
             RecipeArt(recipe: store.recipe, size: CGSize(width: 430, height: heroHeight))
                 .frame(height: heroHeight)
-                .visualEffect { content, proxy in
+                .visualEffect { [reduceMotion] content, proxy in
+                    // Reduce Motion: the picture scrolls with the page, no travel or stretch.
                     // Half the speed of the page on the way up; held to the top
                     // and stretched when pulled down.
                     let minY = proxy.frame(in: .scrollView(axis: .vertical)).minY
                     return content
-                        .offset(y: minY < 0 ? -minY * 0.5 : 0)
-                        .scaleEffect(minY > 0 ? 1 + minY / 400 : 1, anchor: .bottom)
+                        .offset(y: !reduceMotion && minY < 0 ? -minY * 0.5 : 0)
+                        .scaleEffect(!reduceMotion && minY > 0 ? 1 + minY / 400 : 1, anchor: .bottom)
                 }
 
             Rectangle().fill(RecipeChrome.scrim).frame(height: 190).allowsHitTesting(false)

@@ -14,6 +14,7 @@ struct RecipeCookingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// "The screen stays on", said once and then gone.
     @State private var showsAwake = true
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -68,6 +69,9 @@ struct RecipeCookingView: View {
         .persistentSystemOverlays(.hidden)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { store.send(.sceneBecameActive) }
+        }
         .sensoryFeedback(.selection, trigger: store.step)
         .sensoryFeedback(.warning, trigger: store.timer.isFinished) { _, finished in finished }
         .sensoryFeedback(.success, trigger: store.isDone) { _, done in done }
@@ -310,11 +314,15 @@ private struct StepPager: View {
 private struct StepText: View {
     let onTimer: (Int) -> Void
     let size: CGFloat
+    let text: String
+    let tint: Color
     @State private var attributed: AttributedString
 
     init(text: String, tint: Color, size: CGFloat, onTimer: @escaping (Int) -> Void) {
         self.onTimer = onTimer
         self.size = size
+        self.text = text
+        self.tint = tint
         _attributed = State(initialValue: StepTimes.attributed(text, tint: tint))
     }
 
@@ -323,6 +331,8 @@ private struct StepText: View {
             .font(.system(size: size, weight: .semibold, design: .rounded))
             .lineSpacing(4)
             .multilineTextAlignment(.leading)
+            // Rebuilt only when the words (or the tint) change, never per frame.
+            .onChange(of: text) { attributed = StepTimes.attributed(text, tint: tint) }
             .environment(\.openURL, OpenURLAction { url in
                 guard let seconds = StepTimes.seconds(from: url) else { return .systemAction }
                 onTimer(seconds)

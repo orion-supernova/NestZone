@@ -57,6 +57,8 @@ public struct RecipeBrowserFeature: Sendable {
         /// "Add to our recipes" was tapped and the page is being read.
         case readStarted
         case pageRead(RecipePageSnapshot?)
+        /// The screen went away while a page was being read.
+        case readCancelled
         case recipeRead(RecipeDraft)
         case readFailed(AppError)
         case noticeDismissed
@@ -75,7 +77,7 @@ public struct RecipeBrowserFeature: Sendable {
         }
     }
 
-    private enum CancelID { case sites }
+    private enum CancelID { case sites, read }
 
     @Dependency(\.recipeSites) var recipeSites
     @Dependency(\.calendarPlus) var calendarPlus
@@ -118,7 +120,8 @@ public struct RecipeBrowserFeature: Sendable {
             case .backToSitesTapped:
                 state.open = nil
                 state.notice = nil
-                return .none
+                state.isReading = false
+                return .cancel(id: CancelID.read)
 
             case .addSiteTapped:
                 guard state.canAddSite else { return .none }
@@ -171,13 +174,26 @@ public struct RecipeBrowserFeature: Sendable {
                 return .none
 
             case let .pageRead(page):
-                guard let page else {
+                // A snapshot that arrives after the person left the page, or
+                // closed the browser, is not read.
+                guard state.isReading else { return .none }
+                guard var page else {
                     state.isReading = false
                     state.notice = .noRecipe
                     return .none
                 }
+                // The page must still be on a recipe site: its address is the
+                // web view's, checked here before it is a source or is sent
+                // to the server.
+                guard let pageURL = URL(string: page.url),
+                      RecipeSiteRules.allows(pageURL, domains: state.allowedDomains) else {
+                    state.isReading = false
+                    state.notice = .noRecipe
+                    return .none
+                }
+                page.url = pageURL.absoluteString
                 let siteName = state.open?.name
-                return .run { [homeID = state.homeID] send in
+                return .run { [page, homeID = state.homeID] send in
                     // The page's own data, exact and instant.
                     if let draft = RecipePageReader.structured(page, siteName: siteName) {
                         await send(.recipeRead(draft))
@@ -185,11 +201,12 @@ public struct RecipeBrowserFeature: Sendable {
                     }
                     // Then Apple's model, on the page's text, when this phone
                     // has one.
-                    if let draft = await RecipePageReader.generated(page, siteName: siteName) {
+                    if let draft = try await RecipePageReader.generated(page, siteName: siteName) {
                         await send(.recipeRead(draft))
                         return
                     }
                     // Last, the server, which fetches the page itself.
+                    try Task.checkCancellation()
                     let imported = try await calendarPlus.importRecipe(homeID, page.url)
                     var draft = RecipeDraft(imported, sourceName: siteName)
                     if draft.sourceURL.isEmpty { draft.sourceURL = page.url }
@@ -199,8 +216,10 @@ public struct RecipeBrowserFeature: Sendable {
                     }
                     await send(.recipeRead(draft))
                 } catch: { error, send in
+                    if error is CancellationError { return }
                     await send(.readFailed(AppError(error)))
                 }
+                .cancellable(id: CancelID.read, cancelInFlight: true)
 
             case let .recipeRead(draft):
                 state.isReading = false
@@ -222,7 +241,12 @@ public struct RecipeBrowserFeature: Sendable {
                 return .none
 
             case .closeTapped:
-                return .send(.delegate(.close))
+                state.isReading = false
+                return .merge(.cancel(id: CancelID.read), .send(.delegate(.close)))
+
+            case .readCancelled:
+                state.isReading = false
+                return .cancel(id: CancelID.read)
 
             case let .failed(error):
                 state.isAdding = false

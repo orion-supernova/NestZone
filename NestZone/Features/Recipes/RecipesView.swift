@@ -5,6 +5,7 @@ public struct RecipesView: View {
     @Bindable var store: StoreOf<RecipesFeature>
 
     @Environment(\.theme) private var theme
+    @Environment(\.scenePhase) private var scenePhase
 
     public init(store: StoreOf<RecipesFeature>) {
         self.store = store
@@ -36,6 +37,12 @@ public struct RecipesView: View {
             // After the toolbar so the search is first in the bar, the add last.
             .segmentSearchable(text: $store.searchText, prompt: Text(L10n.commonSearch))
             .task { await store.send(.task).finish() }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+                store.send(.dayMayHaveChanged)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { store.send(.dayMayHaveChanged) }
+            }
             .hostedSheet(
                 item: $store.scope(state: \.destination?.compose, action: \.destination.compose)
             ) { ComposeRecipeSheet(store: $0) }
