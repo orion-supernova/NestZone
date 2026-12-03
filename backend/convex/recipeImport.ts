@@ -148,7 +148,7 @@ function safeLookup(hostname: string, options: any, callback: any): void {
 }
 
 /** A URL this will fetch, or a refusal. Run on the link and on every redirect. */
-function fenced(raw: string): URL {
+export function fenced(raw: string): URL {
   let url: URL;
   try {
     url = new URL(raw);
@@ -278,9 +278,16 @@ function fetchOnce(url: URL, deadline: number): Promise<Hop> {
   });
 }
 
-/** The page at `start`, following up to three redirects, each one fenced. */
-async function fetchPage(start: URL): Promise<{ url: URL; html: string }> {
-  const deadline = Date.now() + TIMEOUT_MS;
+/**
+ * The page at `start`, following up to three redirects, each one fenced.
+ * `deadline` (epoch ms) lets a caller fetching several pages share one budget
+ * (`recipeSitesNode.ts`); it is never later than ten seconds from now.
+ */
+export async function fetchPage(
+  start: URL,
+  deadline: number = Date.now() + TIMEOUT_MS,
+): Promise<{ url: URL; html: string }> {
+  deadline = Math.min(deadline, Date.now() + TIMEOUT_MS);
   let url = start;
   for (let hop = 0; ; hop++) {
     let result: Hop;
@@ -665,6 +672,82 @@ function readRecipe(page: string, base: URL): Draft {
     };
   }
   throw fail("IMPORT_NO_RECIPE", "none on the page");
+}
+
+// MARK: - Reading a site (recipeSitesNode.ts)
+
+/**
+ * Whether a page carries a schema.org Recipe: JSON-LD anywhere in its first
+ * megabyte, or microdata (`itemtype=".../Recipe"`). Unlike `readRecipe`, an
+ * OpenGraph title alone is not a recipe.
+ */
+export function pageHasRecipe(page: string): boolean {
+  const html = page.slice(0, MAX_PARSE);
+  const deadline = Date.now() + PARSE_BUDGET_MS;
+  for (const block of jsonLdBlocks(html, deadline)) {
+    if (findRecipe(parseJsonLd(block))) return true;
+  }
+  return /itemtype\s*=\s*["']?https?:\/\/schema\.org\/Recipe\b/i.test(html);
+}
+
+/** A site's own name: `og:site_name`, else `application-name`, else `<title>`. */
+export function siteNameOf(page: string): string | undefined {
+  const html = page.slice(0, MAX_PARSE);
+  const deadline = Date.now() + PARSE_BUDGET_MS;
+  const meta = metaTags(html, deadline);
+  const name =
+    plain(meta.get("og:site_name"), 80) ||
+    plain(meta.get("application-name"), 80) ||
+    plain(titleOf(html, deadline), 80);
+  return name || undefined;
+}
+
+/** Path words that say "this is a recipe page" in the languages the app speaks, and a few more. */
+const RECIPE_PATH =
+  /(^|[/_.-])(recipes?|recept|recepten|tarif|tarifi|tarifler|rezept|rezepte|ricett[ae]|recetas?|recettes?|oppskrift(er)?|opskrift(er)?|resepti)([/_.-]|$)/i;
+
+/**
+ * Up to `limit` links on the page that stay on `sameSite` (a host test) and
+ * look like a single recipe: a recipe word in the path and something after it
+ * (a slug), never the page itself. Ordered as they appear.
+ */
+export function recipeLinks(
+  page: string,
+  base: URL,
+  sameSite: (host: string) => boolean,
+  limit: number,
+): URL[] {
+  const html = page.slice(0, MAX_PARSE);
+  const deadline = Date.now() + PARSE_BUDGET_MS;
+  const out: URL[] = [];
+  const seen = new Set<string>([base.toString()]);
+  for (const tag of startTags(html, "a", deadline)) {
+    if (out.length >= limit) break;
+    const href = attributes(tag.attrs).get("href");
+    const resolved = absolute(href, base);
+    if (!resolved) continue;
+    let url: URL;
+    try {
+      url = new URL(resolved);
+    } catch {
+      continue;
+    }
+    url.hash = "";
+    const key = url.toString();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (!sameSite(url.hostname.toLowerCase())) continue;
+    const path = url.pathname;
+    const segments = path.split("/").filter((s) => s.length > 0);
+    // A recipe word plus at least one more segment, or a slug carrying the
+    // word ("/tavuk-sote-tarifi"), but not the bare index ("/recipes/").
+    const slugged =
+      segments.length >= 2 ||
+      (segments.length === 1 && segments[0].length > 12);
+    if (!slugged || !RECIPE_PATH.test(path)) continue;
+    out.push(url);
+  }
+  return out;
 }
 
 // MARK: - The action

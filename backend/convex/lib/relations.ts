@@ -262,14 +262,15 @@ const PURGE_PARENTS = 5;
  * house's links and QR codes (invites.ts); `time_polls` and
  * `dinner_presence` the house's date polls and dinner answers
  * (timePolls.ts, presence.ts); `away` and `home_digests` who is away and
- * which Sunday digests went out (away.ts, digest.ts).
+ * which Sunday digests went out (away.ts, digest.ts); `recipe_sites` the
+ * house's recipe browser sites (recipeSites.ts).
  */
 const HOME_TABLES = [
   "bills", "events", "tasks", "task_completions", "shopping_items",
   "notes", "recipes", "movies", "meal_plans", "expenses", "settlements",
   "budgets", "issue_comments", "home_activity", "activity_reads",
   "calendar_shares", "shared_busy", "home_invites", "time_polls",
-  "dinner_presence", "away", "home_digests",
+  "dinner_presence", "away", "home_digests", "recipe_sites",
 ] as const;
 
 /**

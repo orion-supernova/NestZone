@@ -663,10 +663,40 @@ export default defineSchema({
      * Absent on every recipe written by hand.
      */
     source_url: v.optional(v.string()),
+    /**
+     * Where the recipe came from (`recipes:create`'s `origin`): written by
+     * the house (`own`), adopted from the bundled Explore shelf (`explore`)
+     * or saved from a web page (`web`, with `source_url` and `source_name`).
+     * Absent on rows written before it existed; readers compute it
+     * (`recipeOrigin`, recipes.ts): `source_url` present is `web`, else `own`.
+     */
+    origin: v.optional(v.union(v.literal("own"), v.literal("explore"), v.literal("web"))),
+    /** The site a `web` recipe came from, by name ("BBC Good Food"). */
+    source_name: v.optional(v.string()),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
   }).index("by_pbId", ["pbId"])
     .index("by_home", ["home_id"]),
+
+  /**
+   * The recipe sites a house added to its in-app recipe browser
+   * (recipeSites.ts), each verified by the server to carry schema.org
+   * recipes. `domain` is the exact host, lowercased, with only a leading `www.` dropped
+   * (lib/recipeSites.ts); the browser allows it and its subdomains. At most
+   * 30 per house. `added_by` may name somebody who has since left or deleted
+   * their account; readers tolerate it.
+   */
+  recipe_sites: defineTable({
+    home_id: v.id("homes"),
+    domain: v.string(),
+    name: v.string(),
+    start_url: v.string(),
+    added_by: v.id("users"),
+    created: v.number(),
+  })
+    // A house's sites, and one domain in a house (the dedupe);
+    // also `homes:purgeHomeData`.
+    .index("by_home", ["home_id", "domain"]),
 
   // What the household is eating, one row per home per day. The winner of a
   // "what should we cook" round writes one, and so does planning a recipe by
@@ -2147,7 +2177,8 @@ export default defineSchema({
 
   /**
    * How many recipe imports one person started on one UTC day
-   * (`recipeImport:fromUrl`): the rate limit, 30 a day. One counter row per
+   * (`recipeImport:fromUrl`): the rate limit, 30 a day; and, in `site_adds`,
+   * how many recipe sites (`recipeSites:add`, 20 a day). One counter row per
    * person per day, deleted by the daily sweep once the day is past and with
    * the account.
    */
@@ -2155,6 +2186,8 @@ export default defineSchema({
     user_id: v.id("users"),
     day: v.string(),
     count: v.number(),
+    /** Recipe sites this person started adding that day (`recipeSites:add`, 20 a day). */
+    site_adds: v.optional(v.number()),
   })
     .index("by_user_day", ["user_id", "day"])
     .index("by_day", ["day"]),

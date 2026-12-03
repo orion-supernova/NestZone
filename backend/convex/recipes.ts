@@ -4,17 +4,35 @@ import { requireUser, requireHomeMember, requireDocHome } from "./lib/auth";
 import { claimFile } from "./lib/files";
 import { discardHomeFile } from "./lib/moderation";
 import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
+import { requirePro } from "./lib/pro";
 
 const difficulty = v.union(v.literal("easy"), v.literal("medium"), v.literal("hard"));
+
+export type RecipeOrigin = "own" | "explore" | "web";
+
+/**
+ * Where a recipe came from: its stored `origin`, or, for a row written before
+ * the field existed, `web` when it has a `source_url` and `own` otherwise.
+ */
+export function recipeOrigin(recipe: Doc<"recipes">): RecipeOrigin {
+  return recipe.origin ?? (recipe.source_url ? "web" : "own");
+}
+
+/** The read shape: the document, with `origin` always filled in (additive). */
+function withOrigin(recipe: Doc<"recipes">): Doc<"recipes"> & { origin: RecipeOrigin } {
+  return { ...recipe, origin: recipeOrigin(recipe) };
+}
 
 export const listByHome = query({
   args: { homeId: v.id("homes") },
   handler: async (ctx, { homeId }) => {
     await requireHomeMember(ctx, homeId);
-    return await ctx.db
+    const rows = await ctx.db
       .query("recipes")
       .withIndex("by_home", (q) => q.eq("home_id", homeId))
       .collect();
+    return rows.map(withOrigin);
   },
 });
 
@@ -24,7 +42,7 @@ export const get = query({
     const recipe = await ctx.db.get(id);
     if (!recipe) throw new Error("Recipe not found");
     await requireDocHome(ctx, recipe, "Recipe");
-    return recipe;
+    return withOrigin(recipe);
   },
 });
 
@@ -68,11 +86,26 @@ export const create = mutation({
     // The page an imported recipe came from (`recipeImport:fromUrl`), stored
     // as `source_url`. Optional: every earlier build sends none.
     sourceUrl: v.optional(v.string()),
+    // Where it came from (2.1.0): `own`, `explore` or `web`. Absent: `web`
+    // with a source link, `explore` when adopting (`dedupeByTitle`, which
+    // only the Explore paths send), else `own`.
+    origin: v.optional(v.union(v.literal("own"), v.literal("explore"), v.literal("web"))),
+    // The site's name for a `web` recipe ("BBC Good Food"), stored as `source_name`.
+    sourceName: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
-    await requireHomeMember(ctx, args.homeId);
-    const { homeId, dedupeByTitle, sourceUrl, ...rest } = args;
+    const home = await requireHomeMember(ctx, args.homeId);
+    const { homeId, dedupeByTitle, sourceUrl, origin: askedOrigin, sourceName, ...rest } = args;
+    const source = cleanSourceUrl(sourceUrl);
+    const origin: RecipeOrigin =
+      askedOrigin ?? (source ? "web" : dedupeByTitle ? "explore" : "own");
+    // Saving a recipe from the web is Plus (`recipeImport`), like importing
+    // one: a no-op until PRO_ENFORCE. Not counted against the import rate
+    // limit: nothing is fetched here, and a draft from `recipeImport:fromUrl`
+    // was already counted when it was fetched.
+    if (origin === "web" || source) await requirePro(ctx, home, "recipeImport");
+    const name = sourceName?.trim().slice(0, 120) || undefined;
     // Only a file this house uploaded (lib/files.ts).
     if (rest.image) {
       await claimFile(ctx, rest.image, { homeId, userId: user._id, kind: "recipe_image" });
@@ -90,13 +123,15 @@ export const create = mutation({
       // The caller wanted a recipe in this home with this title, and there is
       // one. Handing it back is both the honest answer and the id the caller
       // needs to point a meal plan or a shopping batch at.
-      if (match) return match;
+      if (match) return withOrigin(match);
     }
 
     const now = Date.now();
     const id = await ctx.db.insert("recipes", {
       ...rest,
-      source_url: cleanSourceUrl(sourceUrl),
+      source_url: source,
+      source_name: name,
+      origin,
       home_id: homeId,
       created_by: user._id,
       created: now,
@@ -116,7 +151,8 @@ export const create = mutation({
       topic: "meals",
       link: `recipe:${id}`,
     });
-    return await ctx.db.get(id);
+    const created = await ctx.db.get(id);
+    return created ? withOrigin(created) : null;
   },
 });
 
