@@ -39,6 +39,8 @@ import { anyHomeAllows, proAllows, proEnforced, proRequired, requirePro } from "
 import { noteGrowth } from "./lib/companion";
 import { discardFile } from "./lib/moderation";
 import { claimFiles, claimNewFile } from "./lib/files";
+import { coerceCurrency, insertChore, priorityFor, requireHouseRow } from "./lib/houseRecords";
+import { shoppingChanged } from "./lib/liveNudge";
 
 // ---------------------------------------------------------------------------
 // Vocabulary
@@ -313,6 +315,8 @@ async function record(
     to?: Status;
     photos?: Id<"_storage">[];
     thumbs?: Id<"_storage">[];
+    /** On an "Assigned to …" entry: who, so a page can name them its own way. */
+    assignee?: Id<"users">;
   },
   patch: Record<string, unknown> = {},
 ): Promise<void> {
@@ -326,6 +330,7 @@ async function record(
     from_status: entry.from,
     to_status: entry.to,
     ...(entry.photos?.length ? { photos: entry.photos, photo_thumbs: entry.thumbs } : {}),
+    ...(entry.assignee ? { assignee_id: entry.assignee } : {}),
     created: now,
   });
   // Re-read rather than trust the caller's copy. `update` patches `due_by` and
@@ -628,7 +633,7 @@ export const detail = query({
       photoRefs(ctx, issue.photos),
     ]);
 
-    const [task, event, history] = await Promise.all([
+    const [task, event, history, asset, contact] = await Promise.all([
       issue.task_id ? ctx.db.get(issue.task_id) : Promise.resolve(null),
       issue.event_id ? ctx.db.get(issue.event_id) : Promise.resolve(null),
       // What has gone wrong here before.
@@ -645,6 +650,8 @@ export const detail = query({
         )
         .order("desc")
         .take(CLOSED_WINDOW),
+      issue.asset_id ? ctx.db.get(issue.asset_id) : Promise.resolve(null),
+      issue.contact_id ? ctx.db.get(issue.contact_id) : Promise.resolve(null),
     ]);
 
     const currency = issue.currency ?? expenses[0]?.currency ?? null;
@@ -723,6 +730,29 @@ export const detail = query({
               location: event.location ?? null,
             }
           : null,
+      /** The appliance it is about (2.1.0), if it still exists here. */
+      asset:
+        asset && asset.home_id === issue.home_id
+          ? {
+              _id: asset._id,
+              name: asset.name,
+              kind: asset.kind,
+              brand: asset.brand ?? null,
+              model: asset.model ?? null,
+              warranty_until: asset.warranty_until ?? null,
+            }
+          : null,
+      /** Who is coming to fix it (2.1.0), if they are still in the book. */
+      contact:
+        contact && contact.home_id === issue.home_id
+          ? {
+              _id: contact._id,
+              name: contact.name,
+              role: contact.role,
+              phone: contact.phone ?? null,
+              email: contact.email ?? null,
+            }
+          : null,
       /** Times this exact fault has been settled before, newest first. */
       previously: history
         .filter(
@@ -764,6 +794,10 @@ export const create = mutation({
     warrantyUntil: v.optional(v.number()),
     photos: v.optional(v.array(v.id("_storage"))),
     photoThumbs: v.optional(v.array(v.id("_storage"))),
+    /** The appliance or fixture it is about (assets.ts, 2.1.0). */
+    assetId: v.optional(v.id("home_assets")),
+    /** Who is coming to fix it (contacts.ts, 2.1.0). */
+    contactId: v.optional(v.id("home_contacts")),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
@@ -771,6 +805,8 @@ export const create = mutation({
     // House problems are Plus (lib/pro.ts). Reading, deleting and ticking a
     // linked chore stay free; filing and working one are not.
     await requirePro(ctx, home, "issues");
+    if (args.assetId) await requireHouseRow(ctx, "home_assets", args.assetId, home._id);
+    if (args.contactId) await requireHouseRow(ctx, "home_contacts", args.contactId, home._id);
 
     const title = clean(args.title, 200);
     if (!title) throw new Error("Say what is wrong");
@@ -803,11 +839,13 @@ export const create = mutation({
       due_by: args.dueBy,
       cost_estimate:
         args.costEstimate === undefined ? undefined : requireEstimate(args.costEstimate),
-      currency: args.currency,
+      currency: coerceCurrency(args.currency),
       vendor_name: clean(args.vendorName, 120),
       vendor_phone: clean(args.vendorPhone, 40),
       vendor_url: clean(args.vendorUrl, 500),
       warranty_until: args.warrantyUntil,
+      asset_id: args.assetId,
+      contact_id: args.contactId,
       // Whoever reports it is by definition affected by it, so the count starts
       // at one rather than at nought. A "+1" control that reads 0 next to the
       // person who just filed the report is a control that has to be explained.
@@ -864,6 +902,10 @@ export const update = mutation({
     vendorPhone: v.optional(v.string()),
     vendorUrl: v.optional(v.string()),
     warrantyUntil: v.optional(v.union(v.number(), v.null())),
+    /** `null` detaches the asset; absent leaves it (2.1.0). */
+    assetId: v.optional(v.union(v.id("home_assets"), v.null())),
+    /** `null` detaches the contact; absent leaves it (2.1.0). */
+    contactId: v.optional(v.union(v.id("home_contacts"), v.null())),
   },
   handler: async (ctx, { id, ...fields }) => {
     const user = await requireUser(ctx);
@@ -871,6 +913,8 @@ export const update = mutation({
     if (!issue) throw new Error("Problem not found");
     const home = await requireDocHome(ctx, issue, "Problem");
     await requirePro(ctx, home, "issues");
+    if (fields.assetId) await requireHouseRow(ctx, "home_assets", fields.assetId, home._id);
+    if (fields.contactId) await requireHouseRow(ctx, "home_contacts", fields.contactId, home._id);
 
     const title = fields.title === undefined ? issue.title : clean(fields.title, 200);
     if (fields.title !== undefined && !title) throw new Error("Say what is wrong");
@@ -892,7 +936,8 @@ export const update = mutation({
           : fields.costEstimate === null
             ? undefined
             : requireEstimate(fields.costEstimate),
-      currency: fields.currency ?? issue.currency,
+      currency:
+        fields.currency === undefined ? issue.currency : (coerceCurrency(fields.currency) ?? issue.currency),
       vendor_name:
         fields.vendorName === undefined
           ? issue.vendor_name
@@ -907,6 +952,8 @@ export const update = mutation({
         fields.warrantyUntil === undefined
           ? issue.warranty_until
           : (fields.warrantyUntil ?? undefined),
+      asset_id: fields.assetId === undefined ? issue.asset_id : (fields.assetId ?? undefined),
+      contact_id: fields.contactId === undefined ? issue.contact_id : (fields.contactId ?? undefined),
       // Moving the date opens a new deadline, so the nudge sent for the old one
       // stops counting and the new one is free to fire.
       reminded:
@@ -1062,6 +1109,7 @@ export const assign = mutation({
         body: assignee
           ? `Assigned to ${assignee.name ?? "a member of the household"}`
           : "Unassigned",
+        assignee: assignee?._id,
       },
       { assigned_to: userId },
     );
@@ -1462,29 +1510,19 @@ export const makeChore = mutation({
     const assignee = assignedTo ?? issue.assigned_to;
     if (assignee) await requireMembers(ctx, home, [assignee], "Chore");
 
-    const now = Date.now();
-    const taskId = await ctx.db.insert("tasks", {
-      home_id: issue.home_id,
+    // The same insert `maintenance:makeChore` uses (lib/houseRecords.ts).
+    // Severity is the same statement priority is, in a vocabulary the task
+    // list already speaks. Cosmetic and minor both map to `low`: a task list
+    // with four priorities would be a fourth thing to keep in step.
+    const taskId = await insertChore(ctx, {
+      homeId: issue.home_id,
       title: issue.title ?? "Fix it",
       description: issue.details,
-      created_by: user._id,
-      updated_by: user._id,
-      assigned_to: assignee,
-      is_completed: false,
-      // Severity is the same statement priority is, in a vocabulary the task
-      // list already speaks. Cosmetic and minor both map to `low`: a task list
-      // with four priorities would be a fourth thing to keep in step.
-      priority:
-        issue.severity === "urgent"
-          ? "high"
-          : issue.severity === "major"
-            ? "medium"
-            : "low",
-      type: "maintenance",
-      due_date: dueDate ?? issue.due_by,
-      issue_id: issue._id,
-      created: now,
-      updated: now,
+      createdBy: user._id,
+      assignee,
+      priority: priorityFor(issue.severity),
+      dueDate: dueDate ?? issue.due_by,
+      issueId: issue._id,
     });
 
     await record(
@@ -1545,6 +1583,11 @@ export const scheduleVisit = mutation({
      * without it is the row that trips up whatever reads them next.
      */
     tzOffset: v.optional(v.number()),
+    /**
+     * Who is coming, from the contacts book (2.1.0). Names the problem's
+     * contact and stamps their `last_used_at`. Absent: the problem's own.
+     */
+    contactId: v.optional(v.id("home_contacts")),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
@@ -1556,10 +1599,17 @@ export const scheduleVisit = mutation({
     await requirePro(ctx, home, "issues");
     if (args.endsAt < args.startsAt) throw new Error("The visit ends before it starts");
 
+    const contactId = args.contactId ?? issue.contact_id;
+    const contact = contactId ? await ctx.db.get(contactId) : null;
+    if (args.contactId && (!contact || contact.home_id !== home._id)) {
+      throw new Error("That contact isn't in this home");
+    }
+    const who = contact && contact.home_id === home._id ? contact.name : issue.vendor_name;
+
     const title =
       clean(args.title, 200) ??
-      (issue.vendor_name
-        ? `${issue.vendor_name} · ${issue.title ?? "repair"}`
+      (who
+        ? `${who} · ${issue.title ?? "repair"}`
         : `Repair: ${issue.title ?? "house problem"}`);
 
     const reminders = [...new Set(args.reminders ?? [])]
@@ -1633,6 +1683,7 @@ export const scheduleVisit = mutation({
       },
       {
         event_id: eventId,
+        ...(args.contactId ? { contact_id: args.contactId } : {}),
         // A date in the diary is what "scheduled" means. Anything already
         // further along — being worked on, stuck, fixed — is left where it is.
         ...(statusRank(issue.status) < statusRank("scheduled")
@@ -1640,6 +1691,10 @@ export const scheduleVisit = mutation({
           : {}),
       },
     );
+
+    if (contact && contact.home_id === home._id) {
+      await ctx.db.patch(contact._id, { last_used_at: now });
+    }
 
     await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
       homeId: issue.home_id,
@@ -1717,6 +1772,9 @@ export const addParts = mutation({
         }),
       ),
     );
+
+    // Somebody at the shops sees the parts land (liveActivity.ts).
+    await shoppingChanged(ctx, issue.home_id);
 
     await record(ctx, issue, {
       kind: "link",

@@ -19,6 +19,7 @@ import { Id } from "./_generated/dataModel";
 import { requireHomeMember, requireUser } from "./lib/auth";
 import { requirePro } from "./lib/pro";
 import { awayInRange, awayOn } from "./lib/away";
+import { tonightChanged } from "./lib/liveNudge";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -92,7 +93,11 @@ export const set = mutation({
       .first();
 
     if (args.status === null) {
-      if (existing) await ctx.db.delete(existing._id);
+      if (existing) {
+        await ctx.db.delete(existing._id);
+        // Tonight's Live Activity counts heads (liveActivity.ts).
+        await tonightChanged(ctx, home._id, args.day);
+      }
       return null;
     }
 
@@ -112,6 +117,8 @@ export const set = mutation({
       note,
       updated: now,
     };
+    // Tonight's Live Activity counts heads (liveActivity.ts); coalesced.
+    await tonightChanged(ctx, home._id, args.day);
     if (existing) {
       await ctx.db.patch(existing._id, fields);
       return existing._id;

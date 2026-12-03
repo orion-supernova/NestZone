@@ -9,6 +9,7 @@ import { Doc } from "./_generated/dataModel";
 import { MutationCtx, QueryCtx } from "./_generated/server";
 import { requirePro } from "./lib/pro";
 import { requireChatAllowed } from "./lib/moderation";
+import { liveEnd, movieRoundChanged } from "./lib/liveNudge";
 
 const pollType = v.union(v.literal("movie"), v.literal("recipe"), v.literal("generic"));
 const pollStatus = v.union(v.literal("draft"), v.literal("active"), v.literal("closed"));
@@ -219,6 +220,9 @@ export const vote = mutation({
     if (poll.type === "movie" && moves) {
       await noteGrowth(ctx, poll.home_id, { kind: "poll", id: args.pollId });
     }
+    // Movie night's Live Activities (liveActivity.ts), coalesced. Any new
+    // answer moves "how many are through the deck", a no included.
+    if (!existing || existing.vote !== args.vote) await movieRoundChanged(ctx, poll);
     if (existing) {
       await ctx.db.patch(existing._id, { vote: args.vote, updated: now });
       return existing._id;
@@ -278,6 +282,7 @@ export const unvote = mutation({
       if (existing.vote && poll.type === "movie") {
         await noteGrowth(ctx, poll.home_id, { kind: "poll", id: args.pollId });
       }
+      await movieRoundChanged(ctx, poll);
     }
   },
 });
@@ -317,6 +322,8 @@ export const remove = mutation({
     await requirePollOwner(ctx, poll);
     await refuseCompanionVote(ctx, poll);
     await cascadeDeletePoll(ctx, pollId);
+    // A round that is gone ends its Live Activities.
+    if (poll.type === "movie") await liveEnd(ctx, "movieNight", pollId);
     return { ok: true };
   },
 });
@@ -330,6 +337,7 @@ export const setStatus = mutation({
     // Closing Nestie's vote early is `companion:decide`, which counts it.
     await refuseCompanionVote(ctx, poll);
     await ctx.db.patch(pollId, { status, updated: Date.now() });
+    if (poll.type === "movie" && status === "closed") await liveEnd(ctx, "movieNight", pollId);
     return await ctx.db.get(pollId);
   },
 });

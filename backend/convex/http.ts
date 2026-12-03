@@ -2,7 +2,8 @@ import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { auth } from "./auth";
-import { TOKEN_RE, inviteUrl } from "./lib/invites";
+import { TOKEN_RE, hashToken, inviteUrl } from "./lib/invites";
+import { renderGonePage, renderSharePage } from "./lib/landlordPage";
 
 const http = httpRouter();
 auth.addHttpRoutes(http);
@@ -182,5 +183,45 @@ function inviteRoute(prefix: string) {
 for (const prefix of [SHORT_JOIN_PREFIX, JOIN_PREFIX]) {
   http.route({ pathPrefix: prefix, method: "GET", handler: inviteRoute(prefix) });
 }
+
+// Landlord links (issueShares.ts): nestzone.walhallaa.com/p/<token>, a
+// read-only page of the problems a house chose to show. Needs a tunnel rule
+// like `/j/`'s: on the nestzone.walhallaa.com hostname, `^/p/.*` to the
+// HTTP-actions origin (:3211), before that hostname's catch-all
+// (Docs/Convex-Migration/Backend-Deploy-Runbook.md, short invite links).
+// Not a universal link: the app-site-association file lists `/j/*` only, so
+// the page opens in the browser even on a phone with the app.
+const SHARE_PREFIX = "/p/";
+
+http.route({
+  pathPrefix: SHARE_PREFIX,
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const rest = new URL(request.url).pathname.slice(SHARE_PREFIX.length);
+    let token: string | null = null;
+    try {
+      token = decodeURIComponent(rest).replace(/\/+$/, "");
+    } catch {
+      token = null;
+    }
+    const data =
+      token !== null && TOKEN_RE.test(token)
+        ? await ctx.runQuery(internal.issueShares.page, { hash: await hashToken(token) })
+        : null;
+    return new Response(data ? renderSharePage(data) : renderGonePage(), {
+      status: data ? 200 : 404,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        // Photos come from the deployment's storage URLs (another origin).
+        "Content-Security-Policy":
+          "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      },
+    });
+  }),
+});
 
 export default http;

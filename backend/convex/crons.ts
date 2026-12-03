@@ -239,4 +239,77 @@ crons.hourly(
   {},
 );
 
+// House problems' records (2.1.0): a warranty ending within 30 days, told to
+// its house once (`assets:sweepWarranties`, keyed per end date), and
+// maintenance that is due (`maintenance:sweep`, once per occurrence; also
+// rolls on a job whose chore was ticked). After the problem nudges at 09:00.
+crons.daily(
+  "warranty notices",
+  { hourUTC: 9, minuteUTC: 10 },
+  internal.assets.sweepWarranties,
+  {},
+);
+crons.daily(
+  "maintenance due",
+  { hourUTC: 9, minuteUTC: 20 },
+  internal.maintenance.sweep,
+  {},
+);
+
+// Landlord links (issueShares.ts) that ended more than a day ago.
+crons.daily(
+  "landlord link cleanup",
+  { hourUTC: 5, minuteUTC: 10 },
+  internal.issueShares.sweep,
+  {},
+);
+
+// Live Activities (liveActivity.ts): every 15 minutes, end what is due
+// (Tonight at 23:00 house time, anything past an activity's lifetime), end
+// trips nobody ended, clean up; on the first run of each hour, Tonight's
+// push-to-start for houses where it is 16:00.
+crons.interval(
+  "live activities",
+  { minutes: 15 },
+  internal.liveActivity.tick,
+  {},
+);
+
+// --- Money, waves 2 and 3 (2.1.0) ------------------------------------------
+
+// Recurring expenses (financeRecurring.ts): hourly, so an occurrence lands
+// within the hour of its time. Idempotent per occurrence.
+crons.hourly(
+  "recurring expenses",
+  { minuteUTC: 20 },
+  internal.financeRecurring.sweep,
+  {},
+);
+
+// The ECB's euro reference rates (fx.ts), published around 16:00 CET on
+// working days. Twice, so a slow publication or a failed fetch is caught the
+// same evening; storing a day twice is a no-op.
+crons.daily("fx rates", { hourUTC: 16, minuteUTC: 30 }, internal.fx.refresh, {});
+crons.daily("fx rates retry", { hourUTC: 21, minuteUTC: 30 }, internal.fx.refresh, {});
+
+// The month in the house (financeInsights.ts): hourly, sending to each Plus
+// house on the 1st between 09:00 and 11:59 in its own time. Every run outside
+// the hours that can be the 1st's morning somewhere returns at once.
+crons.hourly(
+  "month report",
+  { minuteUTC: 10 },
+  internal.financeInsights.runMonthReports,
+  {},
+);
+crons.daily(
+  "month report key cleanup",
+  { hourUTC: 5, minuteUTC: 15 },
+  internal.financeInsights.sweepReportKeys,
+  {},
+);
+
+// CSV exports live a day (financeExport.ts); this catches any whose scheduled
+// delete did not run.
+crons.daily("finance export cleanup", { hourUTC: 4, minuteUTC: 45 }, internal.financeExport.sweep, {});
+
 export default crons;

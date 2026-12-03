@@ -7,6 +7,7 @@ import { requireUser, requireHomeMember, requireDocHome } from "./lib/auth";
 import { requireMembers, requireRef, requireSameHome, unlinkEvent } from "./lib/relations";
 import { outstandingNames } from "./lib/pending";
 import { requirePro } from "./lib/pro";
+import { shoppingChanged } from "./lib/liveNudge";
 import { internal } from "./_generated/api";
 
 // The household calendar.
@@ -860,6 +861,8 @@ export const stockUp = mutation({
     // needs to wait for the row before it.
     await Promise.all(pending.map((doc) => ctx.db.insert("shopping_items", doc)));
     const added = pending.length;
+    // Whoever is at the shops sees the new lines (liveActivity.ts).
+    if (added > 0) await shoppingChanged(ctx, event.home_id);
 
     if (added > 0) {
       await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
@@ -920,6 +923,8 @@ export const addItems = mutation({
     // In one round rather than fifty, for the reason `stockUp` above gives.
     await Promise.all(pending.map((doc) => ctx.db.insert("shopping_items", doc)));
     const added = pending.length;
+    // Whoever is at the shops sees the new lines (liveActivity.ts).
+    if (added > 0) await shoppingChanged(ctx, event.home_id);
 
     if (added > 0) {
       await ctx.scheduler.runAfter(0, internal.push.notifyHome, {

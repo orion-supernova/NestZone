@@ -25,12 +25,54 @@ import {
 import { ConvexError, v } from "convex/values";
 import { Doc, Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
-import type { QueryCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { requireUser, requireHomeMember, requireDocHome } from "./lib/auth";
 import { requireMembers, requireRef, requireSameHome } from "./lib/relations";
-import { requirePro } from "./lib/pro";
+import { proAllows, requirePro } from "./lib/pro";
+import { claimNewFile } from "./lib/files";
+import { discardFile } from "./lib/moderation";
+import { awayInRange } from "./lib/away";
 import { emailFor } from "./lib/users";
-import { formatMoney } from "./lib/money";
+import {
+  type Cycle,
+  type Split,
+  type Zone,
+  DAY_MS,
+  UTC_ZONE,
+  addLocal,
+  billZone,
+  cleanTimeZone,
+  formatMoney,
+  isMonthly,
+  localDay,
+  monthKey,
+  monthStart,
+  netBalances,
+  nextDue,
+  requireAmount,
+  requireAnchorDay,
+  requireTzOffset,
+  resolveSplits,
+  settleTransfers,
+  splitByWeight,
+  splitEvenly,
+  zoneFor,
+  dayNumber,
+  type StoredItem,
+  awayWeights,
+  cleanItems,
+  dayAt,
+  daysBetween,
+  itemizedSplits,
+  itemsAssigned,
+  normalizePayers,
+  payerParts,
+  presenceWeights,
+  previousDue,
+  realDay,
+  rescalePayers,
+  itemsAfterEdit,
+} from "./lib/money";
 
 const financeCategory = v.union(
   v.literal("groceries"),
@@ -67,12 +109,33 @@ const splitMode = v.union(
  */
 const billSplitMode = v.union(v.literal("equal"), v.literal("shares"));
 
+/**
+ * How an expense is split, as the composer asks (2.1.0 adds `presence`:
+ * "split by who was home for dinner", Plus). Stored as one of `splitMode`
+ * whatever was asked, so older builds read every expense.
+ */
+const expenseSplitMode = v.union(
+  v.literal("equal"),
+  v.literal("shares"),
+  v.literal("exact"),
+  v.literal("presence"),
+);
+
+/** One receipt line as the phone sends it (2.1.0). */
+const itemRow = v.object({
+  name: v.string(),
+  amount: v.number(),
+  assignedTo: v.optional(v.array(v.id("users"))),
+});
+
+/** One payer's part (2.1.0). */
+const payerRow = v.object({ userId: v.id("users"), amount: v.number() });
+
+/** A range of the house's days, `YYYY-MM-DD`, both ends included. */
+const dayRange = v.object({ from: v.string(), to: v.string() });
+
 const weightRows = v.array(v.object({ userId: v.id("users"), weight: v.number() }));
 
-type Cycle = "once" | "weekly" | "biweekly" | "monthly" | "quarterly" | "yearly";
-type Split = { user_id: Id<"users">; amount: number };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** How many nudges one bill may carry. Four is how a bill gets muted. */
 const MAX_REMINDERS = 3;
 /** The furthest ahead a reminder may be set. */
@@ -91,8 +154,6 @@ const MAX_SETTLEMENT_PAGE = 100;
 const MAX_SEARCH_RESULTS = 50;
 /** How often one person may nudge another about one currency. */
 const NUDGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
-/** The widest real UTC offset, in minutes (UTC+14, UTC-12, with room). */
-const MAX_TZ_OFFSET = 14 * 60;
 /**
  * How many events the Finance screen rolls up.
  *
@@ -114,290 +175,17 @@ const EVENT_LOOKBACK_MONTHS = 6;
  * of everything that ever broke — that is the House Problems screen.
  */
 const MAX_REPAIR_ROLLUP = 12;
+/** Receipt photos one expense carries at most. */
+export const MAX_RECEIPTS = 4;
+/** The longest range "split by who was home" reads, in days. */
+const MAX_PRESENCE_DAYS = 31;
+/** Shopping items one "Done shopping" may link. */
+const MAX_TRIP_ITEMS = 200;
+/** Comments deleted with an expense, at most (a household writes a handful). */
+const MAX_COMMENTS_DELETED = 500;
 
-// ---------------------------------------------------------------------------
-// Money
-
-/**
- * The largest amount this ledger will hold, in minor units.
- *
- * `v.number()` is float64, exact only to 2^53, and everything here is integer
- * arithmetic over these values — splitting, summing balances, totalling a
- * month. Past that limit the sums stop adding up silently, which is the worst
- * way for a ledger to fail. Three orders of magnitude of headroom, and still
- * ten billion in any major unit.
- */
-const MAX_MINOR_UNITS = 1_000_000_000_000;
-
-/** Rejects anything that is not a positive whole number of minor units. */
-function requireAmount(amount: number, label = "Amount"): number {
-  if (!Number.isFinite(amount) || Math.round(amount) !== amount) {
-    throw new Error(`${label} must be a whole number of cents`);
-  }
-  if (amount <= 0) throw new Error(`${label} must be more than zero`);
-  // Enforced here as well as in the field, because the field is a courtesy and
-  // this is the invariant: no client version may write an amount the arithmetic
-  // above cannot carry.
-  if (amount > MAX_MINOR_UNITS) throw new Error(`${label} is too large`);
-  return amount;
-}
-
-/**
- * Divides `total` as evenly as it goes, handing the remainder out one minor
- * unit at a time.
- *
- * The parts always sum to `total` exactly. Rounding each share independently
- * does not: three ways of 10.00 rounds to 3.33 each and loses a cent, which is
- * how a ledger ends up disagreeing with the expenses that built it.
- */
-function splitEvenly(total: number, people: Id<"users">[]): Split[] {
-  const n = people.length;
-  const base = Math.floor(total / n);
-  const remainder = total - base * n;
-  return people.map((id, i) => ({ user_id: id, amount: base + (i < remainder ? 1 : 0) }));
-}
-
-/**
- * Divides `total` in proportion to weights, by largest remainder.
- *
- * Each share is floored, then the minor units that fall out of the flooring go
- * to the shares that lost the most to it — so the parts sum to `total` and the
- * person rounded down hardest is the one rounded back up.
- */
-function splitByWeight(
-  total: number,
-  weights: { user_id: Id<"users">; weight: number }[],
-): Split[] {
-  const sum = weights.reduce((acc, w) => acc + w.weight, 0);
-  if (!(sum > 0)) throw new Error("Shares have to add up to more than zero");
-
-  const parts = weights.map((w, index) => {
-    const exact = (total * w.weight) / sum;
-    const floor = Math.floor(exact);
-    return { index, user_id: w.user_id, amount: floor, fraction: exact - floor };
-  });
-
-  let remainder = total - parts.reduce((acc, p) => acc + p.amount, 0);
-  // Biggest loser to the flooring first; ties by original order so the same
-  // input always produces the same split.
-  const order = [...parts].sort(
-    (a, b) => b.fraction - a.fraction || a.index - b.index,
-  );
-  for (const part of order) {
-    if (remainder <= 0) break;
-    part.amount += 1;
-    remainder -= 1;
-  }
-
-  return parts.map((p) => ({ user_id: p.user_id, amount: p.amount }));
-}
-
-/**
- * Turns what the composer was showing into the shares that get stored.
- *
- * The invariant — splits sum to the total, exactly — is enforced here rather
- * than trusted from the client, so no client version can write a ledger that
- * does not balance.
- */
-function resolveSplits(
-  amount: number,
-  mode: "equal" | "shares" | "exact",
-  participants: Id<"users">[],
-  weights: { userId: Id<"users">; weight: number }[] | undefined,
-  exact: { userId: Id<"users">; amount: number }[] | undefined,
-): Split[] {
-  switch (mode) {
-    case "equal": {
-      if (participants.length === 0) throw new Error("Choose who this is split between");
-      return splitEvenly(amount, participants);
-    }
-    case "shares": {
-      const rows = (weights ?? []).filter((w) => w.weight > 0);
-      if (rows.length === 0) throw new Error("Give at least one person a share");
-      return splitByWeight(
-        amount,
-        rows.map((w) => ({ user_id: w.userId, weight: w.weight })),
-      );
-    }
-    case "exact": {
-      const rows = (exact ?? []).filter((e) => e.amount !== 0);
-      if (rows.length === 0) throw new Error("Enter what each person owes");
-      const sum = rows.reduce((acc, e) => acc + e.amount, 0);
-      if (sum !== amount) {
-        // Said in minor units on purpose: the client formats the difference,
-        // and it is the only message here a person is expected to act on.
-        throw new Error(`The amounts add up to ${sum}, not ${amount}`);
-      }
-      for (const row of rows) requireAmount(row.amount, "Each share");
-      return rows.map((e) => ({ user_id: e.userId, amount: e.amount }));
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Calendar
-//
-// Every date question here is a *wall clock* question — which month an expense
-// landed in, what day a bill is due — so each one is answered by shifting the
-// instant by the viewer's offset and then reading UTC parts. The server has no
-// timezone of its own; without the offset a household in UTC+13 would see half
-// its January in December.
-
-function shifted(at: number, offset: number): Date {
-  return new Date(at + offset * 60_000);
-}
-
-/** Epoch-ms of local midnight on the 1st. `month` is 1-12 and may overflow. */
-function monthStart(year: number, month: number, offset: number): number {
-  return Date.UTC(year, month - 1, 1) - offset * 60_000;
-}
-
-function monthKey(at: number, offset: number): string {
-  const d = shifted(at, offset);
-  return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}`;
-}
-
-/**
- * The next occurrence of a recurring bill.
- *
- * Month arithmetic clamps rather than rolling over: the 31st of January
- * advances to the 28th of February, not to the 3rd of March, which is what
- * `setUTCMonth` alone would do and what makes a monthly bill wander forward a
- * few days a year.
- *
- * And it clamps against the bill's *anchor*, not the day it happens to be on
- * now: without one, the 31st became the 28th in February and stayed there for
- * good. All of it on the house's own calendar (`tzOffset`, minutes east): a
- * bill due at local midnight in Istanbul is the previous day in UTC, and
- * reading the UTC day rolled the 31st local to the 1st of the month after
- * next. A bill from before either field existed passes neither and rolls on
- * UTC from its own day, exactly as it always did.
- */
-function nextDue(due: number, cycle: Cycle, anchorDay?: number, zone: Zone = UTC_ZONE): number {
-  switch (cycle) {
-    case "once":
-      return due;
-    case "weekly":
-      return addLocal(due, zone, 0, 7, undefined);
-    case "biweekly":
-      return addLocal(due, zone, 0, 14, undefined);
-    case "monthly":
-      return addLocal(due, zone, 1, 0, anchorDay);
-    case "quarterly":
-      return addLocal(due, zone, 3, 0, anchorDay);
-    case "yearly":
-      return addLocal(due, zone, 12, 0, anchorDay);
-  }
-}
-
-/** A house's offset from UTC at an instant, in minutes east. */
-type Zone = (at: number) => number;
-const UTC_ZONE: Zone = () => 0;
-
-/**
- * The offset of an IANA zone at `at`, in minutes east, or null when the
- * runtime cannot say. Read off `Intl`, so it follows daylight saving.
- */
-function zoneOffsetAt(at: number, timeZone: string): number | null {
-  try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hourCycle: "h23",
-    }).formatToParts(new Date(at));
-    const n = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-    const local = Date.UTC(n("year"), n("month") - 1, n("day"), n("hour") % 24, n("minute"), n("second"));
-    if (!Number.isFinite(local)) return null;
-    return Math.round((local - Math.floor(at / 1000) * 1000) / 60_000);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * How a bill reads the calendar: its IANA zone when it has one (daylight
- * saving included), else its fixed offset, else UTC as every bill before
- * 2.1.0. A zone the runtime cannot read falls back to the fixed offset.
- */
-function billZone(bill: { time_zone?: string; tz_offset?: number }): Zone {
-  return zoneFor(bill.time_zone, bill.tz_offset);
-}
-
-function zoneFor(timeZone: string | undefined, tzOffset: number | undefined): Zone {
-  const fixed = tzOffset ?? 0;
-  if (!timeZone) return () => fixed;
-  return (at) => zoneOffsetAt(at, timeZone) ?? fixed;
-}
-
-/**
- * Moves `due` on by whole months and days of wall-clock time. Month
- * arithmetic clamps to the anchor (or the day it is on now) and the last day
- * of the target month; the time of day rides along unchanged, across a
- * daylight-saving change too (the instant is solved against the offset in
- * force on the new date).
- */
-function addLocal(
-  due: number,
-  zone: Zone,
-  months: number,
-  days: number,
-  anchorDay: number | undefined,
-): number {
-  const local = shifted(due, zone(due));
-  const y = local.getUTCFullYear();
-  const m = local.getUTCMonth();
-  const d = local.getUTCDate();
-  const timeOfDay = local.getTime() - Date.UTC(y, m, d);
-  let target: number;
-  if (months === 0) {
-    target = Date.UTC(y, m, d + days) + timeOfDay;
-  } else {
-    const day = anchorDay ?? d;
-    // `Date.UTC` carries an overflowing month into the next year.
-    const lastDay = new Date(Date.UTC(y, m + months + 1, 0)).getUTCDate();
-    target = Date.UTC(y, m + months, Math.min(day, lastDay)) + timeOfDay;
-  }
-  // Wall-clock time to an instant: guess with the old offset, then use the
-  // offset in force at the guess.
-  const guess = target - zone(due) * 60_000;
-  return target - zone(guess) * 60_000;
-}
-
-/** The day of the month `at` falls on, on the house's calendar. */
-function localDay(at: number, zone: Zone): number {
-  return shifted(at, zone(at)).getUTCDate();
-}
-
-/** Whether a cycle is counted in months, and so has a day of the month. */
-function isMonthly(cycle: Cycle): boolean {
-  return cycle === "monthly" || cycle === "quarterly" || cycle === "yearly";
-}
-
-function requireAnchorDay(day: number): number {
-  if (!Number.isInteger(day) || day < 1 || day > 31) {
-    throw new Error("The day of the month has to be 1 to 31");
-  }
-  return day;
-}
-
-/** A readable IANA zone, or undefined (an unreadable one is dropped, not refused). */
-function cleanTimeZone(raw: string | undefined): string | undefined {
-  const name = raw?.trim();
-  if (!name || name.length > 64) return undefined;
-  return zoneOffsetAt(Date.UTC(2026, 0, 1), name) === null ? undefined : name;
-}
-
-function requireTzOffset(minutes: number): number {
-  if (!Number.isFinite(minutes) || Math.abs(minutes) > MAX_TZ_OFFSET) {
-    throw new Error("That time zone offset is not one");
-  }
-  return Math.round(minutes);
-}
+// The arithmetic (splits, balances, the calendar a bill rolls on) lives in
+// lib/money.ts, shared with the other money modules and tested on its own.
 
 /**
  * A bill's share settings, checked against the amount it carries now so a
@@ -491,10 +279,6 @@ function prunedReminded(reminded: string[] | undefined, dueDate: number): string
   return (reminded ?? []).filter((key) => key.startsWith(prefix));
 }
 
-/** Whole days since the epoch, on the house's calendar. */
-function dayNumber(at: number, zone: Zone = UTC_ZONE): number {
-  return Math.floor((at + zone(at) * 60_000) / DAY_MS);
-}
 
 // ---------------------------------------------------------------------------
 // Balances
@@ -502,30 +286,6 @@ function dayNumber(at: number, zone: Zone = UTC_ZONE): number {
 // Shared by `summary` (what the screen draws) and `nudge` (whether there is a
 // debt to nudge about), so the two can never disagree about who owes whom.
 
-/** Every person's all-time net in one currency: positive is owed to them. */
-function netBalances(
-  expenses: Doc<"expenses">[],
-  settlements: Doc<"settlements">[],
-): { paid: Map<string, number>; owed: Map<string, number>; net: Map<string, number> } {
-  const paid = new Map<string, number>();
-  const owed = new Map<string, number>();
-  const net = new Map<string, number>();
-  const bump = (map: Map<string, number>, key: string, by: number) =>
-    map.set(key, (map.get(key) ?? 0) + by);
-  for (const e of expenses) {
-    bump(paid, e.paid_by, e.amount);
-    bump(net, e.paid_by, e.amount);
-    for (const s of e.splits) {
-      bump(owed, s.user_id, s.amount);
-      bump(net, s.user_id, -s.amount);
-    }
-  }
-  for (const s of settlements) {
-    bump(net, s.from_user, s.amount);
-    bump(net, s.to_user, -s.amount);
-  }
-  return { paid, owed, net };
-}
 
 /**
  * The people a balance is shown for, in the order the screen lists them: the
@@ -550,42 +310,259 @@ async function balanceRows(
     .filter(({ id, doc, isMember: member }) => doc !== null || ((net.get(id) ?? 0) !== 0 && !member));
 }
 
-/**
- * The fewest payments that clear every balance: repeatedly match whoever is
- * owed the most against whoever owes the most. A household of four with
- * tangled debts settles in three transfers rather than twelve.
- */
-function settleTransfers(
-  rows: { userId: Id<"users">; net: number }[],
-): { from: Id<"users">; to: Id<"users">; amount: number }[] {
-  const creditors = rows
-    .filter((m) => m.net > 0)
-    .map((m) => ({ id: m.userId, amount: m.net }))
-    .sort((a, b) => b.amount - a.amount);
-  const debtors = rows
-    .filter((m) => m.net < 0)
-    .map((m) => ({ id: m.userId, amount: -m.net }))
-    .sort((a, b) => b.amount - a.amount);
-
-  const transfers: { from: Id<"users">; to: Id<"users">; amount: number }[] = [];
-  let ci = 0;
-  let di = 0;
-  while (ci < creditors.length && di < debtors.length) {
-    const take = Math.min(creditors[ci].amount, debtors[di].amount);
-    if (take > 0) {
-      transfers.push({ from: debtors[di].id, to: creditors[ci].id, amount: take });
-    }
-    creditors[ci].amount -= take;
-    debtors[di].amount -= take;
-    if (creditors[ci].amount === 0) ci++;
-    if (debtors[di].amount === 0) di++;
-  }
-  return transfers;
-}
 
 /** Everyone an expense is about: whoever paid and everyone in the split. */
-function expensePeople(expense: Pick<Doc<"expenses">, "paid_by" | "splits">): Id<"users">[] {
-  return [...new Set([expense.paid_by, ...expense.splits.map((s) => s.user_id)])];
+export function expensePeople(
+  expense: Pick<Doc<"expenses">, "paid_by" | "splits" | "payers" | "amount">,
+): Id<"users">[] {
+  return [
+    ...new Set([
+      ...payerParts(expense).map((p) => p.user_id),
+      expense.paid_by,
+      ...expense.splits.map((s) => s.user_id),
+    ]),
+  ];
+}
+
+/** The split an expense is stored with, and where it came from. */
+type ResolvedSplit = {
+  splits: Split[];
+  split_mode: "equal" | "shares" | "exact";
+  weights: { user_id: Id<"users">; weight: number }[] | undefined;
+  split_source: Doc<"expenses">["split_source"];
+};
+
+/**
+ * Every way an expense can be split, resolved to the shape that is stored.
+ * Exactly one source wins, in this order:
+ *   1. `presetId`: a saved split of the house (Plus), narrowed to members.
+ *   2. Receipt lines naming people (`items`): the lines decide, stored `exact`.
+ *   3. `presence`: weights from "home for dinner?" over the range (Plus),
+ *      stored `shares` (or `equal` when nobody answered).
+ *   4. `equal`, `shares`, `exact` as they always were.
+ * Every path ends in splits that sum to `amount` exactly.
+ */
+async function resolveExpenseSplit(
+  ctx: MutationCtx,
+  home: Doc<"homes">,
+  amount: number,
+  input: {
+    mode: "equal" | "shares" | "exact" | "presence";
+    participants: Id<"users">[];
+    weights?: { userId: Id<"users">; weight: number }[];
+    exact?: { userId: Id<"users">; amount: number }[];
+    items?: StoredItem[];
+    presence?: { from: string; to: string };
+    presetId?: Id<"split_presets">;
+  },
+): Promise<ResolvedSplit> {
+  const members = home.members ?? [];
+  const current = new Set<string>(members);
+
+  if (input.presetId) {
+    await requirePro(ctx, home, "finance");
+    const preset = await ctx.db.get(input.presetId);
+    if (!preset || preset.home_id !== home._id) throw new ConvexError({ code: "NOT_FOUND" });
+    const people = (preset.participants ?? []).filter((id) => current.has(id));
+    const weights = (preset.weights ?? []).filter((w) => current.has(w.user_id) && w.weight > 0);
+    if (preset.mode === "equal" ? people.length === 0 : weights.length === 0) {
+      throw new Error("Nobody in this saved split lives here any more");
+    }
+    return preset.mode === "equal"
+      ? {
+          splits: splitEvenly(amount, people),
+          split_mode: "equal",
+          weights: undefined,
+          split_source: { kind: "preset", preset_id: preset._id },
+        }
+      : {
+          splits: splitByWeight(amount, weights),
+          split_mode: "shares",
+          weights,
+          split_source: { kind: "preset", preset_id: preset._id },
+        };
+  }
+
+  if (input.items && itemsAssigned(input.items)) {
+    const everyone = input.participants.length > 0 ? input.participants : members;
+    return {
+      splits: itemizedSplits(amount, input.items, everyone),
+      split_mode: "exact",
+      weights: undefined,
+      split_source: { kind: "items" },
+    };
+  }
+
+  if (input.mode === "presence") {
+    await requirePro(ctx, home, "finance");
+    const range = input.presence;
+    if (!range || !realDay(range.from) || !realDay(range.to) || range.from > range.to) {
+      throw new Error("Choose the days to split by");
+    }
+    const days = daysBetween(range.from, range.to, MAX_PRESENCE_DAYS + 1);
+    if (days.length > MAX_PRESENCE_DAYS) throw new Error(`Choose at most ${MAX_PRESENCE_DAYS} days`);
+    const people = input.participants.length > 0 ? input.participants : members;
+    if (people.length === 0) throw new Error("Choose who this is split between");
+    const [answers, away] = await Promise.all([
+      ctx.db
+        .query("dinner_presence")
+        .withIndex("by_home", (q) =>
+          q.eq("home_id", home._id).gte("day", range.from).lte("day", range.to),
+        )
+        .take(1000),
+      awayInRange(ctx, home, range.from, range.to),
+    ]);
+    const { weights, equal } = presenceWeights(people, days, answers, away);
+    const source = { kind: "presence" as const, from: range.from, to: range.to };
+    return equal
+      ? { splits: splitEvenly(amount, people), split_mode: "equal", weights: undefined, split_source: source }
+      : { splits: splitByWeight(amount, weights), split_mode: "shares", weights, split_source: source };
+  }
+
+  return {
+    splits: resolveSplits(amount, input.mode, input.participants, input.weights, input.exact),
+    split_mode: input.mode,
+    weights: input.weights?.map((w) => ({ user_id: w.userId, weight: w.weight })),
+    split_source: undefined,
+  };
+}
+
+/**
+ * Claims freshly uploaded receipt photos for an expense: at most `room`, each
+ * with its small copy (or itself), only files nothing has claimed yet
+ * (`claimNewFile`), since deleting the expense deletes them.
+ */
+async function takeReceipts(
+  ctx: MutationCtx,
+  homeId: Id<"homes">,
+  userId: Id<"users">,
+  photos: Id<"_storage">[] | undefined,
+  thumbs: Id<"_storage">[] | undefined,
+  room: number,
+  taken: Id<"_storage">[] = [],
+): Promise<{ photos: Id<"_storage">[]; thumbs: Id<"_storage">[] }> {
+  const outPhotos: Id<"_storage">[] = [];
+  const outThumbs: Id<"_storage">[] = [];
+  for (const [index, storageId] of (photos ?? []).entries()) {
+    if (outPhotos.length >= room) break;
+    if (outPhotos.includes(storageId) || taken.includes(storageId)) continue;
+    const thumb = thumbs?.[index] ?? storageId;
+    if (thumb !== storageId && (outPhotos.includes(thumb) || outThumbs.includes(thumb))) continue;
+    await claimNewFile(ctx, storageId, { homeId, userId, kind: "expense_receipt" });
+    if (thumb !== storageId) await claimNewFile(ctx, thumb, { homeId, userId, kind: "expense_thumb" });
+    outPhotos.push(storageId);
+    outThumbs.push(thumb);
+  }
+  return { photos: outPhotos, thumbs: outThumbs };
+}
+
+/** Frees every receipt photo of an expense that has gone, through `discardFile`. */
+export async function discardReceipts(
+  ctx: MutationCtx,
+  expense: Pick<Doc<"expenses">, "receipts" | "receipt_thumbs">,
+): Promise<number> {
+  const ids = new Set<Id<"_storage">>([...(expense.receipts ?? []), ...(expense.receipt_thumbs ?? [])]);
+  for (const id of ids) await discardFile(ctx, id);
+  return ids.size;
+}
+
+/**
+ * Takes one receipt photo (and its small copy) off an expense and frees both.
+ * For `removeReceipt` and `moderation:deleteContent`; no permission check.
+ * Returns whether it was there.
+ */
+export async function detachReceipt(
+  ctx: MutationCtx,
+  expense: Doc<"expenses">,
+  storageId: Id<"_storage">,
+): Promise<boolean> {
+  const photos = expense.receipts ?? [];
+  const thumbs = expense.receipt_thumbs ?? [];
+  const uploaders = expense.receipt_uploaders ?? [];
+  let index = photos.indexOf(storageId);
+  if (index === -1) index = thumbs.indexOf(storageId);
+  if (index === -1) return false;
+  const photo = photos[index];
+  const thumb = thumbs[index];
+  await ctx.db.patch(expense._id, {
+    receipts: photos.filter((_, at) => at !== index),
+    receipt_thumbs: thumbs.filter((_, at) => at !== index),
+    receipt_uploaders: uploaders.filter((_, at) => at !== index),
+  });
+  await discardFile(ctx, photo);
+  if (thumb && thumb !== photo) await discardFile(ctx, thumb);
+  return true;
+}
+
+/**
+ * Everything that hangs off an expense and goes with it: its receipts (through
+ * `discardFile`), its comments, and its links to shopping items. The expense
+ * row itself is the caller's to delete.
+ */
+export async function cascadeExpense(ctx: MutationCtx, expense: Doc<"expenses">): Promise<void> {
+  await discardReceipts(ctx, expense);
+  // In batches until none are left: links are capped at MAX_TRIP_ITEMS per
+  // expense and comments are few, so this is a pass or two.
+  for (;;) {
+    const links = await ctx.db
+      .query("expense_trip_items")
+      .withIndex("by_expense", (q) => q.eq("expense_id", expense._id))
+      .take(MAX_TRIP_ITEMS);
+    await Promise.all(links.map((r) => ctx.db.delete(r._id)));
+    if (links.length < MAX_TRIP_ITEMS) break;
+  }
+  for (;;) {
+    const comments = await ctx.db
+      .query("expense_comments")
+      .withIndex("by_expense", (q) => q.eq("expense_id", expense._id))
+      .take(MAX_COMMENTS_DELETED);
+    await Promise.all(comments.map((r) => ctx.db.delete(r._id)));
+    if (comments.length < MAX_COMMENTS_DELETED) break;
+  }
+}
+
+/**
+ * Links shopping items to the expense they were bought with ("Done
+ * shopping", Plus). A link, never a copy: the item keeps its own name and
+ * state, and an item is on one expense at most (linking it again moves it).
+ */
+async function linkTripItems(
+  ctx: MutationCtx,
+  homeId: Id<"homes">,
+  expenseId: Id<"expenses">,
+  itemIds: Id<"shopping_items">[],
+): Promise<number> {
+  const ids = [...new Set(itemIds)];
+  if (ids.length > MAX_TRIP_ITEMS) throw new Error(`At most ${MAX_TRIP_ITEMS} items at once`);
+  const items = await Promise.all(ids.map((id) => ctx.db.get(id)));
+  for (const item of items) {
+    if (!item || item.home_id !== homeId) throw new ConvexError({ code: "NOT_FOUND" });
+  }
+  // At most MAX_TRIP_ITEMS on one expense, counting what it already has.
+  const existing = await ctx.db
+    .query("expense_trip_items")
+    .withIndex("by_expense", (q) => q.eq("expense_id", expenseId))
+    .take(MAX_TRIP_ITEMS + 1);
+  const already = new Set<string>(existing.map((l) => l.item_id));
+  const adding = ids.filter((id) => !already.has(id)).length;
+  if (existing.length + adding > MAX_TRIP_ITEMS) {
+    throw new Error(`An expense holds at most ${MAX_TRIP_ITEMS} shopping items`);
+  }
+  const now = Date.now();
+  for (const id of ids) {
+    const old = await ctx.db
+      .query("expense_trip_items")
+      .withIndex("by_item", (q) => q.eq("item_id", id))
+      .take(5);
+    await Promise.all(old.map((r) => ctx.db.delete(r._id)));
+    await ctx.db.insert("expense_trip_items", {
+      home_id: homeId,
+      expense_id: expenseId,
+      item_id: id,
+      created: now,
+    });
+  }
+  return ids.length;
 }
 
 /**
@@ -630,10 +607,20 @@ async function withLinkTitles(
     );
   }
 
-  return rows.map((e) => ({
+  // The first receipt's small copy, for the row's thumbnail (2.1.0). One
+  // signed URL per row that has a receipt; most rows have none.
+  const thumbUrls = await Promise.all(
+    rows.map((e) => {
+      const thumb = e.receipt_thumbs?.[0] ?? e.receipts?.[0];
+      return thumb ? ctx.storage.getUrl(thumb) : Promise.resolve(null);
+    }),
+  );
+
+  return rows.map((e, i) => ({
     ...e,
     event_title: e.event_id ? (titles.get(e.event_id) ?? null) : null,
     issue_title: e.issue_id ? (repairs.get(e.issue_id) ?? null) : null,
+    receipt_thumb_url: thumbUrls[i],
   }));
 }
 
@@ -974,7 +961,7 @@ export const summary = query({
     for (const e of inMonth) {
       monthTotal += e.amount;
       bump(byCategory, e.category ?? "other", e.amount);
-      bump(paidMonth, e.paid_by, e.amount);
+      for (const p of payerParts(e)) bump(paidMonth, p.user_id, p.amount);
       for (const s of e.splits) bump(shareMonth, s.user_id, s.amount);
     }
 
@@ -1209,7 +1196,8 @@ export const createExpense = mutation({
     category: v.optional(financeCategory),
     paidBy: v.id("users"),
     spentAt: v.number(),
-    mode: splitMode,
+    /** `presence` (2.1.0, Plus) needs `presence`; the stored mode is never it. */
+    mode: expenseSplitMode,
     participants: v.array(v.id("users")),
     weights: v.optional(
       v.array(v.object({ userId: v.id("users"), weight: v.number() })),
@@ -1223,6 +1211,26 @@ export const createExpense = mutation({
     eventId: v.optional(v.id("events")),
     /** Set when this was spent fixing something — the plumber, the part. */
     issueId: v.optional(v.id("issues")),
+    // --- 2.1.0, all optional ------------------------------------------------
+    /**
+     * Several payers, parts summing to `amount`. Wins over `paidBy` (which
+     * old builds always send; send the largest payer there).
+     */
+    payers: v.optional(v.array(payerRow)),
+    /**
+     * The receipt's lines. When any names people, the lines decide the split
+     * (tax, tip or a discount shared in proportion) and `mode` is ignored.
+     */
+    items: v.optional(v.array(itemRow)),
+    /** Receipt photos from `receiptUploadUrl`, at most four, with small copies. */
+    receipts: v.optional(v.array(v.id("_storage"))),
+    receiptThumbs: v.optional(v.array(v.id("_storage"))),
+    /** With `mode: "presence"`: the house days to split by. */
+    presence: v.optional(dayRange),
+    /** A saved split of the house (Plus); wins over `mode`. */
+    presetId: v.optional(v.id("split_presets")),
+    /** "Done shopping" (Plus): the shopping items this paid for, linked. */
+    fromShoppingTrip: v.optional(v.object({ itemIds: v.array(v.id("shopping_items")) })),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
@@ -1246,18 +1254,37 @@ export const createExpense = mutation({
       const issue = await requireRef(ctx, args.issueId, "Problem");
       requireSameHome(issue, args.homeId, "Problem");
     }
+    if (args.fromShoppingTrip) await requirePro(ctx, home, "finance");
 
-    const touched = new Set<Id<"users">>([args.paidBy, ...args.participants]);
+    const items = args.items ? cleanItems(args.items) : undefined;
+    const paid = args.payers
+      ? normalizePayers(amount, args.payers)
+      : { paidBy: args.paidBy, payers: undefined };
+
+    const touched = new Set<Id<"users">>([paid.paidBy, ...args.participants]);
+    for (const p of paid.payers ?? []) touched.add(p.user_id);
     for (const w of args.weights ?? []) touched.add(w.userId);
     for (const e of args.exact ?? []) touched.add(e.userId);
+    for (const i of items ?? []) for (const id of i.assigned_to ?? []) touched.add(id);
     await requireMembers(ctx, home, [...touched], "Expense");
 
-    const splits = resolveSplits(
-      amount,
-      args.mode,
-      args.participants,
-      args.weights,
-      args.exact,
+    const split = await resolveExpenseSplit(ctx, home, amount, {
+      mode: args.mode,
+      participants: args.participants,
+      weights: args.weights,
+      exact: args.exact,
+      items,
+      presence: args.presence,
+      presetId: args.presetId,
+    });
+
+    const receipts = await takeReceipts(
+      ctx,
+      home._id,
+      user._id,
+      args.receipts,
+      args.receiptThumbs,
+      MAX_RECEIPTS,
     );
 
     const now = Date.now();
@@ -1267,10 +1294,20 @@ export const createExpense = mutation({
       amount,
       currency: args.currency,
       category: args.category,
-      paid_by: args.paidBy,
-      splits,
-      split_mode: args.mode,
-      weights: args.weights?.map((w) => ({ user_id: w.userId, weight: w.weight })),
+      paid_by: paid.paidBy,
+      ...(paid.payers ? { payers: paid.payers } : {}),
+      splits: split.splits,
+      split_mode: split.split_mode,
+      weights: split.weights,
+      ...(split.split_source ? { split_source: split.split_source } : {}),
+      ...(items && items.length > 0 ? { items } : {}),
+      ...(receipts.photos.length > 0
+        ? {
+            receipts: receipts.photos,
+            receipt_thumbs: receipts.thumbs,
+            receipt_uploaders: receipts.photos.map(() => user._id),
+          }
+        : {}),
       note: args.note?.trim() || undefined,
       spent_at: args.spentAt,
       bill_id: args.billId,
@@ -1281,18 +1318,23 @@ export const createExpense = mutation({
       updated: now,
     });
 
+    if (args.fromShoppingTrip && args.fromShoppingTrip.itemIds.length > 0) {
+      await linkTripItems(ctx, home._id, id, args.fromShoppingTrip.itemIds);
+    }
+
     // Scheduled, never awaited: a mutation must not block on APNs, and a push
     // that fails must not roll the expense back. Addressed to the people it is
     // about (2.1.0): the whole house used to hear every coffee somebody else
     // split with one person. Filed in the feed for the same people.
     await ctx.scheduler.runAfter(0, internal.push.notifyUsers, {
-      userIds: expensePeople({ paid_by: args.paidBy, splits }),
+      userIds: expensePeople({ paid_by: paid.paidBy, payers: paid.payers, splits: split.splits, amount }),
       actor: user._id,
       homeId: args.homeId,
       title: user.name ? `${user.name} added an expense` : "New expense",
       body: `${title} · ${formatMoney(amount, args.currency)}`,
       category: "finance",
       topic: "finance.expenses",
+      link: `expense:${id}`,
     });
 
     return id;
@@ -1308,7 +1350,7 @@ export const updateExpense = mutation({
     category: v.optional(financeCategory),
     paidBy: v.optional(v.id("users")),
     spentAt: v.optional(v.number()),
-    mode: v.optional(splitMode),
+    mode: v.optional(expenseSplitMode),
     participants: v.optional(v.array(v.id("users"))),
     weights: v.optional(
       v.array(v.object({ userId: v.id("users"), weight: v.number() })),
@@ -1321,6 +1363,21 @@ export const updateExpense = mutation({
     eventId: v.optional(v.union(v.id("events"), v.null())),
     /** `null` unlinks it from its problem; absent leaves the link alone. */
     issueId: v.optional(v.union(v.id("issues"), v.null())),
+    // --- 2.1.0 ---------------------------------------------------------------
+    /**
+     * Several payers; `null` goes back to one (`paidBy`, else the largest).
+     * Absent: kept, scaled to a new amount in proportion; a different
+     * `paidBy` alone (an older build) makes it one payer again.
+     */
+    payers: v.optional(v.union(v.array(payerRow), v.null())),
+    /**
+     * The receipt's lines; `null` removes them. Absent: kept, and when they
+     * decide the split and nothing else about the split is sent, the split is
+     * worked out from them again for the new amount.
+     */
+    items: v.optional(v.union(v.array(itemRow), v.null())),
+    presence: v.optional(dayRange),
+    presetId: v.optional(v.id("split_presets")),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
@@ -1339,14 +1396,49 @@ export const updateExpense = mutation({
     }
 
     const amount = args.amount === undefined ? expense.amount : requireAmount(args.amount);
-    const mode = args.mode ?? expense.split_mode;
-    const paidBy = args.paidBy ?? expense.paid_by;
+
+    // Who paid. Several payers are kept (and scaled to a new amount) unless
+    // the caller says otherwise; an older build changing `paidBy` means one
+    // payer, the one it names.
+    let paidBy: Id<"users">;
+    let payers: Doc<"expenses">["payers"];
+    if (args.payers) {
+      const paid = normalizePayers(amount, args.payers);
+      paidBy = paid.paidBy;
+      payers = paid.payers;
+    } else if (args.payers === null || !expense.payers?.length) {
+      paidBy = args.paidBy ?? expense.paid_by;
+      payers = undefined;
+    } else if (args.paidBy !== undefined && args.paidBy !== expense.paid_by) {
+      paidBy = args.paidBy;
+      payers = undefined;
+    } else {
+      const kept = rescalePayers(expense.payers, amount);
+      paidBy = kept.paidBy;
+      payers = kept.payers;
+    }
+
+    // The receipt's lines decide the split only while nobody asks for another
+    // one. Every build sends the split it shows on an edit (mode and
+    // participants at least), so a split sent without `items` is a person
+    // choosing a different split: lines that decided the old one go (lines
+    // assigned to nobody never decided anything and stay, for display).
+    const otherSplitAsked =
+      args.mode !== undefined ||
+      args.participants !== undefined ||
+      args.weights !== undefined ||
+      args.exact !== undefined ||
+      args.presence !== undefined ||
+      args.presetId !== undefined;
+    const items = itemsAfterEdit(expense.items, args.items, otherSplitAsked);
 
     // Re-resolving the split on every edit is the point: changing the total of
     // an equal split has to move everyone's share with it, and leaving the old
     // amounts in place is exactly how a ledger stops balancing.
     const participants =
       args.participants ?? expense.splits.map((s) => s.user_id);
+    const splitAsked = otherSplitAsked || args.items !== undefined;
+    const mode = args.mode ?? expense.split_mode;
     const weights =
       args.weights ??
       expense.weights?.map((w) => ({ userId: w.user_id, weight: w.weight }));
@@ -1357,14 +1449,44 @@ export const updateExpense = mutation({
         : undefined);
 
     const touched = new Set<Id<"users">>([paidBy, ...participants]);
+    for (const p of payers ?? []) touched.add(p.user_id);
     for (const w of weights ?? []) touched.add(w.userId);
     for (const e of exact ?? []) touched.add(e.userId);
+    if (args.items) for (const i of items ?? []) for (const id of i.assigned_to ?? []) touched.add(id);
     await requireMembers(ctx, home, [...touched], "Expense");
 
-    const splits =
+    let split: ResolvedSplit;
+    if (!splitAsked && itemsAssigned(items)) {
+      // The receipt still decides: the same lines over the new amount.
+      split = {
+        splits: itemizedSplits(amount, items ?? [], participants),
+        split_mode: "exact",
+        weights: undefined,
+        split_source: { kind: "items" },
+      };
+    } else if (!splitAsked) {
       // An exact split whose total changed cannot be carried over untouched —
-      // `resolveSplits` refuses it, which is the correct answer.
-      resolveSplits(amount, mode, participants, weights, exact);
+      // `resolveSplits` refuses it, which is the correct answer. A presence or
+      // preset split is stored as shares and so moves with the amount, and it
+      // keeps saying where it came from.
+      split = {
+        splits: resolveSplits(amount, expense.split_mode, participants, weights, exact),
+        split_mode: expense.split_mode,
+        weights: weights?.map((w) => ({ user_id: w.userId, weight: w.weight })),
+        split_source: expense.split_source,
+      };
+    } else {
+      split = await resolveExpenseSplit(ctx, home, amount, {
+        mode,
+        participants,
+        weights,
+        exact,
+        items,
+        presence: args.presence,
+        presetId: args.presetId,
+      });
+    }
+    const splits = split.splits;
 
     const nextTitle = args.title?.trim() || expense.title;
     const nextCurrency = args.currency ?? expense.currency;
@@ -1374,9 +1496,12 @@ export const updateExpense = mutation({
       currency: nextCurrency,
       category: args.category ?? expense.category,
       paid_by: paidBy,
+      payers,
       splits,
-      split_mode: mode,
-      weights: weights?.map((w) => ({ user_id: w.userId, weight: w.weight })),
+      split_mode: split.split_mode,
+      weights: split.weights,
+      split_source: split.split_source,
+      items: items && items.length > 0 ? items : undefined,
       note: args.note === undefined ? expense.note : args.note.trim() || undefined,
       spent_at: args.spentAt ?? expense.spent_at,
       event_id:
@@ -1398,22 +1523,22 @@ export const updateExpense = mutation({
         .map((r) => `${r.user_id}:${r.amount}`)
         .sort()
         .join(",");
+    const after = { paid_by: paidBy, payers, splits, amount };
     const moneyChanged =
       amount !== expense.amount ||
       nextCurrency !== expense.currency ||
-      paidBy !== expense.paid_by ||
+      shares(payerParts(after)) !== shares(payerParts(expense)) ||
       (args.spentAt ?? expense.spent_at) !== expense.spent_at ||
       shares(splits) !== shares(expense.splits);
     if (moneyChanged) await ctx.scheduler.runAfter(0, internal.push.notifyUsers, {
-      userIds: [
-        ...new Set([...expensePeople(expense), ...expensePeople({ paid_by: paidBy, splits })]),
-      ],
+      userIds: [...new Set([...expensePeople(expense), ...expensePeople(after)])],
       actor: user._id,
       homeId: home._id,
       title: user.name ? `${user.name} changed an expense` : "An expense changed",
       body: `${nextTitle ?? "Expense"} · ${formatMoney(amount, nextCurrency)}`,
       category: "finance",
       topic: "finance.expenses",
+      link: `expense:${args.id}`,
     });
     return await ctx.db.get(args.id);
   },
@@ -1428,6 +1553,8 @@ export const removeExpense = mutation({
     const user = await requireUser(ctx);
     const home = await requireDocHome(ctx, expense, "Expense");
     await ctx.db.delete(id);
+    // Its receipts (a reported one is kept), comments and shopping links.
+    await cascadeExpense(ctx, expense);
     // A deleted expense moves balances as much as a new one does.
     await ctx.scheduler.runAfter(0, internal.push.notifyUsers, {
       userIds: expensePeople(expense),
@@ -1439,6 +1566,174 @@ export const removeExpense = mutation({
       topic: "finance.expenses",
     });
     return { ok: true };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Receipts and the expense page (2.1.0, free)
+
+/**
+ * A one-shot URL to upload a receipt photo to, for `createExpense`'s
+ * `receipts` or `attachReceipts`. Free: a receipt is part of the basics.
+ */
+export const receiptUploadUrl = mutation({
+  args: { homeId: v.id("homes") },
+  handler: async (ctx, { homeId }) => {
+    await requireHomeMember(ctx, homeId);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+/** Adds receipt photos to an expense, up to four in all. Any member may. */
+export const attachReceipts = mutation({
+  args: {
+    id: v.id("expenses"),
+    photos: v.array(v.id("_storage")),
+    thumbs: v.optional(v.array(v.id("_storage"))),
+  },
+  handler: async (ctx, { id, photos, thumbs }) => {
+    const user = await requireUser(ctx);
+    const expense = await ctx.db.get(id);
+    if (!expense) throw new ConvexError({ code: "NOT_FOUND" });
+    const home = await requireDocHome(ctx, expense, "Expense");
+    const have = expense.receipts ?? [];
+    const room = MAX_RECEIPTS - have.length;
+    if (room <= 0) throw new Error(`An expense keeps at most ${MAX_RECEIPTS} receipt photos`);
+    const taken = await takeReceipts(ctx, home._id, user._id, photos, thumbs, room, have);
+    if (taken.photos.length === 0) return { added: 0 };
+    await ctx.db.patch(id, {
+      receipts: [...have, ...taken.photos],
+      receipt_thumbs: [...(expense.receipt_thumbs ?? have), ...taken.thumbs],
+      receipt_uploaders: [
+        ...(expense.receipt_uploaders ?? have.map(() => expense.created_by)),
+        ...taken.photos.map(() => user._id),
+      ],
+      updated: Date.now(),
+    });
+    return { added: taken.photos.length };
+  },
+});
+
+/**
+ * Takes a receipt photo off an expense (either copy's id) and frees it. The
+ * person who attached it, who paid, or who wrote the expense may.
+ */
+export const removeReceipt = mutation({
+  args: { id: v.id("expenses"), storageId: v.id("_storage") },
+  handler: async (ctx, { id, storageId }) => {
+    const user = await requireUser(ctx);
+    const expense = await ctx.db.get(id);
+    if (!expense) return { removed: false };
+    await requireDocHome(ctx, expense, "Expense");
+    const index = Math.max(
+      (expense.receipts ?? []).indexOf(storageId),
+      (expense.receipt_thumbs ?? []).indexOf(storageId),
+    );
+    if (index === -1) return { removed: false };
+    const uploader = expense.receipt_uploaders?.[index];
+    const allowed =
+      uploader === user._id ||
+      expense.created_by === user._id ||
+      payerParts(expense).some((p) => p.user_id === user._id);
+    if (!allowed) throw new ConvexError({ code: "FORBIDDEN" });
+    return { removed: await detachReceipt(ctx, expense, storageId) };
+  },
+});
+
+/**
+ * One expense in full, for its own page: the row as the ledger reads it, its
+ * receipts with URLs, the shopping items it paid for, and the recurring rule
+ * that wrote it. `null` when it has gone.
+ */
+export const detail = query({
+  args: { id: v.id("expenses") },
+  handler: async (ctx, { id }) => {
+    const expense = await ctx.db.get(id);
+    if (!expense) return null;
+    const home = await requireDocHome(ctx, expense, "Expense");
+    const [row] = await withLinkTitles(ctx, home._id, [expense]);
+    const photos = expense.receipts ?? [];
+    const thumbs = expense.receipt_thumbs ?? [];
+    const receipts = await Promise.all(
+      photos.map(async (photo, i) => {
+        const thumb = thumbs[i] ?? photo;
+        const [url, thumbUrl] = await Promise.all([
+          ctx.storage.getUrl(photo),
+          thumb === photo ? Promise.resolve(null) : ctx.storage.getUrl(thumb),
+        ]);
+        return {
+          id: photo,
+          thumbId: thumb,
+          url,
+          thumbUrl: thumbUrl ?? url,
+          uploadedBy: expense.receipt_uploaders?.[i] ?? null,
+        };
+      }),
+    );
+    const links = await ctx.db
+      .query("expense_trip_items")
+      .withIndex("by_expense", (q) => q.eq("expense_id", id))
+      .take(MAX_TRIP_ITEMS);
+    const items = await Promise.all(links.map((l) => ctx.db.get(l.item_id)));
+    const rule = expense.recurrence_id ? await ctx.db.get(expense.recurrence_id) : null;
+    return {
+      expense: row,
+      payers: payerParts(expense),
+      receipts,
+      tripItems: links.map((l, i) => ({
+        itemId: l.item_id,
+        // A deleted item keeps its link until the expense goes; it has no name.
+        name: items[i]?.name ?? null,
+        isPurchased: items[i]?.is_purchased ?? null,
+      })),
+      recurrence: rule
+        ? {
+            id: rule._id,
+            cycle: rule.cycle,
+            nextAt: rule.next_at,
+            active: rule.active,
+          }
+        : null,
+      commentCount: expense.comment_count ?? 0,
+    };
+  },
+});
+
+/**
+ * Links shopping items to an expense after the fact ("these were in that
+ * shop"). Plus, like `fromShoppingTrip`. An item already on another expense
+ * moves to this one.
+ */
+export const linkShoppingItems = mutation({
+  args: { id: v.id("expenses"), itemIds: v.array(v.id("shopping_items")) },
+  handler: async (ctx, { id, itemIds }) => {
+    await requireUser(ctx);
+    const expense = await ctx.db.get(id);
+    if (!expense) throw new ConvexError({ code: "NOT_FOUND" });
+    const home = await requireDocHome(ctx, expense, "Expense");
+    await requirePro(ctx, home, "finance");
+    return { linked: await linkTripItems(ctx, home._id, id, itemIds) };
+  },
+});
+
+/** Takes shopping items off whatever expense they were linked to. Never refused. */
+export const unlinkShoppingItems = mutation({
+  args: { homeId: v.id("homes"), itemIds: v.array(v.id("shopping_items")) },
+  handler: async (ctx, { homeId, itemIds }) => {
+    await requireHomeMember(ctx, homeId);
+    let removed = 0;
+    for (const itemId of [...new Set(itemIds)].slice(0, MAX_TRIP_ITEMS)) {
+      const rows = await ctx.db
+        .query("expense_trip_items")
+        .withIndex("by_item", (q) => q.eq("item_id", itemId))
+        .take(5);
+      for (const r of rows) {
+        if (r.home_id !== homeId) continue;
+        await ctx.db.delete(r._id);
+        removed += 1;
+      }
+    }
+    return { removed };
   },
 });
 
@@ -1465,50 +1760,71 @@ export const settle = mutation({
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     const home = await requireHomeMember(ctx, args.homeId);
-    const amount = requireAmount(args.amount);
-    if (args.fromUser === args.toUser) {
-      throw new Error("A payment needs two different people");
-    }
-    // At least one side lives here. The other may be somebody who has left or
-    // deleted their account and still carries a balance (finance:summary
-    // keeps their row for exactly this): settling it is how the house clears
-    // it. A settlement grants nothing to the person it names.
-    const members = new Set<string>(home.members ?? []);
-    const fromIn = members.has(args.fromUser);
-    const toIn = members.has(args.toUser);
-    if (!fromIn && !toIn) {
-      throw new Error("Settlement includes a user who is not a member of this home");
-    }
-
-    const now = Date.now();
-    const byReceiver = user._id === args.toUser;
-    const id = await ctx.db.insert("settlements", {
-      home_id: args.homeId,
-      from_user: args.fromUser,
-      to_user: args.toUser,
-      amount,
-      currency: args.currency,
-      note: args.note?.trim() || undefined,
-      settled_at: args.settledAt ?? now,
-      created_by: user._id,
-      ...(byReceiver ? { confirmed_at: now, confirmed_by: user._id } : {}),
-      created: now,
-      updated: now,
-    });
-
-    await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
-      homeId: args.homeId,
-      actor: user._id,
-      title: "Settled up",
-      body: user.name ? `${user.name} recorded a payment` : "A payment was recorded",
-      category: "finance",
-      topic: "finance.expenses",
-      planExempt: true,
-    });
-
-    return id;
+    return await recordSettlement(ctx, user, home, args);
   },
 });
+
+/**
+ * Writes a payment between two people and tells the house: `settle`'s body,
+ * shared with a payment request marked paid (paymentRequests.ts), so the two
+ * can never record a payment differently.
+ */
+export async function recordSettlement(
+  ctx: MutationCtx,
+  user: Doc<"users">,
+  home: Doc<"homes">,
+  args: {
+    fromUser: Id<"users">;
+    toUser: Id<"users">;
+    amount: number;
+    currency: string;
+    note?: string;
+    settledAt?: number;
+  },
+): Promise<Id<"settlements">> {
+  const amount = requireAmount(args.amount);
+  if (args.fromUser === args.toUser) {
+    throw new Error("A payment needs two different people");
+  }
+  // At least one side lives here. The other may be somebody who has left or
+  // deleted their account and still carries a balance (finance:summary
+  // keeps their row for exactly this): settling it is how the house clears
+  // it. A settlement grants nothing to the person it names.
+  const members = new Set<string>(home.members ?? []);
+  const fromIn = members.has(args.fromUser);
+  const toIn = members.has(args.toUser);
+  if (!fromIn && !toIn) {
+    throw new Error("Settlement includes a user who is not a member of this home");
+  }
+
+  const now = Date.now();
+  const byReceiver = user._id === args.toUser;
+  const id = await ctx.db.insert("settlements", {
+    home_id: home._id,
+    from_user: args.fromUser,
+    to_user: args.toUser,
+    amount,
+    currency: args.currency,
+    note: args.note?.trim() || undefined,
+    settled_at: args.settledAt ?? now,
+    created_by: user._id,
+    ...(byReceiver ? { confirmed_at: now, confirmed_by: user._id } : {}),
+    created: now,
+    updated: now,
+  });
+
+  await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
+    homeId: home._id,
+    actor: user._id,
+    title: "Settled up",
+    body: user.name ? `${user.name} recorded a payment` : "A payment was recorded",
+    category: "finance",
+    topic: "finance.expenses",
+    planExempt: true,
+  });
+
+  return id;
+}
 
 /**
  * Takes a payment back: the undo, and the fix for one recorded by mistake.
@@ -1681,6 +1997,11 @@ export const createBill = mutation({
     participants: v.optional(v.array(v.id("users"))),
     /** For `shares`: the weights. */
     weights: v.optional(weightRows),
+    /**
+     * Share each payment by the days of its cycle each person was not away
+     * (2.1.0). Absent: no.
+     */
+    splitByAway: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
@@ -1721,6 +2042,7 @@ export const createBill = mutation({
       tz_offset: tzOffset,
       time_zone: timeZone,
       ...split,
+      ...(args.splitByAway ? { split_by_away: true } : {}),
       created_by: user._id,
       created: now,
       updated: now,
@@ -1767,8 +2089,10 @@ export const updateBill = mutation({
     splitMode: v.optional(v.union(billSplitMode, v.null())),
     participants: v.optional(v.array(v.id("users"))),
     weights: v.optional(weightRows),
+    /** Share by days not away (2.1.0). Absent: kept. */
+    splitByAway: v.optional(v.boolean()),
   },
-  handler: async (ctx, { id, anchorDay: askedAnchor, tzOffset: askedTz, timeZone: askedZone, splitMode, participants, weights, ...fields }) => {
+  handler: async (ctx, { id, anchorDay: askedAnchor, tzOffset: askedTz, timeZone: askedZone, splitMode, participants, weights, splitByAway, ...fields }) => {
     await requireUser(ctx);
     const bill = await ctx.db.get(id);
     if (!bill) throw new Error("Bill not found");
@@ -1813,6 +2137,7 @@ export const updateBill = mutation({
       tz_offset: tzOffset,
       time_zone: timeZone,
       ...split,
+      split_by_away: splitByAway === undefined ? bill.split_by_away : splitByAway || undefined,
       responsible: fields.responsible ?? bill.responsible,
       auto_split: fields.autoSplit ?? bill.auto_split,
       is_archived: fields.isArchived ?? bill.is_archived,
@@ -1903,13 +2228,43 @@ export const payBill = mutation({
     // nobody is quietly put in debt for it.
     const members = home.members ?? [];
     const shared = bill.auto_split !== false && members.length > 0;
-    const resolved = shared
+    let resolved: {
+      splits: Split[];
+      mode: "equal" | "shares" | "exact";
+      weights?: { user_id: Id<"users">; weight: number }[];
+    } = shared
       ? billSplits(bill, amount, members)
       : {
           splits: [{ user_id: bill.responsible ?? paidBy, amount }],
           mode: "exact" as const,
           weights: undefined,
         };
+
+    // "A bill that knows you were away" (2.1.0): the same people and shares,
+    // each scaled by the days of the cycle just ending that they were not
+    // away. Worked out now and stored as shares, so it never changes later.
+    let splitSource: Doc<"expenses">["split_source"];
+    if (shared && bill.split_by_away && bill.cycle !== "once") {
+      const zone = billZone(bill);
+      const anchor = isMonthly(bill.cycle)
+        ? (bill.anchor_day ?? localDay(bill.due_date, zone))
+        : undefined;
+      const start = previousDue(bill.due_date, bill.cycle, anchor, zone);
+      const offset = zone(bill.due_date);
+      const from = dayAt(start, offset);
+      const to = dayAt(bill.due_date - 1, offset);
+      const days = daysBetween(from, to, 400);
+      const base =
+        resolved.mode === "shares" && resolved.weights
+          ? resolved.weights
+          : resolved.splits.map((s) => ({ user_id: s.user_id, weight: 1 }));
+      const away = await awayInRange(ctx, home, from, to);
+      if (away.length > 0) {
+        const { weights } = awayWeights(base, days, away);
+        resolved = { splits: splitByWeight(amount, weights), mode: "shares", weights };
+        splitSource = { kind: "away", from, to };
+      }
+    }
 
     const expenseId = await ctx.db.insert("expenses", {
       home_id: bill.home_id,
@@ -1921,6 +2276,7 @@ export const payBill = mutation({
       splits: resolved.splits,
       split_mode: resolved.mode,
       weights: resolved.weights,
+      ...(splitSource ? { split_source: splitSource } : {}),
       spent_at: paidAt,
       bill_id: bill._id,
       created_by: user._id,

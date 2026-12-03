@@ -1,11 +1,13 @@
 import { query, mutation, MutationCtx } from "./_generated/server";
-import { Doc } from "./_generated/dataModel";
+import { Doc, Id } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { requireUser, requireHomeMember, requireDocHome } from "./lib/auth";
 import { outstandingItems, outstandingNames } from "./lib/pending";
 import { noteGrowth } from "./lib/companion";
 import { proAllows } from "./lib/pro";
+import { liveEnd, shoppingChanged } from "./lib/liveNudge";
+import { TRIP_MAX_MS, firstName } from "./lib/liveActivity";
 
 // Shown as the notification title; the body carries what actually changed.
 const NOTIFY_TITLE = "Added to the list";
@@ -103,6 +105,7 @@ export const create = mutation({
       created: now,
       updated: now,
     });
+    await shoppingChanged(ctx, args.homeId);
 
     // Tell the rest of the household. Scheduled rather than awaited: a mutation
     // must not block on APNs, and a failed push must never roll back the write.
@@ -197,6 +200,7 @@ export const createMany = mutation({
     );
 
     if (wanted.length > 0) {
+      await shoppingChanged(ctx, args.homeId);
       // One notification for the batch. The names themselves rather than a
       // count: "Milk, eggs, bread" is what the rest of the house wants to read,
       // and it needs no translating on a server that cannot know the language.
@@ -265,6 +269,7 @@ export const createFromRecipe = mutation({
     );
 
     if (wanted.length > 0) {
+      await shoppingChanged(ctx, args.homeId);
       // One notification for the batch, not one per ingredient.
       await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
         homeId: args.homeId,
@@ -290,6 +295,9 @@ export const setPurchased = mutation({
     await ctx.db.patch(id, { is_purchased, updated_by: user._id, updated: Date.now() });
     // A trip to the shops grows Nestie (convex/companion.ts).
     await noteGrowth(ctx, item.home_id, { kind: "shopping", id });
+    // Whoever is at the shops sees it (liveActivity.ts), and an open trip
+    // counts what was ticked during it.
+    await shoppingChanged(ctx, item.home_id, { id, purchased: is_purchased });
     return await ctx.db.get(id);
   },
 });
@@ -311,6 +319,7 @@ export const update = mutation({
       fields.category = await allowedCategory(ctx, home, fields.category, item.category);
     }
     await ctx.db.patch(id, { ...fields, updated_by: user._id, updated: Date.now() });
+    if (fields.name !== undefined) await shoppingChanged(ctx, item.home_id);
     return await ctx.db.get(id);
   },
 });
@@ -322,6 +331,7 @@ export const remove = mutation({
     if (!item) return { ok: true };
     await requireDocHome(ctx, item, "Item");
     await ctx.db.delete(id);
+    await shoppingChanged(ctx, item.home_id);
     return { ok: true };
   },
 });
@@ -344,6 +354,116 @@ export const removeMany = mutation({
     const present = items.filter((it): it is NonNullable<typeof it> => it !== null);
     await Promise.all(present.map((item) => requireDocHome(ctx, item, "Item")));
     await Promise.all(present.map((item) => ctx.db.delete(item._id)));
+    for (const homeId of new Set(present.map((item) => item.home_id))) {
+      await shoppingChanged(ctx, homeId);
+    }
     return { removed: present.length };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Shopping trips (free)
+//
+// "I'm at the shops": the shopper starts a trip, their phone starts a Live
+// Activity for it and registers its update token (`liveActivity:
+// registerActivity`, kind "shoppingTrip", ref = the trip id), and every write
+// to the list above pushes the activity what is left (coalesced, at most once
+// every 5 s). The rest of the house hears "<name> is shopping" once, as an
+// ordinary push (topic `shopping.trip`, switchable; no feed row, it is a
+// moment, not a record; builds from 2.1.0 only, the first that can switch it
+// off). Ending the trip ends the activity; a trip nobody ends is over after
+// eight hours (`liveActivity:tick`).
+
+/** A second "is shopping" within this long of the same person's last trip stays quiet. */
+const ANNOUNCE_QUIET_MS = 30 * 60 * 1000;
+
+/** The house's open trips, each with the shopper's first name. Live. */
+export const trips = query({
+  args: { homeId: v.id("homes") },
+  handler: async (ctx, { homeId }) => {
+    const user = await requireUser(ctx);
+    await requireHomeMember(ctx, homeId);
+    const now = Date.now();
+    const open = await ctx.db
+      .query("shopping_trips")
+      .withIndex("by_home", (q) => q.eq("home_id", homeId).eq("ended_at", undefined))
+      .take(20);
+    const live = open.filter((t) => t.started_at > now - TRIP_MAX_MS);
+    return await Promise.all(
+      live.map(async (t) => {
+        const shopper = await ctx.db.get(t.user_id);
+        return {
+          _id: t._id,
+          user_id: t.user_id,
+          name: firstName(shopper?.name) || null,
+          started_at: t.started_at,
+          mine: t.user_id === user._id,
+        };
+      }),
+    );
+  },
+});
+
+/**
+ * Starts the caller's trip in this house, or returns the one already open.
+ * `{ tripId, created }`; the phone registers its activity against `tripId`.
+ */
+export const startTrip = mutation({
+  args: { homeId: v.id("homes") },
+  handler: async (ctx, { homeId }) => {
+    const user = await requireUser(ctx);
+    const home = await requireHomeMember(ctx, homeId);
+    const now = Date.now();
+    const open = await ctx.db
+      .query("shopping_trips")
+      .withIndex("by_home", (q) => q.eq("home_id", home._id).eq("ended_at", undefined))
+      .take(20);
+    const mine = open.find((t) => t.user_id === user._id && t.started_at > now - TRIP_MAX_MS);
+    if (mine) return { tripId: mine._id, created: false };
+
+    // Quiet when the same person was shopping a moment ago (an app restart,
+    // a second shop on the same run).
+    const recent = await ctx.db
+      .query("shopping_trips")
+      .withIndex("by_home", (q) => q.eq("home_id", home._id).gt("ended_at", now - ANNOUNCE_QUIET_MS))
+      .take(20);
+    const announce = !recent.some((t) => t.user_id === user._id && t.announced);
+
+    const tripId: Id<"shopping_trips"> = await ctx.db.insert("shopping_trips", {
+      home_id: home._id,
+      user_id: user._id,
+      started_at: now,
+      announced: announce,
+    });
+    if (announce) {
+      const name = firstName(user.name);
+      await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
+        homeId: home._id,
+        actor: user._id,
+        title: name ? `${name} is shopping` : "Someone is shopping",
+        body: "Need anything? Add it to the list now.",
+        category: "shopping",
+        topic: "shopping.trip",
+        collapseId: `trip-${tripId}`,
+        skipFeed: true,
+        minAppVersion: "2.1.0",
+      });
+    }
+    return { tripId, created: true };
+  },
+});
+
+/** Ends a trip: the shopper's own (anyone in the house may end a forgotten one). */
+export const endTrip = mutation({
+  args: { tripId: v.id("shopping_trips") },
+  handler: async (ctx, { tripId }) => {
+    const trip = await ctx.db.get(tripId);
+    if (!trip) return { ok: true };
+    await requireDocHome(ctx, trip, "Trip");
+    if (trip.ended_at === undefined) {
+      await ctx.db.patch(tripId, { ended_at: Date.now() });
+      await liveEnd(ctx, "shoppingTrip", tripId);
+    }
+    return { ok: true };
   },
 });

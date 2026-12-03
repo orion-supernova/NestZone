@@ -251,7 +251,21 @@ export const deleteAccountStep = internalMutation({
     await Promise.all(devices.map((d) => ctx.db.delete(d._id)));
     if (devices.length === DELETE_BATCH) more = true;
 
-    if (more || sessions.length + accounts.length + devices.length > 0) {
+    // Live Activity tokens (liveActivity.ts): push-to-start and running.
+    const [liveStarts, liveRunning] = await Promise.all([
+      ctx.db
+        .query("live_start_tokens")
+        .withIndex("by_user", (q) => q.eq("user_id", userId))
+        .take(DELETE_BATCH),
+      ctx.db
+        .query("live_activities")
+        .withIndex("by_user", (q) => q.eq("user_id", userId))
+        .take(DELETE_BATCH),
+    ]);
+    await Promise.all([...liveStarts, ...liveRunning].map((r) => ctx.db.delete(r._id)));
+    const live = liveStarts.length + liveRunning.length;
+
+    if (more || sessions.length + accounts.length + devices.length + live > 0) {
       return await continueLater();
     }
 

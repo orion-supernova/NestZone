@@ -29,7 +29,12 @@ export type FileKind =
   | "avatar"
   | "task_image"
   | "note_image"
-  | "recipe_image";
+  | "recipe_image"
+  | "expense_receipt"
+  | "expense_thumb"
+  // An appliance's or fixture's pictures (convex/assets.ts).
+  | "asset_photo"
+  | "asset_thumb";
 
 export type FileOwner = {
   /** The house the row lives in. Absent for an avatar, which is a person's. */

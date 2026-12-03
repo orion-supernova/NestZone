@@ -10,6 +10,7 @@
 import { Doc, Id } from "../_generated/dataModel";
 import { MutationCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
+import { forgetMemberLive } from "./liveNudge";
 import { cascadeDeleteHome } from "./relations";
 import { endShare } from "./calendarShare";
 import { homeProStatus, houseNeedsPlus, proEnforced, proRequired, userHasPro } from "./pro";
@@ -73,6 +74,9 @@ export async function departHome(
     .withIndex("by_user_home", (q) => q.eq("user_id", userId).eq("home_id", home._id))
     .take(200);
   await Promise.all(away.map((r) => ctx.db.delete(r._id)));
+  // Their Live Activities here stop being pushed, and a trip they had open
+  // ends (lib/liveNudge.ts).
+  await forgetMemberLive(ctx, home._id, userId);
   // Nestie's vote may have been waiting only on the one who just left: ask
   // "has everyone answered?" again of who is left. Scheduled, so leaving
   // never waits on it or fails for it; a house with no open vote is a no-op.

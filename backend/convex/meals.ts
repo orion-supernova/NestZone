@@ -8,6 +8,7 @@ import { outstandingNames } from "./lib/pending";
 import { requirePro } from "./lib/pro";
 import { internal } from "./_generated/api";
 import { noteGrowth } from "./lib/companion";
+import { shoppingChanged, tonightChanged } from "./lib/liveNudge";
 import { computePrepList, outstandingKeys } from "./lib/mealPrep";
 import { canonicalUnit, groupShopRows, type Unit } from "./lib/ingredients";
 
@@ -143,6 +144,9 @@ export const set = mutation({
     const home = await requireHomeMember(ctx, args.homeId);
     // Today and tomorrow are free; the rest of the week is the week plan.
     if (beyondTomorrow(args.date, Date.now())) await requirePro(ctx, home, "mealPlanning");
+    // Tonight's Live Activity shows the plan (liveActivity.ts). Scheduled
+    // work runs after this write commits, so it reads the new plan.
+    await tonightChanged(ctx, home._id, args.date);
     const servings = args.servings === undefined ? undefined : cleanServings(args.servings);
 
     // A meal may only point at an event this household can see — otherwise the
@@ -293,6 +297,7 @@ export const clear = mutation({
       await ctx.db.delete(existing._id);
       // Dinner called off: Nestie stops counting it (convex/companion.ts).
       await noteGrowth(ctx, homeId, { kind: "meal", date });
+      await tonightChanged(ctx, homeId, date);
     }
     return { ok: true };
   },
@@ -371,6 +376,8 @@ export const shopRange = mutation({
     // One round of inserts, for the reason `events:stockUp` gives.
     await Promise.all(pending.map((doc) => ctx.db.insert("shopping_items", doc)));
     const added = pending.length;
+    // Whoever is at the shops sees the new lines (liveActivity.ts).
+    if (added > 0) await shoppingChanged(ctx, homeId);
     if (added > 0) {
       await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
         homeId,
@@ -562,6 +569,8 @@ export const addPrepToShopping = mutation({
     // One round of inserts, for the reason `events:stockUp` gives.
     await Promise.all(pending.map((doc) => ctx.db.insert("shopping_items", doc)));
     const added = pending.length;
+    // Whoever is at the shops sees the new lines (liveActivity.ts).
+    if (added > 0) await shoppingChanged(ctx, homeId);
     if (added > 0) {
       await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
         homeId,
