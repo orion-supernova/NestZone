@@ -353,7 +353,7 @@ struct ExpenseComposerSheet: View {
                     onCancel: { dismiss() }
                 )
             }
-            .animation(Motion.spring, value: store.mode)
+            .animation(Motion.spring, value: store.style)
             .animation(Motion.fade, value: store.inlineError)
         }
     }
@@ -440,24 +440,30 @@ struct ExpenseComposerSheet: View {
     private var splitCard: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: 14) {
-                Picker(selection: $store.mode) {
-                    ForEach(SplitMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
+                // Five faces would not fit a segmented control: a menu names
+                // the current one and lists the rest.
+                Picker(selection: $store.style) {
+                    ForEach(SplitStyle.allCases) { style in
+                        Text(style.title).tag(style)
                     }
-                } label: { EmptyView() }
-                .pickerStyle(.segmented)
+                } label: {
+                    Label { Text(L10n.moneySplitLabel) } icon: { Image(systemName: "divide.circle") }
+                }
+                .pickerStyle(.menu)
 
                 // Same reason as the section picker on the screen behind this
                 // one: three branches under one identity swap in place and
                 // nothing moves. Given their own identities they hand over.
                 Group {
-                    switch store.mode {
+                    switch store.style {
                     case .equal: equalSplit
                     case .shares: sharesSplit
+                    case .percent: percentSplit
+                    case .adjust: adjustSplit
                     case .exact: exactSplit
                     }
                 }
-                .id(store.mode)
+                .id(store.style)
                 .transition(.opacity.combined(with: .offset(y: 8)))
 
                 if store.amountMinor > 0, !store.preview.isEmpty {
@@ -619,7 +625,7 @@ struct ExpenseComposerSheet: View {
                     // `labelsHidden()` hides a `Stepper`'s label, so the one
                     // number the control exists to change was invisible and
                     // every tap looked like it did nothing.
-                    Text(Int(weight), format: .number)
+                    Text(weight, format: .number.precision(.fractionLength(0...2)))
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(weight > 0 ? .primary : Palette.textSecondary)
@@ -631,7 +637,9 @@ struct ExpenseComposerSheet: View {
                             get: { weight },
                             set: { store.send(.weightChanged(member.id, $0)) }
                         ),
-                        in: 0...12,
+                        // Wide enough for what was stored, so a weight of 40
+                        // is not clamped to twelve by opening the editor.
+                        in: 0...max(12, weight.rounded(.up)),
                         step: 1
                     ) {
                         Text(member.displayName)
@@ -639,11 +647,151 @@ struct ExpenseComposerSheet: View {
                     .labelsHidden()
                     .fixedSize()
                     .accessibilityLabel(Text(L10n.financeSharesFor(member.displayName)))
-                    .accessibilityValue(Text(Int(weight), format: .number))
+                    .accessibilityValue(Text(weight, format: .number.precision(.fractionLength(0...2))))
                 }
             }
         }
         .animation(Motion.spring, value: store.weights)
+    }
+
+    /// Percentages. The total is shown as a running remainder like the exact
+    /// split; what each person pays is drawn on their row as they type.
+    private var percentSplit: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(store.orderedMembers) { member in
+                HStack(spacing: 10) {
+                    MemberLabel(
+                        name: member.id == store.currentUserID
+                            ? String(localized: L10n.financeYou) : member.displayName,
+                        initials: member.initials,
+                        seed: member.id.rawValue
+                    )
+                    Spacer(minLength: 8)
+                    if store.amountMinor > 0 {
+                        MoneyText(store.state.share(of: member.id), currency: store.currency)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondaryText)
+                    }
+                    HStack(spacing: 2) {
+                        TextField(
+                            text: Binding(
+                                get: { store.percents[member.id] ?? "" },
+                                set: {
+                                    store.send(.binding(.set(
+                                        \.percents,
+                                        mutating(store.percents, member.id, String($0.prefix(6)))
+                                    )))
+                                }
+                            )
+                        ) { Text(verbatim: "0") }
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 56)
+                        Text(verbatim: "%").foregroundStyle(.secondaryText)
+                    }
+                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .monospacedDigit()
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10, style: .continuous))
+                }
+            }
+            percentRemainderRow
+        }
+        .animation(Motion.spring, value: store.percentRemainderBasis)
+    }
+
+    @ViewBuilder
+    private var percentRemainderRow: some View {
+        let basis = store.percentRemainderBasis
+        let isSettled = basis == 0
+        let isOver = basis < 0
+        HStack(spacing: 6) {
+            Image(systemName: isSettled ? "checkmark.circle.fill"
+                : (isOver ? "exclamationmark.circle.fill" : "circle.dotted"))
+                .font(.caption)
+            Text(isSettled ? L10n.moneyPercentBalanced
+                : (isOver ? L10n.moneyPercentOverLabel : L10n.moneyPercentRemaining))
+                .font(.caption.weight(.medium))
+            Spacer(minLength: 8)
+            if !isSettled {
+                Text(verbatim: ExpenseComposerFeature.percentText(abs(basis)) + "%")
+                    .font(.caption.weight(.bold))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(abs(basis))))
+            }
+        }
+        .foregroundStyle(isSettled ? Palette.success : (isOver ? Palette.danger : Palette.warning))
+        .padding(.top, 2)
+    }
+
+    /// Equal, with a little more or less for somebody: the cinema ticket one
+    /// person did not need. Everything typed is plus or minus a figure; the
+    /// rest is divided evenly among the people ticked.
+    private var adjustSplit: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.moneyAdjustHint)
+                .font(.caption)
+                .foregroundStyle(.secondaryText)
+            ForEach(store.orderedMembers) { member in
+                let isIn = store.participants.contains(member.id)
+                HStack(spacing: 10) {
+                    Button { store.send(.participantToggled(member.id)) } label: {
+                        Image(systemName: isIn ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(isIn ? AnyShapeStyle(.accentText) : AnyShapeStyle(.tertiaryText))
+                            .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text(member.displayName))
+                    .accessibilityAddTraits(isIn ? .isSelected : [])
+
+                    MemberLabel(
+                        name: member.id == store.currentUserID
+                            ? String(localized: L10n.financeYou) : member.displayName,
+                        initials: member.initials,
+                        seed: member.id.rawValue,
+                        isMuted: !isIn
+                    )
+                    Spacer(minLength: 8)
+                    if store.amountMinor > 0, isIn {
+                        MoneyText(store.state.share(of: member.id), currency: store.currency)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.secondaryText)
+                    }
+                    TextField(
+                        text: Binding(
+                            get: { store.adjusts[member.id] ?? "" },
+                            set: {
+                                store.send(.binding(.set(
+                                    \.adjusts,
+                                    mutating(store.adjusts, member.id, String($0.prefix(Money.maximumInputLength)))
+                                )))
+                            }
+                        )
+                    ) { Text(verbatim: "+0") }
+                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .monospacedDigit()
+                    // The decimal pad has no minus, so this one is a full
+                    // keyboard on the numbers-and-punctuation page.
+                    .keyboardType(.numbersAndPunctuation)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 84)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10, style: .continuous))
+                    .disabled(!isIn)
+                    .opacity(isIn ? 1 : 0.4)
+                }
+            }
+            if store.amountMinor > 0, store.adjustedSplits == nil {
+                Label { Text(L10n.moneyAdjustTooBig) } icon: { Image(systemName: "exclamationmark.circle.fill") }
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Palette.danger)
+            }
+        }
+        .animation(Motion.spring, value: store.adjustedSplits)
     }
 
     private var exactSplit: some View {
@@ -847,6 +995,21 @@ struct BillComposerSheet: View {
                                         .foregroundStyle(.secondaryText)
                                 }
                             }
+
+                            if store.autoSplit, store.members.count > 1 {
+                                billShares
+                            }
+
+                            if store.anchors {
+                                Toggle(isOn: $store.isLastDay) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(L10n.moneyLastDay)
+                                        Text(L10n.moneyLastDayHint)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondaryText)
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -963,6 +1126,64 @@ struct BillComposerSheet: View {
             }
             .animation(Motion.spring, value: store.reminders)
         }
+    }
+
+    /// Who shares a payment, and in what proportion. Everybody equally is the
+    /// default and says nothing; the rest is one tap away.
+    private var billShares: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Divider().opacity(0.4)
+            Picker(selection: $store.usesShares) {
+                Text(L10n.financeSplitEqual).tag(false)
+                Text(L10n.financeSplitShares).tag(true)
+            } label: { EmptyView() }
+            .pickerStyle(.segmented)
+
+            ForEach(store.members) { member in
+                let weight = store.weights[member.id] ?? 0
+                HStack(spacing: 10) {
+                    MemberLabel(
+                        name: member.displayName,
+                        initials: member.initials,
+                        seed: member.id.rawValue,
+                        isMuted: !store.participants.contains(member.id)
+                    )
+                    Spacer(minLength: 4)
+                    if store.usesShares {
+                        Text(weight, format: .number.precision(.fractionLength(0...2)))
+                            .font(.system(.subheadline, design: .rounded, weight: .bold))
+                            .monospacedDigit()
+                            .contentTransition(.numericText(value: weight))
+                            .frame(minWidth: 20)
+                        Stepper(
+                            value: Binding(
+                                get: { weight },
+                                set: { store.send(.weightChanged(member.id, $0)) }
+                            ),
+                            in: 0...12, step: 1
+                        ) { Text(member.displayName) }
+                        .labelsHidden()
+                        .fixedSize()
+                        .accessibilityLabel(Text(L10n.financeSharesFor(member.displayName)))
+                        .accessibilityValue(Text(weight, format: .number.precision(.fractionLength(0...2))))
+                    } else {
+                        Button { store.send(.participantToggled(member.id)) } label: {
+                            Image(systemName: store.participants.contains(member.id)
+                                ? "checkmark.circle.fill" : "circle")
+                                .font(.title3)
+                                .foregroundStyle(store.participants.contains(member.id)
+                                    ? AnyShapeStyle(.accentText) : AnyShapeStyle(.tertiaryText))
+                                .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(Text(member.displayName))
+                        .accessibilityAddTraits(store.participants.contains(member.id) ? .isSelected : [])
+                    }
+                }
+            }
+        }
+        .animation(Motion.spring, value: store.weights)
     }
 
     private var categoryRow: some View {
@@ -1239,165 +1460,6 @@ struct BudgetEditorSheet: View {
     }
 }
 
-// MARK: - Settling up
-
-/// Squaring up.
-///
-/// Opens on the plan the server worked out — the fewest payments that clear
-/// every balance — because "who pays whom" is the question, and a blank form is
-/// asking a person to do the arithmetic the app was for.
-struct SettleUpSheet: View {
-    @Bindable var store: StoreOf<SettleUpFeature>
-
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: Metrics.sectionSpacing) {
-                    if store.isSquare {
-                        EmptyStateView(
-                            title: L10n.financeAllSquareTitle,
-                            message: L10n.financeAllSquareMessage,
-                            symbol: "checkmark.seal",
-                            isCompact: true
-                        )
-                    } else {
-                        if !store.openTransfers.isEmpty {
-                            suggestions
-                        }
-                        manualEntry
-                    }
-
-                    if let error = store.inlineError {
-                        InlineError(message: error)
-                    }
-                }
-                .padding(Metrics.screenPadding)
-            }
-            .background(Backdrop(tint: theme.accent))
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(Text(L10n.financeSettleUp))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .cancel) { dismiss() } label: { Text(L10n.commonClose) }
-                }
-            }
-            .animation(Motion.spring, value: store.openTransfers)
-            .animation(Motion.fade, value: store.inlineError)
-        }
-    }
-
-    private var suggestions: some View {
-        VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
-            SectionHeader(
-                L10n.financeSuggestedTitle,
-                subtitle: L10n.financeSuggestedSubtitle,
-                symbol: "sparkles"
-            )
-
-            GlassList {
-                ForEach(store.openTransfers) { transfer in
-                    Button { store.send(.suggestionTapped(transfer)) } label: {
-                        HStack(spacing: 10) {
-                            // Both inside the settle-up suggestion: the
-                            // tap records the payment.
-                            Avatar(
-                                initials: initials(transfer.from),
-                                seed: transfer.from.rawValue,
-                                size: 30,
-                                viewable: false
-                            )
-                            Image(systemName: "arrow.right")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(Palette.accessory)
-                            Avatar(
-                                initials: initials(transfer.to),
-                                seed: transfer.to.rawValue,
-                                size: 30,
-                                viewable: false
-                            )
-
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(L10n.financeTransferLine(
-                                    store.state.name(for: transfer.from),
-                                    store.state.name(for: transfer.to)
-                                ))
-                                .font(.subheadline)
-                                .lineLimit(1)
-                            }
-
-                            Spacer(minLength: 4)
-
-                            Text(Money.text(transfer.amount, currency: store.currency))
-                                .font(.system(.subheadline, design: .rounded, weight: .bold))
-                                .monospacedDigit()
-                        }
-                        .padding(.horizontal, Metrics.cardPadding)
-                        .padding(.vertical, 10)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.pressable)
-                    .glassCard(cornerRadius: Metrics.tightRadius)
-                }
-            }
-        }
-    }
-
-    private var manualEntry: some View {
-        GlassCard {
-            VStack(spacing: 14) {
-                HStack(spacing: 10) {
-                    Picker(selection: $store.from) {
-                        Text(L10n.financeNobody).tag(UserID?.none)
-                        ForEach(store.members) { member in
-                            Text(store.state.name(for: member.id)).tag(UserID?.some(member.id))
-                        }
-                    } label: { Text(L10n.financeFromLabel) }
-                    .frame(maxWidth: .infinity)
-
-                    Button { store.send(.swapTapped) } label: {
-                        Image(systemName: "arrow.left.arrow.right")
-                            .font(.footnote.weight(.semibold))
-                            .frame(width: 34, height: 34)
-                            .contentShape(.circle)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(Text(L10n.financeSwapDirection))
-
-                    Picker(selection: $store.to) {
-                        Text(L10n.financeNobody).tag(UserID?.none)
-                        ForEach(store.members) { member in
-                            Text(store.state.name(for: member.id)).tag(UserID?.some(member.id))
-                        }
-                    } label: { Text(L10n.financeToLabel) }
-                    .frame(maxWidth: .infinity)
-                }
-
-                AmountField(currency: store.currency, text: $store.amountText, isCompact: true)
-
-                TextField(text: $store.note) { Text(L10n.financeNotePlaceholder) }
-                    .font(.subheadline)
-
-                PrimaryButton(
-                    L10n.financeRecordPayment,
-                    symbol: "checkmark.circle",
-                    isLoading: store.isSubmitting
-                ) {
-                    store.send(.recordTapped)
-                }
-                .disabled(!store.canSubmit)
-            }
-        }
-    }
-
-    private func initials(_ id: UserID) -> String {
-        User.initials(from: store.state.name(for: id))
-    }
-}
-
 /// The sheets Finance presents, apart from its body: one chain of this length
 /// is more than the compiler will type-check in one go.
 struct FinanceDestinations: ViewModifier {
@@ -1405,6 +1467,9 @@ struct FinanceDestinations: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .navigationDestination(item: $store.scope(state: \.history, action: \.history)) {
+                PaymentHistoryView(store: $0)
+            }
             .hostedSheet(item: $store.scope(
                 state: \.destination?.composeExpense,
                 action: \.destination.composeExpense
@@ -1424,7 +1489,9 @@ struct FinanceDestinations: ViewModifier {
             .hostedSheet(item: $store.scope(
                 state: \.destination?.settleUp,
                 action: \.destination.settleUp
-            ), content: SettleUpSheet.init)
+            )) { store in
+                SettleUpSheet(store: store)
+            }
             .hostedSheet(item: $store.scope(
                 state: \.destination?.editBudget,
                 action: \.destination.editBudget

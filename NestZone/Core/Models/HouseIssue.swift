@@ -489,6 +489,25 @@ public struct IssuePhotoRef: Codable, Identifiable, Hashable, Sendable {
 
 // MARK: - The timeline
 
+/// One picture on a comment: the full image to open, the small one to draw in
+/// the row, and the storage id a report names (never shown).
+public struct IssueCommentPhoto: Codable, Identifiable, Hashable, Sendable {
+    public let id: String
+    public let url: String
+    public let thumbURL: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, url
+        case thumbURL = "thumb_url"
+    }
+
+    public init(id: String, url: String, thumbURL: String) {
+        self.id = id
+        self.url = url
+        self.thumbURL = thumbURL
+    }
+}
+
 /// One entry in a problem's history: something somebody said, or something the
 /// app watched happen.
 public struct IssueEntry: Codable, Identifiable, Hashable, Sendable {
@@ -500,6 +519,9 @@ public struct IssueEntry: Codable, Identifiable, Hashable, Sendable {
     public var fromStatus: IssueStatus?
     public var toStatus: IssueStatus?
     public var created: Timestamp
+    /// A comment's pictures (2.1.0). Empty for every other entry, and for
+    /// every entry a server that predates them answers.
+    public var photos: [IssueCommentPhoto]
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
@@ -509,6 +531,7 @@ public struct IssueEntry: Codable, Identifiable, Hashable, Sendable {
         case fromStatus = "from_status"
         case toStatus = "to_status"
         case created
+        case photos = "photo_refs"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -521,6 +544,7 @@ public struct IssueEntry: Codable, Identifiable, Hashable, Sendable {
         toStatus = c.decodeLenientIfPresent(IssueStatus.self, forKey: .toStatus)
         created = try c.decodeIfPresent(Timestamp.self, forKey: .created)
             ?? Timestamp(milliseconds: 0)
+        photos = (try? c.decodeIfPresent([IssueCommentPhoto].self, forKey: .photos)) ?? []
     }
 
     public init(
@@ -530,7 +554,8 @@ public struct IssueEntry: Codable, Identifiable, Hashable, Sendable {
         body: String? = nil,
         fromStatus: IssueStatus? = nil,
         toStatus: IssueStatus? = nil,
-        created: Timestamp
+        created: Timestamp,
+        photos: [IssueCommentPhoto] = []
     ) {
         self.id = id
         self.kind = kind
@@ -539,6 +564,7 @@ public struct IssueEntry: Codable, Identifiable, Hashable, Sendable {
         self.fromStatus = fromStatus
         self.toStatus = toStatus
         self.created = created
+        self.photos = photos
     }
 
     /// Whether the person who wrote it may take it back. Only their own words:

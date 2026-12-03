@@ -452,6 +452,24 @@ public struct Settlement: Codable, Identifiable, Hashable, Sendable {
     public var note: String?
     public var settledAt: Timestamp
     public var created: Timestamp?
+    /// Who typed it in. Whoever was paid, whoever paid or whoever recorded
+    /// it may take it back.
+    public var createdBy: UserID?
+    /// The receiver's "got it". A record, not a gate: the balances moved when
+    /// the payment was recorded.
+    public var confirmedAt: Timestamp?
+    public var confirmedBy: UserID?
+    /// The row's own creation time, which the history pages back on together
+    /// with `settledAt` so payments recorded in the same instant are never
+    /// skipped.
+    public var creationTime: Double?
+
+    /// Whether the other side has answered. A payment older than thirty days
+    /// with no answer counts as confirmed: nobody is waiting on it any more,
+    /// and rows from before confirming existed have none.
+    public var isConfirmed: Bool {
+        confirmedAt != nil || settledAt.date < Date().addingTimeInterval(-30 * 86_400)
+    }
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
@@ -460,6 +478,27 @@ public struct Settlement: Codable, Identifiable, Hashable, Sendable {
         case amount, currency, note
         case settledAt = "settled_at"
         case created
+        case createdBy = "created_by"
+        case confirmedAt = "confirmed_at"
+        case confirmedBy = "confirmed_by"
+        case creationTime = "_creationTime"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(SettlementID.self, forKey: .id)
+        fromUser = try c.decode(UserID.self, forKey: .fromUser)
+        toUser = try c.decode(UserID.self, forKey: .toUser)
+        amount = c.decodeNumber(forKey: .amount)
+        currency = try c.decodeIfPresent(String.self, forKey: .currency) ?? Money.deviceDefault
+        note = try c.decodeIfPresent(String.self, forKey: .note)
+        settledAt = try c.decodeIfPresent(Timestamp.self, forKey: .settledAt)
+            ?? Timestamp(milliseconds: 0)
+        created = try c.decodeIfPresent(Timestamp.self, forKey: .created)
+        createdBy = try c.decodeIfPresent(UserID.self, forKey: .createdBy)
+        confirmedAt = try c.decodeIfPresent(Timestamp.self, forKey: .confirmedAt)
+        confirmedBy = try c.decodeIfPresent(UserID.self, forKey: .confirmedBy)
+        creationTime = try? c.decodeIfPresent(Double.self, forKey: .creationTime)
     }
 
     public init(
@@ -470,8 +509,14 @@ public struct Settlement: Codable, Identifiable, Hashable, Sendable {
         currency: String = "EUR",
         note: String? = nil,
         settledAt: Timestamp = Timestamp(Date()),
-        created: Timestamp? = nil
+        created: Timestamp? = nil,
+        createdBy: UserID? = nil,
+        confirmedAt: Timestamp? = nil,
+        confirmedBy: UserID? = nil
     ) {
+        self.createdBy = createdBy
+        self.confirmedAt = confirmedAt
+        self.confirmedBy = confirmedBy
         self.id = id
         self.fromUser = fromUser
         self.toUser = toUser
@@ -484,6 +529,11 @@ public struct Settlement: Codable, Identifiable, Hashable, Sendable {
 }
 
 // MARK: - Bill
+
+/// How a bill's payment is shared when it is not the whole house, equally.
+public enum BillSplitMode: String, Codable, Hashable, Sendable {
+    case equal, shares
+}
 
 public struct Bill: Codable, Identifiable, Hashable, Sendable {
     public let id: BillID
@@ -503,12 +553,23 @@ public struct Bill: Codable, Identifiable, Hashable, Sendable {
     /// At most three — a bill that pings four times is a bill people mute.
     public var reminders: [Int]
     public var lastPaidAt: Timestamp?
+    /// The day of the month it belongs to, for a monthly, quarterly or yearly
+    /// bill. Absent on bills from before the server kept one.
+    public var anchorDay: Int?
+    /// Who shares a payment, when it is not "everyone, equally".
+    public var splitMode: BillSplitMode?
+    public var splitParticipants: [UserID]
+    public var splitWeights: [ExpenseWeight]
     public var created: Timestamp?
     public var updated: Timestamp?
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
         case title, amount, currency, category, cycle, responsible, reminders
+        case anchorDay = "anchor_day"
+        case splitMode = "split_mode"
+        case splitParticipants = "split_participants"
+        case splitWeights = "split_weights"
         case dueDate = "due_date"
         case autoSplit = "auto_split"
         case isArchived = "is_archived"
@@ -533,6 +594,10 @@ public struct Bill: Codable, Identifiable, Hashable, Sendable {
         reminders = ((try? c.decodeIfPresent([Double].self, forKey: .reminders)) ?? [])?
             .map { Int($0.rounded()) } ?? []
         lastPaidAt = try c.decodeIfPresent(Timestamp.self, forKey: .lastPaidAt)
+        anchorDay = c.decodeNumberIfPresent(forKey: .anchorDay)
+        splitMode = c.decodeLenientIfPresent(BillSplitMode.self, forKey: .splitMode)
+        splitParticipants = (try? c.decodeIfPresent([UserID].self, forKey: .splitParticipants)) ?? []
+        splitWeights = (try? c.decodeIfPresent([ExpenseWeight].self, forKey: .splitWeights)) ?? []
         created = try c.decodeIfPresent(Timestamp.self, forKey: .created)
         updated = try c.decodeIfPresent(Timestamp.self, forKey: .updated)
     }
@@ -550,9 +615,17 @@ public struct Bill: Codable, Identifiable, Hashable, Sendable {
         isArchived: Bool = false,
         reminders: [Int] = [],
         lastPaidAt: Timestamp? = nil,
+        anchorDay: Int? = nil,
+        splitMode: BillSplitMode? = nil,
+        splitParticipants: [UserID] = [],
+        splitWeights: [ExpenseWeight] = [],
         created: Timestamp? = nil,
         updated: Timestamp? = nil
     ) {
+        self.anchorDay = anchorDay
+        self.splitMode = splitMode
+        self.splitParticipants = splitParticipants
+        self.splitWeights = splitWeights
         self.id = id
         self.title = title
         self.amount = amount
@@ -670,6 +743,10 @@ public struct FinanceSummary: Codable, Hashable, Sendable {
     public var series: [SpendPoint]
     public var categories: [CategoryTotal]
     public var budgets: [BudgetProgress]
+    /// Every budget with its spend, keyed by `budgetID`: one row per category
+    /// *and currency*. Empty from a server that predates it, which is why
+    /// `budgets` stays.
+    public var budgetsAll: [BudgetProgress]
     /// What the calendar is costing: one row per event that has been budgeted
     /// or spent on, in this screen's currency.
     ///
@@ -688,7 +765,7 @@ public struct FinanceSummary: Codable, Hashable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case year, month, currency, currencies, monthTotal, previousMonthTotal, expenseCount
-        case members, transfers, series, categories, budgets, events, repairs
+        case members, transfers, series, categories, budgets, budgetsAll, events, repairs
     }
 
     public init(from decoder: any Decoder) throws {
@@ -705,6 +782,7 @@ public struct FinanceSummary: Codable, Hashable, Sendable {
         series = try c.decodeIfPresent([SpendPoint].self, forKey: .series) ?? []
         categories = try c.decodeIfPresent([CategoryTotal].self, forKey: .categories) ?? []
         budgets = try c.decodeIfPresent([BudgetProgress].self, forKey: .budgets) ?? []
+        budgetsAll = (try? c.decodeIfPresent([BudgetProgress].self, forKey: .budgetsAll)) ?? []
         events = (try? c.decodeIfPresent([EventSpend].self, forKey: .events)) ?? []
         repairs = (try? c.decodeIfPresent([RepairSpend].self, forKey: .repairs)) ?? []
     }
@@ -722,6 +800,7 @@ public struct FinanceSummary: Codable, Hashable, Sendable {
         series: [SpendPoint] = [],
         categories: [CategoryTotal] = [],
         budgets: [BudgetProgress] = [],
+        budgetsAll: [BudgetProgress] = [],
         events: [EventSpend] = [],
         repairs: [RepairSpend] = []
     ) {
@@ -737,6 +816,7 @@ public struct FinanceSummary: Codable, Hashable, Sendable {
         self.series = series
         self.categories = categories
         self.budgets = budgets
+        self.budgetsAll = budgetsAll
         self.events = events
         self.repairs = repairs
     }
@@ -1070,6 +1150,10 @@ public struct CategoryTotal: Codable, Identifiable, Hashable, Sendable {
 
 /// A budget and how much of it the month has eaten.
 public struct BudgetProgress: Codable, Identifiable, Hashable, Sendable {
+    /// The budget it is the progress of. A category can hold one budget per
+    /// currency, so the category alone no longer says which. Absent from an
+    /// older server, which sent one row per category.
+    public var budgetID: BudgetID?
     public var category: SpendCategory
     public var limit: Int
     public var spent: Int
@@ -1078,19 +1162,27 @@ public struct BudgetProgress: Codable, Identifiable, Hashable, Sendable {
     /// must not fill up because somebody bought coffee in euros.
     public var currency: String
 
-    public var id: SpendCategory { category }
+    public var id: String { budgetID?.rawValue ?? "\(category.rawValue)|\(currency)" }
 
-    enum CodingKeys: String, CodingKey { case category, limit, spent, currency }
+    enum CodingKeys: String, CodingKey { case budgetID = "budgetId", category, limit, spent, currency }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        budgetID = try c.decodeIfPresent(BudgetID.self, forKey: .budgetID)
         category = c.decodeLenient(SpendCategory.self, forKey: .category, default: .other)
         limit = c.decodeNumber(forKey: .limit)
         spent = c.decodeNumber(forKey: .spent)
         currency = try c.decodeIfPresent(String.self, forKey: .currency) ?? Money.deviceDefault
     }
 
-    public init(category: SpendCategory, limit: Int, spent: Int, currency: String = "EUR") {
+    public init(
+        budgetID: BudgetID? = nil,
+        category: SpendCategory,
+        limit: Int,
+        spent: Int,
+        currency: String = "EUR"
+    ) {
+        self.budgetID = budgetID
         self.category = category
         self.limit = limit
         self.spent = spent
@@ -1335,6 +1427,13 @@ public struct NewBill: Equatable, Sendable {
     public var autoSplit: Bool
     /// Whole days before the due date to nudge the household.
     public var reminders: [Int]
+    /// The day of the month it belongs to, sent with the due date so a bill
+    /// on the 31st comes back to the 31st after a short month.
+    public var anchorDay: Int?
+    /// Who shares a payment. `nil` is everyone, equally.
+    public var splitMode: BillSplitMode?
+    public var participants: [UserID]
+    public var weights: [ExpenseWeight]
 
     public init(
         homeID: HomeID,
@@ -1346,8 +1445,16 @@ public struct NewBill: Equatable, Sendable {
         dueDate: Date = Date(),
         responsible: UserID? = nil,
         autoSplit: Bool = true,
-        reminders: [Int] = []
+        reminders: [Int] = [],
+        anchorDay: Int? = nil,
+        splitMode: BillSplitMode? = nil,
+        participants: [UserID] = [],
+        weights: [ExpenseWeight] = []
     ) {
+        self.anchorDay = anchorDay
+        self.splitMode = splitMode
+        self.participants = participants
+        self.weights = weights
         self.homeID = homeID
         self.title = title
         self.amount = amount
@@ -1454,5 +1561,54 @@ public enum SplitMath {
         }
 
         return parts.map { ExpenseSplit(userID: $0.id, amount: $0.amount) }
+    }
+}
+
+// MARK: - What the server answers
+
+/// `finance:nudge`: a reminder that a debt is still open.
+public enum NudgeOutcome: Equatable, Sendable, Decodable {
+    case sent(amount: Int)
+    /// Once a day per pair and currency; `nextAt` is when another may go.
+    case tooSoon(nextAt: Timestamp)
+    case nothingOwed
+
+    private enum Keys: String, CodingKey { case status, amount, nextAt }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        switch try c.decode(String.self, forKey: .status) {
+        case "sent": self = .sent(amount: c.decodeNumber(forKey: .amount))
+        case "tooSoon":
+            let at = (try? c.decodeIfPresent(Double.self, forKey: .nextAt)) ?? nil
+            self = .tooSoon(nextAt: Timestamp(milliseconds: at ?? 0))
+        default: self = .nothingOwed
+        }
+    }
+}
+
+/// `finance:payBill`'s answer. `alreadyPaid` means nothing was written: the
+/// bill had been paid for that date, by `paidBy`.
+public struct BillPayment: Decodable, Equatable, Sendable {
+    public var alreadyPaid: Bool
+    public var paidBy: UserID?
+    public var paidAt: Timestamp?
+    public var dueDate: Timestamp?
+
+    enum CodingKeys: String, CodingKey { case alreadyPaid, paidBy, paidAt, dueDate }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        alreadyPaid = (try? c.decodeIfPresent(Bool.self, forKey: .alreadyPaid)) ?? false
+        paidBy = (try? c.decodeIfPresent(UserID.self, forKey: .paidBy)) ?? nil
+        paidAt = (try? c.decodeIfPresent(Timestamp.self, forKey: .paidAt)) ?? nil
+        dueDate = (try? c.decodeIfPresent(Timestamp.self, forKey: .dueDate)) ?? nil
+    }
+
+    public init(alreadyPaid: Bool, paidBy: UserID? = nil, paidAt: Timestamp? = nil, dueDate: Timestamp? = nil) {
+        self.alreadyPaid = alreadyPaid
+        self.paidBy = paidBy
+        self.paidAt = paidAt
+        self.dueDate = dueDate
     }
 }

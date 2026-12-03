@@ -595,6 +595,19 @@ public struct SettingsView: View {
                     }
                 }
             }
+
+            // Free: settling a debt is never behind Plus.
+            NavigationLink(
+                item: $store.scope(state: \.destination?.payMe, action: \.destination.payMe)
+            ) { isActive in
+                if isActive { store.send(.payMeRowTapped) }
+            } destination: { $page in
+                PaymentProfileView(store: page)
+            } label: {
+                Label { Text(L10n.moneyPayMeTitle) } icon: {
+                    Image(systemName: "banknote")
+                }
+            }
         } header: {
             Text(L10n.settingsGeneralTitle)
         }

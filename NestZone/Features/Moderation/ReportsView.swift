@@ -83,7 +83,7 @@ extension ReportKind {
     var symbol: String {
         switch self {
         case .message: "bubble.left.fill"
-        case .issuePhoto: "photo.fill"
+        case .issuePhoto, .issueCommentPhoto: "photo.fill"
         case .avatar: "person.crop.circle.fill"
         case .calendarItem: "calendar"
         }
@@ -92,7 +92,7 @@ extension ReportKind {
     var title: LocalizedStringResource {
         switch self {
         case .message: L10n.moderationKindMessage
-        case .issuePhoto: L10n.moderationKindPhoto
+        case .issuePhoto, .issueCommentPhoto: L10n.moderationKindPhoto
         case .avatar: L10n.moderationKindFace
         case .calendarItem: L10n.moderationKindCalendar
         }

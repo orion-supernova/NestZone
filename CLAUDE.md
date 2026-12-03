@@ -74,8 +74,9 @@ menu that *replaces* the left tool; never a third item in a group. Search is
 the system's, minimised into the bar (`segmentSearchable`, which also places
 the search item itself, so declare it *after* the screen's `segmentToolbar`:
 the bar lists outer modifiers first) wherever the whole screen is searchable:
-Notes, Meals, Movies (watchlists), Calendar, Tasks; in-content search stays
-only where it searches one face (Money's Expenses, Problems' List). Glyphs:
+Notes, Meals, Movies (watchlists), Calendar, Tasks, and Money (it searches
+the whole ledger, `finance:search`, and opens on the Ledger face); in-content
+search stays only where it searches one face (Problems' List). Glyphs:
 `square.and.pencil` where you write (Notes, a new chat), `plus` where you add
 a thing. The add is the one accent item; every other bar icon is neutral
 (`.tint(.primary)`). House → At a glance is an ordinary left item on each House

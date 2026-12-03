@@ -56,6 +56,50 @@
   ],
   "entries": [
     {
+      "slug": "2.1.0-money",
+      "version": "2.1.0",
+      "kind": "feature",
+      "draft": true,
+      "title": "Splitting money, free and much nicer",
+      "body": "Adding expenses and settling up are free now. Pay each other in a tap and see who still owes what.",
+      "highlights": [
+        "Add expenses and split them any way: equal, shares, percent or a little more for one person",
+        "Settle up with each person's IBAN, bank QR, Revolut, PayPal or Swish, right there",
+        "The person you paid taps \"Got it\", so nobody wonders",
+        "Remind someone who owes you, once a day at most",
+        "Search every expense the house ever logged, and see past payments",
+        "Bills stay on their day, even on the 31st, and can't be paid twice"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Para işleri artık ücretsiz, hem de çok daha güzel",
+          "body": "Harcama eklemek ve hesaplaşmak artık ücretsiz. Tek dokunuşla öde, kim kime ne kadar borçlu hep gör.",
+          "highlights": [
+            "Harcamayı istediğin gibi böl: eşit, pay, yüzde ya da birine biraz fazla",
+            "Hesaplaşırken herkesin IBAN'ı, banka QR'ı, Revolut'u, PayPal'ı ya da Swish'i hemen orada",
+            "Parayı alan \"Aldım\" diyor, kimse merak etmiyor",
+            "Sana borcu olana günde en fazla bir kez hatırlat",
+            "Evin bugüne kadarki bütün harcamalarında ara, eski ödemelere bak",
+            "Faturalar ayın 31'i bile olsa kendi gününde kalıyor, iki kez ödenmiyor"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Dela pengar, gratis och mycket smidigare",
+          "body": "Att lägga till utgifter och göra upp är gratis nu. Betala varandra med ett tryck och se vem som är skyldig vad.",
+          "highlights": [
+            "Lägg till utgifter och dela hur ni vill: lika, andelar, procent eller lite mer för en person",
+            "Gör upp med var och ens IBAN, bank-QR, Revolut, PayPal eller Swish, direkt där",
+            "Den du betalade trycker \"Jag har fått den\", så ingen behöver undra",
+            "Påminn den som är skyldig dig, högst en gång om dagen",
+            "Sök bland alla utgifter hemmet någonsin lagt in, och se tidigare betalningar",
+            "Räkningar håller sin dag, även den 31:a, och kan inte betalas två gånger"
+          ]
+        }
+      ]
+    },
+    {
       "slug": "2.1.0-calendar-free",
       "version": "2.1.0",
       "kind": "feature",

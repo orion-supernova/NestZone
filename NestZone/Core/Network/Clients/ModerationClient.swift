@@ -64,6 +64,7 @@ extension ModerationClient: DependencyKey {
             if !trimmed.isEmpty { args["note"] = trimmed }
             if let issueID = subject.issueID { args["issueId"] = issueID }
             if let homeID = subject.homeID { args["homeId"] = homeID }
+            if let commentID = subject.commentID { args["commentId"] = commentID }
             let answer = try await ConvexConnection.shared.mutate(
                 "moderation:report", args: args, as: ReportAnswer.self
             )

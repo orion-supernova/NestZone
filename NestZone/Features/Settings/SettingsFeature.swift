@@ -192,6 +192,8 @@ public struct SettingsFeature: Sendable {
         /// Pushed, not presented: it is a page of Settings.
         case calendar(CalendarSettingsFeature)
         case notifications(NotificationSettingsFeature)
+        /// Pushed: how housemates can pay this person.
+        case payMe(PaymentProfileFeature)
         case invite(InviteFeature)
         /// Putting this person's Plus on another of their homes.
         case plusCoverage(PlusCoverageFeature)
@@ -230,6 +232,7 @@ public struct SettingsFeature: Sendable {
         case testUpdateSheetTapped
         case testForceUpdateTapped
         case calendarRowTapped
+        case payMeRowTapped
         case checkForUpdatesTapped
         case updateCheckFinished(Result<ReleaseCheck, AppError>)
         case openAppStoreTapped(URL)
@@ -578,6 +581,14 @@ public struct SettingsFeature: Sendable {
 
             case .testForceUpdateTapped:
                 return .send(.delegate(.testUpdateRequested(forced: true)))
+
+            case .payMeRowTapped:
+                state.destination = .payMe(PaymentProfileFeature.State())
+                return .none
+
+            case .destination(.presented(.payMe(.delegate(.saved)))):
+                state.destination = nil
+                return .none
 
             case .calendarRowTapped:
                 state.destination = .calendar(CalendarSettingsFeature.State(homeID: state.homeID, members: Array(state.members)))

@@ -19,8 +19,18 @@ public struct IssueDetailView: View {
     @Shared(.pro) private var pro
     @Namespace private var glass
     private let moderation = ModerationDirectory.shared
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var picked: [PhotosPickerItem] = []
+    /// Pictures for the note being written, and the two pickers the bar's
+    /// menu opens (the problem's own pictures, or this note's).
+    @State private var notePicked: [PhotosPickerItem] = []
+    @State private var showsNotePicker = false
+    @State private var showsProblemPicker = false
+    @State private var viewing: CommentPhotoViewing?
+    /// A report asked for from the full-screen viewer, sent once it has gone:
+    /// a sheet presented in the same moment as a cover leaving is dropped.
+    @State private var pendingReport: (IssueEntryID, String)?
     @FocusState private var isComposing: Bool
 
     public init(store: StoreOf<IssueDetailFeature>) {
@@ -92,6 +102,40 @@ public struct IssueDetailView: View {
                     }
                 }
                 store.send(.photosPicked(loaded))
+            }
+        }
+        .onChange(of: notePicked) { _, items in
+            guard !items.isEmpty else { return }
+            notePicked = []
+            Task {
+                var loaded: [Data] = []
+                for item in items {
+                    if let data = try? await item.loadTransferable(type: Data.self) {
+                        loaded.append(data)
+                    }
+                }
+                store.send(.commentPhotosPicked(loaded))
+            }
+        }
+        .photosPicker(
+            isPresented: $showsNotePicker,
+            selection: $notePicked,
+            maxSelectionCount: max(1, store.commentPhotoRoom),
+            matching: .images
+        )
+        .photosPicker(
+            isPresented: $showsProblemPicker,
+            selection: $picked,
+            maxSelectionCount: 4,
+            matching: .images
+        )
+        .fullScreenCover(item: $viewing, onDismiss: {
+            guard let (entryID, storageID) = pendingReport else { return }
+            pendingReport = nil
+            store.send(.reportCommentPhotoTapped(entryID, storageID))
+        }) { item in
+            CommentPhotoViewer(viewing: item) { entryID, storageID in
+                pendingReport = (entryID, storageID)
             }
         }
         .alert($store.scope(state: \.alert, action: \.alert))
@@ -327,6 +371,11 @@ public struct IssueDetailView: View {
                     .foregroundStyle(Palette.successText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.opacity)
+                }
+
+                if issue.status.isOpen, let resolution = issue.resolution, !resolution.isEmpty {
+                    lastTime(resolution)
+                        .transition(.opacity)
                 }
 
                 if pro.isPro, let next = issue.status.next {
@@ -595,6 +644,32 @@ public struct IssueDetailView: View {
         .padding(.horizontal, Metrics.screenPadding)
     }
 
+    /// What fixed it the time before, while it is broken again. Quiet on
+    /// purpose: it is a memory aid for whoever picks the repair up, not news.
+    private func lastTime(_ resolution: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label { Text(L10n.issueLastTime(resolution)) } icon: {
+                Image(systemName: "clock.arrow.circlepath")
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondaryText)
+
+            if let fix = store.lastFix {
+                HStack(spacing: 4) {
+                    Text(store.state.name(for: fix.authorID))
+                    Text(verbatim: "·")
+                    RelativeTimeText(fix.created)
+                }
+                .font(.caption)
+                .foregroundStyle(.tertiaryText)
+                // Lines up under the text, past the label's icon.
+                .padding(.leading, 22)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
     // MARK: - Timeline
 
     private var timelineCard: some View {
@@ -621,7 +696,15 @@ public struct IssueDetailView: View {
                             author: store.state.member(entry.authorID),
                             isFirst: index == 0,
                             isLast: index == store.timeline.count - 1,
-                            canRemove: pro.isPro && entry.isRemovable(by: store.currentUserID)
+                            canRemove: pro.isPro && entry.isRemovable(by: store.currentUserID),
+                            onOpenPhoto: { photos, position in
+                                viewing = CommentPhotoViewing(
+                                    entryID: entry.id,
+                                    photos: photos,
+                                    index: position,
+                                    canReport: entry.authorID != store.currentUserID
+                                )
+                            }
                         ) {
                             store.send(.deleteEntryTapped(entry.id))
                         }
@@ -644,13 +727,30 @@ public struct IssueDetailView: View {
         // it is a concurrency warning — and a value read once per render is
         // cheaper than one read per rebuild of the label anyway.
         let accent = theme.accent
-        return HStack(spacing: 10) {
-            PhotosPicker(
-                selection: $picked,
-                maxSelectionCount: 4,
-                matching: .images,
-                photoLibrary: .shared()
-            ) {
+        let room = store.commentPhotoRoom
+        return VStack(spacing: 0) {
+        if !store.commentPhotos.isEmpty || store.encoding > 0 {
+            DraftPhotoRow(
+                photos: store.commentPhotos,
+                compressing: store.encoding
+            ) { store.send(.removeDraftPhotoTapped($0)) }
+            .padding(.horizontal, Metrics.screenPadding + 4)
+            .padding(.bottom, 8)
+        }
+        HStack(spacing: 10) {
+            Menu {
+                Button { showsNotePicker = true } label: {
+                    Label { Text(L10n.issueCommentPhotoAttach) } icon: {
+                        Image(systemName: "text.bubble")
+                    }
+                }
+                .disabled(room == 0)
+                Button { showsProblemPicker = true } label: {
+                    Label { Text(L10n.issueCommentPhotoToProblem) } icon: {
+                        Image(systemName: "photo.badge.plus")
+                    }
+                }
+            } label: {
                 Image(systemName: "camera.fill")
                     .font(.body)
                     .foregroundStyle(accent)
@@ -691,6 +791,7 @@ public struct IssueDetailView: View {
         .glassEffect(.regular.interactive(), in: .capsule)
         .padding(.horizontal, Metrics.screenPadding)
         .padding(.bottom, 8)
+        }
     }
 
     // MARK: - Overflow
@@ -840,7 +941,17 @@ private struct TimelineRow: View {
     let isFirst: Bool
     let isLast: Bool
     let canRemove: Bool
+    /// The note's pictures, minus any this person reported, and which one was
+    /// tapped.
+    let onOpenPhoto: ([IssueCommentPhoto], Int) -> Void
     let onRemove: () -> Void
+
+    private let moderation = ModerationDirectory.shared
+
+    /// A picture this person reported is not drawn for them again.
+    private var visiblePhotos: [IssueCommentPhoto] {
+        entry.photos.filter { !moderation.isPhotoHidden($0.id) }
+    }
 
     private var tint: Color {
         entry.toStatus?.tint ?? (entry.kind == .comment ? Palette.accessory : Palette.indigo)
@@ -914,6 +1025,10 @@ private struct TimelineRow: View {
                         .foregroundStyle(entry.kind == .comment ? .primary : Palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+
+                if !visiblePhotos.isEmpty {
+                    CommentPhotoRow(photos: visiblePhotos) { onOpenPhoto(visiblePhotos, $0) }
+                }
             }
             .padding(.bottom, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -928,7 +1043,8 @@ private struct TimelineRow: View {
                 }
             }
         }
-        .accessibilityElement(children: .combine)
+        // A note with pictures keeps them as buttons of their own.
+        .accessibilityElement(children: visiblePhotos.isEmpty ? .combine : .contain)
     }
 }
 

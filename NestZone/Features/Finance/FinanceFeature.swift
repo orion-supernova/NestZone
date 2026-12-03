@@ -71,7 +71,19 @@ public struct FinanceFeature: Sendable {
         /// stamp — not confetti, which is for achievements, not money moving.
         public var settledCelebration = 0
 
+        /// Search across the whole history (`finance:search`), best match
+        /// first. `nil` while nobody is searching; the month's own ledger
+        /// shows then.
+        public var searchResults: [Expense]?
+        public var isSearching = false
+        /// Settlements somebody says they paid this person, for the card on
+        /// the overview.
+        public var settlements: [Settlement] = []
+        /// A bill that changed under the person's thumb, said calmly.
+        public var billNotice: BillNotice?
+
         @Presents public var destination: Destination.State?
+        @Presents public var history: PaymentHistoryFeature.State?
         @Presents public var alert: AlertState<Action.Alert>?
 
         public init(homeID: HomeID, currentUserID: UserID? = nil) {
@@ -104,7 +116,52 @@ public struct FinanceFeature: Sendable {
             }
         }
 
+        /// What the calm notice over the bills says.
+        public enum BillNotice: Equatable, Sendable {
+            /// The date moved since the person looked: refreshed, look again.
+            case changed(BillID)
+            /// Somebody else paid it first.
+            case alreadyPaid(BillID, by: UserID?)
+        }
+
         // MARK: Derived
+
+        /// An expense by id, from the month on screen or from a search that
+        /// reached into another one.
+        public func expense(_ id: ExpenseID) -> Expense? {
+            expenses[id: id] ?? searchResults?.first { $0.id == id }
+        }
+
+        /// Takes an expense out of every list it is drawn from.
+        mutating func removeExpense(_ id: ExpenseID) {
+            expenses.remove(id: id)
+            searchResults?.removeAll { $0.id == id }
+            hidden.insert(id)
+        }
+
+        /// Puts one back where it was drawn: the month's list when it belongs
+        /// to the month on screen, and the search results while searching.
+        mutating func restoreExpense(_ expense: Expense) {
+            hidden.remove(expense.id)
+            if CalendarMonth(containing: expense.spentAt.date) == month, expenses[id: expense.id] == nil {
+                expenses.append(expense)
+            }
+            if searchResults != nil, !searchResults!.contains(where: { $0.id == expense.id }) {
+                searchResults?.append(expense)
+            }
+        }
+
+        /// A payment a housemate says they made to this person, not yet
+        /// answered: the sheet has to open for it even when all is square.
+        public var hasPaymentToConfirm: Bool { !paymentsToConfirm.isEmpty }
+
+        public var paymentsToConfirm: [Settlement] {
+            guard let me = currentUserID else { return [] }
+            return settlements.filter {
+                $0.toUser == me && !$0.isConfirmed && $0.createdBy != me
+                    && $0.currency == currency
+            }
+        }
 
         /// What the household writes its money in. Comes from the ledger rather
         /// than from this device's locale, so two members on two phones read
@@ -146,16 +203,35 @@ public struct FinanceFeature: Sendable {
         /// that writes in one currency — nearly all of them — never sees this
         /// narrow anything.
         public var filteredExpenses: [Expense] {
-            let needle = search.trimmingCharacters(in: .whitespacesAndNewlines)
-            let scoped = hasSeveralCurrencies
-                ? expenses.filter { $0.currency == currency }
+            // Searching reads the whole history from the server; otherwise
+            // the month on screen.
+            let source: [Expense] = isSearchingHistory
+                ? (searchResults ?? []).filter { !hidden.contains($0.id) }
                 : Array(expenses)
+            let scoped = hasSeveralCurrencies
+                ? source.filter { $0.currency == currency }
+                : source
             return scoped.filter { expense in
                 if let categoryFilter, expense.category != categoryFilter { return false }
-                guard !needle.isEmpty else { return true }
-                return expense.title.localizedCaseInsensitiveContains(needle)
-                    || (expense.note?.localizedCaseInsensitiveContains(needle) ?? false)
+                return true
             }
+        }
+
+        /// The search text, trimmed. Empty means nobody is searching.
+        public var searchNeedle: String {
+            search.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        public var isSearchingHistory: Bool { !searchNeedle.isEmpty }
+
+        /// Search results under month headings, newest month first, then by
+        /// match order within a month (the server's, best first).
+        public var searchMonths: [(month: CalendarMonth, items: [Expense])] {
+            let calendar = Calendar.current
+            let grouped = Dictionary(grouping: filteredExpenses) {
+                CalendarMonth(containing: $0.spentAt.date, calendar: calendar)
+            }
+            return grouped.map { ($0.key, $0.value) }.sorted { $0.0 > $1.0 }
         }
 
         /// The ledger under day headings, newest day first.
@@ -164,6 +240,7 @@ public struct FinanceFeature: Sendable {
         /// one entered at 1am are two different days to the person who entered
         /// them, whatever the epoch stamps do.
         public var ledgerDays: [(day: Date, items: [Expense])] {
+            guard !isSearchingHistory else { return [] }
             let calendar = Calendar.current
             return Dictionary(grouping: filteredExpenses) {
                 calendar.startOfDay(for: $0.spentAt.date)
@@ -185,15 +262,16 @@ public struct FinanceFeature: Sendable {
         }
 
         public var isFiltering: Bool {
-            categoryFilter != nil || !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            categoryFilter != nil || isSearchingHistory
         }
 
         /// The categories that actually appear this month, for the filter row.
         /// Offering all ten when three are in use is a menu, not a filter.
         public var presentCategories: [SpendCategory] {
+            let source: [Expense] = isSearchingHistory ? (searchResults ?? []) : Array(expenses)
             let scoped = hasSeveralCurrencies
-                ? expenses.filter { $0.currency == currency }
-                : Array(expenses)
+                ? source.filter { $0.currency == currency }
+                : source
             var seen: [SpendCategory] = []
             for expense in scoped where !seen.contains(expense.category) {
                 seen.append(expense.category)
@@ -252,11 +330,20 @@ public struct FinanceFeature: Sendable {
                 .map { budget in
                     // Spend comes from the server, counted in the budget's own
                     // currency rather than the one the screen is showing.
-                    let spent = summary.budgets
-                        .first { $0.category == budget.category }?.spent ?? 0
+                    // Matched by the budget's id: a category can hold one
+                    // budget per currency, so the category alone picked the
+                    // wrong one. A server that predates `budgetsAll` sends one
+                    // row per category, which is matched by category and
+                    // currency instead.
+                    let spent = summary.budgetsAll.first { $0.budgetID == budget.id }?.spent
+                        ?? summary.budgets.first {
+                            $0.category == budget.category && $0.currency == budget.currency
+                        }?.spent
+                        ?? 0
                     return (
                         budget,
                         BudgetProgress(
+                            budgetID: budget.id,
                             category: budget.category,
                             limit: budget.limit,
                             spent: spent,
@@ -357,7 +444,7 @@ public struct FinanceFeature: Sendable {
 
         /// Categories with no ceiling yet, for the "add a budget" menu.
         public var unbudgetedCategories: [SpendCategory] {
-            let taken = Set(budgets.map(\.category))
+            let taken = Set(budgets.filter { $0.currency == currency }.map(\.category))
             return SpendCategory.allCases.filter { !taken.contains($0) }
         }
 
@@ -450,6 +537,18 @@ public struct FinanceFeature: Sendable {
         case budgetRestored(Budget)
 
         case settleUpTapped
+        case historyTapped
+        /// The screen is going away: sends a delete that is still waiting
+        /// out its undo window.
+        case flushPendingDeletion
+        case history(PresentationAction<PaymentHistoryFeature.Action>)
+        case settlementsUpdated([Settlement])
+        case confirmPaymentTapped(SettlementID)
+        case confirmPaymentFailed(AppError)
+        case searchResultsLoaded(String, [Expense])
+        case searchFailed(AppError)
+        case billPayAnswered(BillID, BillPayment)
+        case billNoticeDismissed
         case writeFailed(AppError)
 
         case eventTapped(EventID, CalendarDay)
@@ -480,7 +579,7 @@ public struct FinanceFeature: Sendable {
         }
     }
 
-    private enum CancelID { case summary, expenses, bills, budgets, members, undo }
+    private enum CancelID { case summary, expenses, bills, budgets, members, undo, search, settlements }
 
     /// How long a swipe stays undoable. Long enough to notice the mistake,
     /// short enough that leaving the screen rarely cuts it short. The same
@@ -491,8 +590,8 @@ public struct FinanceFeature: Sendable {
     @Dependency(\.homes) var homes
     @Dependency(\.paywall) var paywall
     @Dependency(\.continuousClock) var clock
-    /// Money is Plus: a house without it reads what is there, and the
-    /// controls that write ask for the paywall instead.
+    /// What of Money needs Plus is `MoneyPlan`'s to say; a house without it
+    /// reads what is there, and the controls that write ask for the paywall.
     @Shared(.pro) var pro: ProStatus
 
     public init() {}
@@ -501,8 +600,8 @@ public struct FinanceFeature: Sendable {
         BindingReducer()
 
         Reduce { state, action in
-            if !pro.isPro, Self.writes(action) {
-                return .run { _ in paywall.request(.finance) }
+            if let part = Self.part(for: action), !MoneyPlan.allows(part, pro: pro) {
+                return .run { _ in paywall.request(MoneyPlan.feature(for: part)) }
             }
             switch action {
             case .task:
@@ -523,6 +622,13 @@ public struct FinanceFeature: Sendable {
                         }
                     } catch: { _, _ in }
                         .cancellable(id: CancelID.budgets, cancelInFlight: true),
+
+                    .run { [currency = state.selectedCurrency] send in
+                        for try await rows in finance.settlements(homeID, currency, 20) {
+                            await send(.settlementsUpdated(rows))
+                        }
+                    } catch: { _, _ in }
+                        .cancellable(id: CancelID.settlements, cancelInFlight: true),
 
                     .run { send in
                         for try await members in homes.members(homeID) {
@@ -569,6 +675,13 @@ public struct FinanceFeature: Sendable {
                         state.settledCelebration += 1
                     }
                     state.summary = summary
+                    // An open settle-up sheet follows the live plan: a card
+                    // another phone has already squared must not stay payable.
+                    if case var .settleUp(child)? = state.destination {
+                        child.transfers = summary.transfers
+                        child.balances = summary.members
+                        state.destination = .settleUp(child)
+                    }
                 }
                 // Only the summary clears this, and deliberately so. The
                 // expense list is the smaller query and usually answers first;
@@ -684,7 +797,7 @@ public struct FinanceFeature: Sendable {
                 return .none
 
             case let .expenseTapped(id):
-                guard let expense = state.expenses[id: id] else { return .none }
+                guard let expense = state.expense(id) else { return .none }
                 state.destination = .composeExpense(ExpenseComposerFeature.State(
                     homeID: state.homeID,
                     members: state.members,
@@ -696,12 +809,11 @@ public struct FinanceFeature: Sendable {
                 return .none
 
             case let .deleteExpenseTapped(id):
-                guard let expense = state.expenses[id: id] else { return .none }
+                guard let expense = state.expense(id) else { return .none }
                 // The row goes now — waiting for the server reads as a swipe
                 // that did not take — but the write is held back until the undo
                 // window closes, so undo cancels it rather than reversing it.
-                state.expenses.remove(id: id)
-                state.hidden.insert(id)
+                state.removeExpense(id)
                 let superseded = state.pendingDeletion
                 state.pendingDeletion = expense
 
@@ -717,13 +829,17 @@ public struct FinanceFeature: Sendable {
                     .cancellable(id: CancelID.undo, cancelInFlight: true)
                 )
 
+            case .flushPendingDeletion:
+                guard let expense = state.pendingDeletion else { return .none }
+                state.pendingDeletion = nil
+                return .merge(.cancel(id: CancelID.undo), commitDelete(expense))
+
             case .undoDeleteTapped:
                 guard let expense = state.pendingDeletion else { return .none }
                 state.pendingDeletion = nil
-                state.hidden.remove(expense.id)
                 // Nothing was ever sent, so this is the whole restore. The live
                 // subscription still holds the row and will agree.
-                state.expenses.append(expense)
+                state.restoreExpense(expense)
                 return .cancel(id: CancelID.undo)
 
             case let .deleteWindowClosed(id):
@@ -735,8 +851,7 @@ public struct FinanceFeature: Sendable {
                 // The write never happened, and the mask would otherwise keep
                 // hiding a row the server still has — a delete that quietly did
                 // not delete, until the screen was reopened.
-                state.hidden.remove(expense.id)
-                state.expenses.append(expense)
+                state.restoreExpense(expense)
                 return .send(.writeFailed(error))
 
             // MARK: Bills
@@ -762,6 +877,7 @@ public struct FinanceFeature: Sendable {
                 return .none
 
             case let .payBillTapped(id):
+                state.billNotice = nil
                 guard let bill = state.bills[id: id], !state.paying.contains(id) else {
                     return .none
                 }
@@ -782,9 +898,15 @@ public struct FinanceFeature: Sendable {
             case let .quickPayTapped(id):
                 guard state.bills[id: id] != nil, !state.paying.contains(id) else { return .none }
                 state.paying.insert(id)
+                state.billNotice = nil
+                // The due date the person saw rides along: if the bill moved
+                // or somebody paid it first, the server says so instead of
+                // paying a different month.
+                let due = state.bills[id: id]?.dueDate
                 return .run { [payer = state.currentUserID] send in
-                    try await finance.payBill(id, payer, nil)
+                    let answer = try await finance.payBill(id, payer, nil, due)
                     await send(.billPaid(id))
+                    await send(.billPayAnswered(id, answer))
                 } catch: { error, send in
                     await send(.payFailed(id, AppError(error)))
                 }
@@ -793,9 +915,21 @@ public struct FinanceFeature: Sendable {
                 state.paying.remove(id)
                 return .none
 
+            case let .billPayAnswered(id, answer):
+                if answer.alreadyPaid { state.billNotice = .alreadyPaid(id, by: answer.paidBy) }
+                return .none
+
             case let .payFailed(id, error):
                 state.paying.remove(id)
+                if case .refused(.billChanged) = error {
+                    state.billNotice = .changed(id)
+                    return .none
+                }
                 return .send(.writeFailed(error))
+
+            case .billNoticeDismissed:
+                state.billNotice = nil
+                return .none
 
             // MARK: Budgets
 
@@ -828,7 +962,9 @@ public struct FinanceFeature: Sendable {
             // MARK: Settling up
 
             case .settleUpTapped:
-                guard !state.summary.isSquare else { return .none }
+                // Still open when the balances are square: the plan is empty
+                // but a payment waiting to be confirmed is not.
+                guard !state.summary.isSquare || state.hasPaymentToConfirm else { return .none }
                 state.destination = .settleUp(SettleUpFeature.State(
                     homeID: state.homeID,
                     currentUserID: state.currentUserID,
@@ -846,13 +982,77 @@ public struct FinanceFeature: Sendable {
             // subscription brings the row in. Nothing is inserted by hand.
             case .destination(.presented(.composeExpense(.delegate(.saved)))),
                  .destination(.presented(.composeBill(.delegate(.saved)))),
-                 .destination(.presented(.editBudget(.delegate(.saved)))),
-                 .destination(.presented(.settleUp(.delegate(.settled)))):
+                 .destination(.presented(.editBudget(.delegate(.saved)))):
                 state.destination = nil
+                return .none
+
+            // Settling up keeps its sheet open: after "Mark as paid" comes the
+            // undo, then the waiting, and that is what the person came to see.
+            case .destination(.presented(.settleUp(.delegate(.recorded)))):
+                return .none
+
+            case .historyTapped:
+                state.history = PaymentHistoryFeature.State(
+                    homeID: state.homeID,
+                    currentUserID: state.currentUserID,
+                    members: state.members,
+                    currency: state.currency,
+                    currencies: state.currencies
+                )
+                return .none
+
+            case let .settlementsUpdated(rows):
+                if rows != state.settlements { state.settlements = rows }
+                return .none
+
+            case let .confirmPaymentTapped(id):
+                return .run { send in
+                    try await finance.confirmSettlement(id)
+                } catch: { error, send in
+                    await send(.confirmPaymentFailed(AppError(error)))
+                }
+
+            case let .confirmPaymentFailed(error):
+                return .send(.writeFailed(error))
+
+            // MARK: Search
+
+            case let .searchResultsLoaded(needle, rows):
+                // A late answer for a word that is no longer in the field.
+                guard needle == state.searchNeedle else { return .none }
+                state.isSearching = false
+                state.searchResults = rows.filter { !state.hidden.contains($0.id) }
+                return .none
+
+            case let .searchFailed(error):
+                state.isSearching = false
+                return .send(.writeFailed(error))
+
+            // Popping the screen takes its effects with it, so a delete still
+            // in its undo window is sent from here instead of being lost.
+            case .history(.dismiss):
+                guard let pending = state.history?.pendingDeletion else { return .none }
+                return .run { send in
+                    try await finance.removeSettlement(pending.id)
+                } catch: { error, send in
+                    await send(.writeFailed(AppError(error)))
+                }
+
+            case .history:
                 return .none
 
             case .destination(.presented(.payBill(.delegate(.paid)))):
                 state.destination = nil
+                return .none
+
+            case let .destination(.presented(.payBill(.delegate(.alreadyPaid(id, by))))):
+                state.destination = nil
+                state.billNotice = .alreadyPaid(id, by: by)
+                return .none
+
+            case let .destination(.presented(.payBill(.delegate(.changed(id))))):
+                state.destination = nil
+                state.billNotice = .changed(id)
                 return .none
 
             // Deleting from the editor takes the same undoable path a swipe
@@ -904,11 +1104,32 @@ public struct FinanceFeature: Sendable {
             case let .repairTapped(issueID):
                 return .send(.delegate(.openIssue(issueID)))
 
+            case .binding(\.search):
+                let needle = state.searchNeedle
+                guard !needle.isEmpty else {
+                    state.searchResults = nil
+                    state.isSearching = false
+                    return .cancel(id: CancelID.search)
+                }
+                state.isSearching = true
+                let (homeID, currency) = (state.homeID, state.selectedCurrency)
+                return .run { send in
+                    // The pause is the debounce: a word typed on is a word
+                    // the server is never asked about.
+                    try await clock.sleep(for: .milliseconds(300))
+                    let rows = try await finance.search(homeID, needle, currency)
+                    await send(.searchResultsLoaded(needle, rows))
+                } catch: { error, send in
+                    await send(.searchFailed(AppError(error)))
+                }
+                .cancellable(id: CancelID.search, cancelInFlight: true)
+
             case .binding, .destination, .alert, .delegate:
                 return .none
             }
         }
         .ifLet(\.$destination, action: \.destination)
+        .ifLet(\.$history, action: \.history) { PaymentHistoryFeature() }
         .ifLet(\.$alert, action: \.alert)
     }
 
@@ -981,11 +1202,13 @@ extension FinanceFeature.Destination.State: Equatable {}
 extension FinanceFeature {
     /// The actions that start writing money, which a house without Plus is
     /// stopped at. Removing stays free, like the server's removes.
-    static func writes(_ action: Action) -> Bool {
+    static func part(for action: Action) -> MoneyPlan.Part? {
         switch action {
-        case .addExpenseTapped, .addBillTapped, .addBudgetTapped, .payBillTapped,
-             .quickPayTapped, .settleUpTapped: true
-        default: false
+        case .addBillTapped, .payBillTapped, .quickPayTapped: .bills
+        case .addBudgetTapped: .budgets
+        case .addExpenseTapped: .expenses
+        case .settleUpTapped: .settleUp
+        default: nil
         }
     }
 }

@@ -8,6 +8,8 @@ public enum ReportKind: String, Codable, Sendable {
     case message, issuePhoto, avatar
     /// A housemate's shared calendar item, by its row id.
     case calendarItem
+    /// A picture on a problem's comment; the report also names the comment.
+    case issueCommentPhoto
 }
 
 /// The reasons the report sheet offers, in the order it lists them.
@@ -29,18 +31,26 @@ public enum ReportOutcome: String, Equatable, Sendable {
 }
 
 /// What `moderation:report` is asked about. `issueID` goes with a problem
-/// photo, `homeID` with a face.
+/// photo, `homeID` with a face, `commentID` with a comment's photo.
 public struct ReportSubject: Equatable, Sendable {
     public var kind: ReportKind
     public var targetID: String
     public var issueID: IssueID?
     public var homeID: HomeID?
+    public var commentID: IssueEntryID?
 
-    public init(kind: ReportKind, targetID: String, issueID: IssueID? = nil, homeID: HomeID? = nil) {
+    public init(
+        kind: ReportKind,
+        targetID: String,
+        issueID: IssueID? = nil,
+        homeID: HomeID? = nil,
+        commentID: IssueEntryID? = nil
+    ) {
         self.kind = kind
         self.targetID = targetID
         self.issueID = issueID
         self.homeID = homeID
+        self.commentID = commentID
     }
 }
 

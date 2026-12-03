@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import Foundation
+import UIKit
 
 /// One house problem, and everything the household has done about it.
 ///
@@ -31,6 +32,11 @@ public struct IssueDetailFeature: Sendable {
         /// What is being typed into the timeline.
         public var draft = ""
         public var isPosting = false
+        /// Pictures picked for the note being written, compressed and waiting
+        /// to go up with it. Four at most, which is what the server keeps.
+        public var commentPhotos: [DraftPhoto] = []
+        /// Pictures being compressed after the picker handed them over.
+        public var encoding = 0
         /// Photos on their way up. Held as a count rather than as the images:
         /// the bytes are already in flight and nothing on screen draws them
         /// until the server answers with a URL.
@@ -120,7 +126,24 @@ public struct IssueDetailFeature: Sendable {
         }
 
         public var canPost: Bool {
-            !isPosting && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            !isPosting && encoding == 0
+                && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    || !commentPhotos.isEmpty)
+        }
+
+        /// How many more pictures this note can take.
+        public var commentPhotoRoom: Int {
+            max(0, Self.maxCommentPhotos - commentPhotos.count - encoding)
+        }
+
+        public static let maxCommentPhotos = 4
+
+        /// Who put a reopened problem right the time before, and when, read off
+        /// the timeline: reopening clears `resolved_by` and `resolved_at` on the
+        /// row, but the move to Fixed is still in the history.
+        public var lastFix: IssueEntry? {
+            guard current.status.isOpen, current.resolution?.isEmpty == false else { return nil }
+            return timeline.last { $0.kind == .status && $0.toStatus == .fixed }
         }
 
         /// Every member, the viewer first — the person reading a repair takes it
@@ -278,6 +301,13 @@ public struct IssueDetailFeature: Sendable {
 
         case postTapped
         case posted
+        case postFailed(String, [DraftPhoto], AppError)
+        case commentPhotosPicked([Data])
+        /// `picked` is how many were handed over, so the ones that failed to
+        /// encode stop counting as in flight too.
+        case commentPhotosEncoded([DraftPhoto], picked: Int)
+        case removeDraftPhotoTapped(DraftPhoto.ID)
+        case reportCommentPhotoTapped(IssueEntryID, String)
         case deleteEntryTapped(IssueEntryID)
 
         case makeChoreTapped
@@ -330,6 +360,7 @@ public struct IssueDetailFeature: Sendable {
     private enum CancelID { case detail, notice }
 
     @Dependency(\.issues) var issuesClient
+    @Dependency(\.uuid) var uuid
     @Dependency(\.paywall) var paywall
     /// Problems are Plus: a house without it reads the problem, and every
     /// control that writes asks for the paywall instead. Deleting stays.
@@ -452,26 +483,85 @@ public struct IssueDetailFeature: Sendable {
             case .postTapped:
                 guard state.canPost else { return .none }
                 let id = state.issue.id
+                let homeID = state.homeID
                 let body = state.draft
+                let photos = state.commentPhotos
                 state.isPosting = true
                 // Cleared now rather than on success. The field emptying is the
                 // acknowledgement, and a comment that reappears in the box for
                 // half a second reads as having failed. The failure handler puts
-                // the text back, which is the rollback this write owes.
+                // the text and the pictures back, which is the rollback this
+                // write owes.
                 state.draft = ""
+                state.commentPhotos = []
                 return .run { send in
-                    try await issuesClient.comment(id, body)
+                    // Both sizes of every picture first, then the note that
+                    // names them: a note must never point at a file that is
+                    // not there yet.
+                    var stored: [IssuePhotoIDs] = []
+                    for photo in photos {
+                        stored.append(try await issuesClient.uploadPhoto(homeID, photo.upload))
+                    }
+                    try await issuesClient.comment(id, body, stored)
                     await send(.posted)
                 } catch: { error, send in
-                    await send(.writeFailed(AppError(error)))
-                    // The words are the person's, and nothing else remembers
-                    // them.
-                    await send(.binding(.set(\.draft, body)))
-                    await send(.posted)
+                    // The words and the pictures are the person's, and nothing
+                    // else remembers them.
+                    await send(.postFailed(body, photos, AppError(error)))
                 }
 
             case .posted:
                 state.isPosting = false
+                return .none
+
+            case let .postFailed(body, photos, error):
+                state.isPosting = false
+                // Whatever was typed meanwhile stays; the lost words go in front.
+                if state.draft.isEmpty {
+                    state.draft = body
+                } else if !body.isEmpty {
+                    state.draft = body + "\n" + state.draft
+                }
+                state.commentPhotos = Array((photos + state.commentPhotos).prefix(State.maxCommentPhotos))
+                return .send(.writeFailed(error))
+
+            case let .commentPhotosPicked(images):
+                let room = state.commentPhotoRoom
+                let images = Array(images.prefix(room))
+                guard !images.isEmpty else { return .none }
+                state.encoding += images.count
+                return .run { send in
+                    // Compressed here, one at a time and off the main actor, so
+                    // the thumbnail drawn above the bar is the very file that
+                    // will go up, and a twelve-megapixel original is never held
+                    // beside three others.
+                    var made: [DraftPhoto] = []
+                    for image in images {
+                        guard let upload = IssuePhoto.encode(image),
+                              let preview = UIImage(data: upload.thumbnail.data) else { continue }
+                        made.append(DraftPhoto(id: uuid(), upload: upload, preview: preview))
+                    }
+                    await send(.commentPhotosEncoded(made, picked: images.count))
+                }
+
+            case let .commentPhotosEncoded(made, picked):
+                state.encoding = max(0, state.encoding - picked)
+                state.commentPhotos = Array((state.commentPhotos + made).prefix(State.maxCommentPhotos))
+                return .none
+
+            case let .removeDraftPhotoTapped(id):
+                state.commentPhotos.removeAll { $0.id == id }
+                return .none
+
+            // Reporting is never a Plus feature, and the picture is hidden from
+            // this person at once by the same `report` handler as a problem's.
+            case let .reportCommentPhotoTapped(entryID, storageID):
+                state.report = ReportFeature.State(subject: ReportSubject(
+                    kind: .issueCommentPhoto,
+                    targetID: storageID,
+                    issueID: state.issue.id,
+                    commentID: entryID
+                ))
                 return .none
 
             case let .deleteEntryTapped(entryID):
@@ -763,7 +853,7 @@ extension IssueDetailFeature {
         case .statusTapped, .statusNoteConfirmed, .meTooTapped, .assignTapped,
              .postTapped, .deleteEntryTapped, .makeChoreTapped, .addPartsTapped,
              .partsConfirmed, .scheduleVisitTapped, .visitConfirmed, .logCostTapped,
-             .photosPicked, .removePhotoTapped, .editTapped: true
+             .photosPicked, .removePhotoTapped, .editTapped, .commentPhotosPicked: true
         default: false
         }
     }

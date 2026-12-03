@@ -32,6 +32,10 @@ public enum ServerRefusal: String, Equatable, Sendable {
     case importBlocked = "IMPORT_BLOCKED"
     case importFailed = "IMPORT_FAILED"
     case importNoRecipe = "IMPORT_NO_RECIPE"
+    /// A "how to pay me" field the server does not accept.
+    case invalidPaymentDetail = "INVALID_PAYMENT_DETAIL"
+    /// A bill whose date moved since the person looked at it.
+    case billChanged = "BILL_CHANGED"
 
     /// `nil` when the data is not one of these (a Plus refusal, a code a newer
     /// server added, plain text).
@@ -74,6 +78,8 @@ extension ServerRefusal {
         case .importBlocked: L10n.refusalImportBlocked
         case .importFailed: L10n.refusalImportFailed
         case .importNoRecipe: L10n.refusalImportNoRecipe
+        case .invalidPaymentDetail: L10n.refusalInvalidPaymentDetail
+        case .billChanged: L10n.refusalBillChanged
         }
     }
 }

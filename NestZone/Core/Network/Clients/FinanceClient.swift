@@ -25,9 +25,16 @@ public struct FinanceClient: Sendable {
     /// Live bills, soonest due first.
     public var bills: @Sendable (HomeID) -> AsyncThrowingStream<[Bill], any Error> = { _ in .never }
     public var budgets: @Sendable (HomeID) -> AsyncThrowingStream<[Budget], any Error> = { _ in .never }
-    /// The most recent squarings-up.
-    public var settlements: @Sendable (HomeID)
-        -> AsyncThrowingStream<[Settlement], any Error> = { _ in .never }
+    /// The newest `limit` payments, live, in one currency or all of them.
+    public var settlements: @Sendable (HomeID, String?, Int)
+        -> AsyncThrowingStream<[Settlement], any Error> = { _, _, _ in .never }
+    /// One page further back than `last`, fetched once. Paged on the pair
+    /// the server orders by (`settled_at`, then creation time), so payments
+    /// recorded in the same instant are never skipped.
+    public var olderSettlements: @Sendable (HomeID, String?, Settlement, Int) async throws -> [Settlement]
+    /// Expenses across the whole history whose title or note matches, best
+    /// first, at most fifty.
+    public var search: @Sendable (HomeID, String, String?) async throws -> [Expense]
 
     public var createExpense: @Sendable (NewExpense) async throws -> Void
     /// Edits keep the id and re-resolve the split, because changing the total
@@ -40,14 +47,25 @@ public struct FinanceClient: Sendable {
     /// Writes the expense the bill just became and rolls its schedule forward,
     /// in one mutation. `amount` overrides the bill's own for a variable bill —
     /// power, water — and `paidBy` defaults to whoever tapped.
-    public var payBill: @Sendable (BillID, UserID?, Int?) async throws -> Void
+    ///
+    /// `expectedDue` is the due date the person was looking at: a bill that
+    /// moved since then is refused (`BILL_CHANGED`), and one already paid for
+    /// that date answers `alreadyPaid` with who paid it and writes nothing.
+    public var payBill: @Sendable (BillID, UserID?, Int?, Timestamp?) async throws -> BillPayment
     public var removeBill: @Sendable (BillID) async throws -> Void
 
     /// Sets or replaces the monthly ceiling for one category.
     public var setBudget: @Sendable (HomeID, SpendCategory, Int, String) async throws -> Void
     public var removeBudget: @Sendable (BudgetID) async throws -> Void
 
-    public var settle: @Sendable (NewSettlement) async throws -> Void
+    /// Records a payment. Free, and the balances move at once.
+    public var settle: @Sendable (NewSettlement) async throws -> SettlementID
+    /// Takes a payment back: the undo, or the fix for one recorded by mistake.
+    public var removeSettlement: @Sendable (SettlementID) async throws -> Void
+    /// The receiver's "got it".
+    public var confirmSettlement: @Sendable (SettlementID) async throws -> Void
+    /// Reminds somebody that they owe the caller, once a day per pair.
+    public var nudge: @Sendable (HomeID, UserID, String) async throws -> NudgeOutcome
 }
 
 extension FinanceClient: DependencyKey {
@@ -73,12 +91,32 @@ extension FinanceClient: DependencyKey {
         },
         budgets: { homeID in
             ConvexConnection.shared.subscribe(
-                to: "finance:listBudgets", args: ["homeId": homeID], as: [Budget].self
+                to: "finance:listBudgets",
+                // Every row: a category can hold one budget per currency.
+                args: ["homeId": homeID, "allCurrencies": true],
+                as: [Budget].self
             )
         },
-        settlements: { homeID in
+        settlements: { homeID, currency, limit in
             ConvexConnection.shared.subscribe(
-                to: "finance:listSettlements", args: ["homeId": homeID], as: [Settlement].self
+                to: "finance:listSettlements",
+                args: settlementArgs(homeID, currency, limit),
+                as: [Settlement].self
+            )
+        },
+        olderSettlements: { homeID, currency, last, limit in
+            var args = settlementArgs(homeID, currency, limit)
+            args["before"] = last.settledAt.milliseconds
+            if let created = last.creationTime { args["beforeCreationTime"] = created }
+            return try await ConvexConnection.shared.first(
+                "finance:listSettlements", args: args, as: [Settlement].self
+            )
+        },
+        search: { homeID, query, currency in
+            var args: [String: ConvexEncodable?] = ["homeId": homeID, "query": query]
+            if let currency { args["currency"] = currency }
+            return try await ConvexConnection.shared.first(
+                "finance:search", args: args, as: [Expense].self
             )
         },
 
@@ -97,20 +135,23 @@ extension FinanceClient: DependencyKey {
         },
 
         createBill: { new in
-            var args = try billArgs(new)
+            var args = try billArgs(new, editing: false)
             args["homeId"] = new.homeID
             try await ConvexConnection.shared.mutate("finance:createBill", args: args)
         },
         updateBill: { id, new in
-            var args = try billArgs(new)
+            var args = try billArgs(new, editing: true)
             args["id"] = id
             try await ConvexConnection.shared.mutate("finance:updateBill", args: args)
         },
-        payBill: { id, paidBy, amount in
+        payBill: { id, paidBy, amount, expectedDue in
             var args: [String: ConvexEncodable?] = ["id": id]
             if let paidBy { args["paidBy"] = paidBy }
             if let amount { args["amount"] = amount.convexNumber }
-            try await ConvexConnection.shared.mutate("finance:payBill", args: args)
+            if let expectedDue { args["expectedDue"] = expectedDue.milliseconds }
+            return try await ConvexConnection.shared.mutate(
+                "finance:payBill", args: args, as: BillPayment.self
+            )
         },
         removeBill: { id in
             try await ConvexConnection.shared.mutate("finance:removeBill", args: ["id": id])
@@ -144,7 +185,22 @@ extension FinanceClient: DependencyKey {
                 "currency": payment.currency,
             ]
             if let note = payment.note, !note.isEmpty { args["note"] = note }
-            try await ConvexConnection.shared.mutate("finance:settle", args: args)
+            return try await ConvexConnection.shared.mutate(
+                "finance:settle", args: args, as: SettlementID.self
+            )
+        },
+        removeSettlement: { id in
+            try await ConvexConnection.shared.mutate("finance:removeSettlement", args: ["id": id])
+        },
+        confirmSettlement: { id in
+            try await ConvexConnection.shared.mutate("finance:confirmSettlement", args: ["id": id])
+        },
+        nudge: { homeID, toUser, currency in
+            try await ConvexConnection.shared.mutate(
+                "finance:nudge",
+                args: ["homeId": homeID, "toUserId": toUser, "currency": currency],
+                as: NudgeOutcome.self
+            )
         }
     )
 
@@ -245,7 +301,17 @@ private func expenseArgs(
     return args
 }
 
-private func billArgs(_ new: NewBill) throws -> [String: ConvexEncodable?] {
+private func settlementArgs(
+    _ homeID: HomeID,
+    _ currency: String?,
+    _ limit: Int
+) -> [String: ConvexEncodable?] {
+    var args: [String: ConvexEncodable?] = ["homeId": homeID, "limit": limit.convexNumber]
+    if let currency { args["currency"] = currency }
+    return args
+}
+
+private func billArgs(_ new: NewBill, editing: Bool) throws -> [String: ConvexEncodable?] {
     let title = new.title.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !title.isEmpty else {
         throw AppError.validation(String(localized: L10n.financeErrorTitle))
@@ -269,6 +335,24 @@ private func billArgs(_ new: NewBill) throws -> [String: ConvexEncodable?] {
             .map { $0.convexNumber as ConvexEncodable? },
     ]
     if let responsible = new.responsible { args["responsible"] = responsible }
+    // The phone's own zone, so a bill due at local midnight is rolled on the
+    // house's calendar and not on the UTC one.
+    args["timeZone"] = TimeZone.current.identifier
+    if let anchorDay = new.anchorDay { args["anchorDay"] = anchorDay.convexNumber }
+    switch new.splitMode {
+    case .equal:
+        args["splitMode"] = BillSplitMode.equal.rawValue
+        args["participants"] = new.participants.map { $0 as ConvexEncodable? }
+    case .shares:
+        args["splitMode"] = BillSplitMode.shares.rawValue
+        args["weights"] = new.weights.filter { $0.weight > 0 }.map {
+            ExpenseWeightArgs(userId: $0.userID, weight: $0.weight) as ConvexEncodable?
+        }
+    case nil:
+        // An edit that goes back to "everyone, equally" says so with a null;
+        // a new bill just leaves it out.
+        if editing { args.updateValue(nil, forKey: "splitMode") }
+    }
     return args
 }
 

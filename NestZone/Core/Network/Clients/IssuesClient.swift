@@ -32,7 +32,9 @@ public struct IssuesClient: Sendable {
     public var toggleMeToo: @Sendable (IssueID) async throws -> Int
     public var remove: @Sendable (IssueID) async throws -> Void
 
-    public var comment: @Sendable (IssueID, String) async throws -> Void
+    /// A note, a picture or both. The pictures are already uploaded
+    /// (`uploadPhoto`); with them the text may be empty.
+    public var comment: @Sendable (IssueID, String, [IssuePhotoIDs]) async throws -> Void
     public var removeComment: @Sendable (IssueEntryID) async throws -> Void
 
     // MARK: The plan
@@ -188,14 +190,19 @@ extension IssuesClient: DependencyKey {
             try await ConvexConnection.shared.mutate("issues:remove", args: ["id": id])
         },
 
-        comment: { id, body in
+        comment: { id, body, photos in
             let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else {
+            guard !text.isEmpty || !photos.isEmpty else {
                 throw AppError.validation(String(localized: L10n.issuesErrorComment))
             }
-            try await ConvexConnection.shared.mutate(
-                "issues:comment", args: ["id": id, "body": text]
-            )
+            var args: [String: ConvexEncodable?] = ["id": id, "body": text]
+            if !photos.isEmpty {
+                // Same pairing as `attachPhotos`: one thumbnail per picture, in
+                // the same order. The server keeps four at most.
+                args["photos"] = photos.map { $0.full as ConvexEncodable? }
+                args["thumbs"] = photos.map { $0.thumbnail as ConvexEncodable? }
+            }
+            try await ConvexConnection.shared.mutate("issues:comment", args: args)
         },
 
         removeComment: { id in
