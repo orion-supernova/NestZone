@@ -11,6 +11,7 @@ import { Doc, Id } from "../_generated/dataModel";
 import { MutationCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { forgetMemberLive } from "./liveNudge";
+import { membersLeftMovieRounds } from "./movieRoundDb";
 import { cascadeDeleteHome } from "./relations";
 import { endShare } from "./calendarShare";
 import { homeProStatus, houseNeedsPlus, proEnforced, proRequired, userHasPro } from "./pro";
@@ -59,6 +60,8 @@ export async function departHome(
   // rows drain behind it (lib/calendarShare.ts). The last-one-out case above
   // needs nothing: `homes:purgeHomeData` takes the whole house's.
   await endShare(ctx, home._id, userId);
+  // A movie round that was waiting only for them is decided now.
+  await membersLeftMovieRounds(ctx, home._id);
   // Their "home for dinner?" answers here are about a house they no longer
   // eat in. A person answers a few weeks at most (the sweep drops anything
   // older than 30 days), so one bounded read takes them all.

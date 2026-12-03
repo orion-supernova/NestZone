@@ -1,4 +1,4 @@
-import { query, mutation } from "./_generated/server";
+import { query, mutation, internalMutation } from "./_generated/server";
 import { v } from "convex/values";
 import { requireUser, requireHomeMember, requireDocHome } from "./lib/auth";
 import { cascadeDeletePoll } from "./lib/relations";
@@ -10,6 +10,9 @@ import { MutationCtx, QueryCtx } from "./_generated/server";
 import { requirePro } from "./lib/pro";
 import { requireChatAllowed } from "./lib/moderation";
 import { liveEnd, movieRoundChanged } from "./lib/liveNudge";
+import { sweepVerdict } from "./lib/movieRound";
+import { closeMovieRound, openMovieRounds, refreshMovieRound } from "./lib/movieRoundDb";
+import { Id } from "./_generated/dataModel";
 
 const pollType = v.union(v.literal("movie"), v.literal("recipe"), v.literal("generic"));
 const pollStatus = v.union(v.literal("draft"), v.literal("active"), v.literal("closed"));
@@ -55,6 +58,21 @@ async function requirePollOwner(ctx: QueryCtx | MutationCtx, poll: Doc<"polls">)
     throw new Error("Only the poll owner can modify this poll");
   }
   return user;
+}
+
+/** Whether this voter has now answered every card (their own rows only, so
+ * no other voter's writes are read). */
+async function finishesDeck(ctx: MutationCtx, poll: Doc<"polls">, userId: Id<"users">) {
+  const [items, mine] = await Promise.all([
+    ctx.db.query("poll_items").withIndex("by_poll", (q) => q.eq("poll_id", poll._id)).take(500),
+    ctx.db
+      .query("poll_votes")
+      .withIndex("by_poll_user_target", (q) => q.eq("poll_id", poll._id).eq("user_id", userId))
+      .take(500),
+  ]);
+  if (items.length === 0) return false;
+  const answered = new Set(mine.map((v) => v.target_external_id));
+  return items.every((i) => answered.has(i.external_id));
 }
 
 export const listByHome = query({
@@ -124,6 +142,16 @@ export const create = mutation({
       await requirePro(ctx, args.homeId, "messages");
     }
     const now = Date.now();
+    // One movie round at a time. Two open at once is what kept "Movie night
+    // is on" in the dock after a close: the app shows the oldest open round,
+    // so closing one surfaced the next, results and Live Activity included.
+    // A new round ends any still open.
+    let startedWith: Id<"users">[] | undefined;
+    if (args.type === "movie") {
+      const home = await ctx.db.get(args.homeId);
+      startedWith = home?.members;
+      for (const old of await openMovieRounds(ctx, args.homeId)) await closeMovieRound(ctx, old, now);
+    }
     const pollId = await ctx.db.insert("polls", {
       home_id: args.homeId,
       owner_id: user._id,
@@ -133,6 +161,7 @@ export const create = mutation({
       genre: args.genre,
       created: now,
       updated: now,
+      ...(startedWith ? { started_with: startedWith } : {}),
     });
     // The whole ballot in one round. Awaiting a candidate at a time spends the
     // mutation's one second of execution on round trips, and a ballot is
@@ -223,18 +252,30 @@ export const vote = mutation({
     // Movie night's Live Activities (liveActivity.ts), coalesced. Any new
     // answer moves "how many are through the deck", a no included.
     if (!existing || existing.vote !== args.vote) await movieRoundChanged(ctx, poll);
+    let voteId: Id<"poll_votes">;
     if (existing) {
       await ctx.db.patch(existing._id, { vote: args.vote, updated: now });
-      return existing._id;
+      voteId = existing._id;
+    } else {
+      voteId = await ctx.db.insert("poll_votes", {
+        poll_id: args.pollId,
+        user_id: user._id,
+        target_external_id: args.target_external_id,
+        vote: args.vote,
+        created: now,
+        updated: now,
+      });
     }
-    return await ctx.db.insert("poll_votes", {
-      poll_id: args.pollId,
-      user_id: user._id,
-      target_external_id: args.target_external_id,
-      vote: args.vote,
-      created: now,
-      updated: now,
-    });
+    // The last card of the last person decides the round (lib/movieRound.ts).
+    // Only a vote that can move a phase reads the whole round: one that
+    // finishes this voter's deck, or any vote once they are through or the
+    // round is decided. Otherwise every swipe would read everybody's votes
+    // and two people swiping at once would keep retrying each other.
+    if (poll.type === "movie" && poll.status !== "closed" && (!existing || existing.vote !== args.vote)) {
+      const through = poll.decided_at !== undefined || (poll.finished_ids ?? []).includes(user._id);
+      if (through || (await finishesDeck(ctx, poll, user._id))) await refreshMovieRound(ctx, poll, now);
+    }
+    return voteId;
   },
 });
 
@@ -283,6 +324,11 @@ export const unvote = mutation({
         await noteGrowth(ctx, poll.home_id, { kind: "poll", id: args.pollId });
       }
       await movieRoundChanged(ctx, poll);
+      // Taking back a last card un-decides the round until it is answered
+      // again. Only someone already through can move a phase this way.
+      if (poll.decided_at !== undefined || (poll.finished_ids ?? []).includes(user._id)) {
+        await refreshMovieRound(ctx, poll, Date.now());
+      }
     }
   },
 });
@@ -336,8 +382,56 @@ export const setStatus = mutation({
     await requirePollOwner(ctx, poll);
     // Closing Nestie's vote early is `companion:decide`, which counts it.
     await refuseCompanionVote(ctx, poll);
-    await ctx.db.patch(pollId, { status, updated: Date.now() });
-    if (poll.type === "movie" && status === "closed") await liveEnd(ctx, "movieNight", pollId);
+    const now = Date.now();
+    if (poll.type === "movie" && status === "closed") {
+      if (poll.status !== "closed") await closeMovieRound(ctx, poll, now);
+      else await liveEnd(ctx, "movieNight", pollId);
+    } else {
+      await ctx.db.patch(pollId, { status, updated: now });
+    }
     return await ctx.db.get(pollId);
+  },
+});
+
+const SWEEP_PAGE = 25;
+
+/**
+ * Hourly (crons.ts): every open movie round has its phase brought up to date
+ * (rounds from before phases existed included), then a decided round is
+ * closed once its evening is over (`DECIDED_KEEP_MS` after the last vote)
+ * and an untouched one after a day (`IDLE_CLOSE_MS`). Closing ends its Live
+ * Activities. A page at a time, chaining while there is more.
+ */
+export const sweepMovieRounds = internalMutation({
+  args: { cursor: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { cursor }) => {
+    const now = Date.now();
+    const page = await ctx.db
+      .query("polls")
+      .withIndex("by_type_status", (q) => q.eq("type", "movie").eq("status", "active"))
+      .paginate({ cursor: cursor ?? null, numItems: SWEEP_PAGE });
+    for (const poll of page.page) {
+      // A round with `finished_ids` already has had every vote counted as it
+      // landed, so finding it complete now means somebody left: it gets its
+      // evening from now. A round from before phases is stamped with its
+      // last vote, so one finished days ago closes at once.
+      const progress = await refreshMovieRound(ctx, poll, now, poll.finished_ids === undefined ? "lastVote" : "now");
+      if (!progress) continue;
+      const fresh = await ctx.db.get(poll._id);
+      if (!fresh) continue;
+      const verdict = sweepVerdict({
+        now,
+        created: fresh.created ?? fresh._creationTime,
+        updated: fresh.updated,
+        decidedAt: fresh.decided_at,
+        lastVoteAt: progress.lastVoteAt,
+      });
+      if (verdict !== "keep") await closeMovieRound(ctx, fresh, now);
+    }
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.polls.sweepMovieRounds, { cursor: page.continueCursor });
+    }
+    return null;
   },
 });

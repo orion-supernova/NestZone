@@ -19,6 +19,8 @@ struct LiveActivityClient: Sendable {
     /// the server forgets this phone's tokens. Best effort.
     var signedOut: @Sendable () async -> Void
     var openMovieRound: @Sendable (_ homeID: HomeID, _ pollID: PollID, _ title: String) async -> Void
+    /// These rounds are closed: their cards on this phone go now.
+    var endMovieRounds: @Sendable (_ pollIDs: [PollID]) async -> Void
 }
 
 extension LiveActivityClient: DependencyKey {
@@ -31,6 +33,9 @@ extension LiveActivityClient: DependencyKey {
         signedOut: { await LiveActivityController.shared.signedOut() },
         openMovieRound: { homeID, pollID, title in
             await LiveActivityController.shared.openMovieRound(homeID: homeID.rawValue, pollID: pollID.rawValue, title: title)
+        },
+        endMovieRounds: { pollIDs in
+            await LiveActivityController.shared.endMovieRounds(pollIDs: Set(pollIDs.map(\.rawValue)))
         }
     )
 
@@ -39,7 +44,8 @@ extension LiveActivityClient: DependencyKey {
         startShopping: { _, _, _ in },
         endShopping: { _ in },
         signedOut: {},
-        openMovieRound: { _, _, _ in }
+        openMovieRound: { _, _, _ in },
+        endMovieRounds: { _ in }
     )
 
     static let previewValue = testValue

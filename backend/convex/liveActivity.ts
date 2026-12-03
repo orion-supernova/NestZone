@@ -415,9 +415,16 @@ export const takeFlush = internalMutation({
           now,
         });
         state = movie;
-        over = over || !poll || poll.status === "closed" || movie.winner !== null;
+        // Decided (everyone has swiped, polls.ts): the card switches to the
+        // result and stays on the Lock Screen for the evening, then goes
+        // by itself (4 h is the most iOS keeps an ended activity).
+        const decided = poll?.decided_at !== undefined;
+        over = over || !poll || poll.status === "closed" || movie.winner !== null || decided;
         if (movie.winner) {
           endExtras = { dismissAt: now + 2 * HOUR_MS, alert: { title: "It's a match", body: movie.winner.title } };
+        }
+        if (decided && poll?.status !== "closed") {
+          endExtras = { ...endExtras, dismissAt: now + 4 * HOUR_MS };
         }
         break;
       }

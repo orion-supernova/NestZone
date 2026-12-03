@@ -7594,6 +7594,31 @@ public enum L10n {
         r("dock_movie_round_subtitle", "Swipe to vote")
     }
 
+    /// Waiting for %@
+    public static func dockMovieRoundWaiting(_ a0: String) -> LocalizedStringResource {
+        r("dock_movie_round_waiting", "Waiting for \(a0)")
+    }
+
+    /// See the results so far
+    public static var dockMovieRoundWaitingSubtitle: LocalizedStringResource {
+        r("dock_movie_round_waiting_subtitle", "See the results so far")
+    }
+
+    /// Everyone has swiped
+    public static var dockMovieRoundDecidedSubtitle: LocalizedStringResource {
+        r("dock_movie_round_decided_subtitle", "Everyone has swiped")
+    }
+
+    /// Most yeses: %@
+    public static func dockMovieRoundClosest(_ a0: String) -> LocalizedStringResource {
+        r("dock_movie_round_closest", "Most yeses: \(a0)")
+    }
+
+    /// No match this time
+    public static var dockMovieRoundNoMatch: LocalizedStringResource {
+        r("dock_movie_round_no_match", "No match this time")
+    }
+
     /// Dock
     public static var dockSettingTitle: LocalizedStringResource {
         r("dock_setting_title", "Dock")

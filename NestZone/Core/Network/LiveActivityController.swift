@@ -231,6 +231,15 @@ actor LiveActivityController {
         }
     }
 
+    /// Rounds that are closed: a card still up for one goes at once. The
+    /// server's end push does the same, when it has this phone's token; this
+    /// is for when it did not.
+    func endMovieRounds(pollIDs: Set<String>) async {
+        for activity in Activity<MovieNightAttributes>.activities where pollIDs.contains(activity.attributes.pollId) {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
     // MARK: Buttons and sign-out
 
     /// The server first: the card goes only once the trip is really over, and
