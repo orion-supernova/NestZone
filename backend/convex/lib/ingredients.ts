@@ -216,6 +216,27 @@ const TR_WORDS = new Set(["bir", "iki", "uc", "dort", "bes", "alti", "yedi", "se
 /** Words that say a line is English, where a Turkish number word is not one. */
 const ENGLISH_LINE = /\b(?:of|the|and|for|with|to|or|into)\b/;
 const TURKISH_LETTERS = /[ğşıİçöüĞŞÇÖÜ]/;
+/**
+ * Turkish words, folded, that say a line is Turkish when it has no Turkish
+ * letters ("on yumurta"): things counted by the piece, and the everyday words
+ * around them. A word list beats letter detection: plenty of Turkish lines
+ * are plain ASCII.
+ */
+const TURKISH_HINTS = new Set([
+  // counted things
+  "yumurta", "domates", "patates", "sogan", "sarimsak", "kofte", "biber", "limon", "ceviz",
+  "findik", "zeytin", "havuc", "elma", "armut", "muz", "portakal", "mandalina", "salatalik",
+  "kabak", "patlican", "mantar", "hurma", "kayisi", "incir", "erik", "badem", "karpuz",
+  "kavun", "simit", "ekmek", "yufka", "lavas", "pide", "sucuk", "sosis", "tavuk", "but",
+  "pirzola", "kiraz", "cilek", "nane", "maydanoz", "dereotu", "marul", "pirasa", "kereviz",
+  "enginar", "bamya", "karnabahar", "brokoli", "lahana", "turp", "pancar", "fasulye",
+  // units and the words around them
+  "adet", "tane", "dilim", "dis", "demet", "tutam", "kutu", "paket", "bardak", "bardagi",
+  "kasik", "kasigi", "su", "cay", "yemek", "tatli", "buyuk", "kucuk", "orta", "boy", "iri",
+  "kuru", "taze", "yesil", "kirmizi", "sivri", "dolmalik", "carliston", "ve", "ile", "icin",
+  "kadar", "biraz", "tuz", "yag", "un", "seker", "dogranmis", "rendelenmis", "kiyilmis",
+  "ezilmis", "haslanmis", "soyulmus", "ince", "kalin", "yarim",
+]);
 
 /**
  * Whether a leading number word is an amount. A unit after it always makes
@@ -240,8 +261,13 @@ function numberWordIsAmount(word: string, restFolded: string, raw: string): bool
     return /[^s]s$/.test(words[0]) && words.length <= 4;
   }
   if (TR_WORDS.has(word)) {
-    if (word === "on" && !TURKISH_LETTERS.test(raw)) return false;
     if (ENGLISH_LINE.test(rest)) return false;
+    // "on" is also English: ten only on a line that reads as Turkish, by its
+    // letters or by a word from the list ("on yumurta", "on adet köfte"),
+    // never "on top of the cake".
+    if (word === "on" && !TURKISH_LETTERS.test(raw) && !words.some((w) => TURKISH_HINTS.has(w))) {
+      return false;
+    }
     return words.length <= 4;
   }
   return words.length <= 4;
@@ -305,6 +331,8 @@ export function parseIngredientLine(rawInput: string): { item: StructuredIngredi
     }
   } else {
     const word = /^([a-z]+)\s+/.exec(folded);
+    // Turkish number words written without their letters ("uc", "dort",
+    // "bes", "alti") are in NUMBER_WORDS already, folded.
     if (word && word[1] in NUMBER_WORDS) {
       if (numberWordIsAmount(word[1], folded.slice(word[0].length), raw)) {
         qty = NUMBER_WORDS[word[1]];
