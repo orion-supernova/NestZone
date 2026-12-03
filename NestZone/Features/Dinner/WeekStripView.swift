@@ -48,7 +48,7 @@ struct WeekStripView: View {
                 Image(systemName: "checklist")
                     .foregroundStyle(.accentText)
                 VStack(alignment: .leading, spacing: 1) {
-                    PlusTitle(L10n.mealprepListButton)
+                    Text(L10n.mealprepListButton)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                     Text(hasPlans ? L10n.mealprepListHint : L10n.mealprepListHintEmpty)

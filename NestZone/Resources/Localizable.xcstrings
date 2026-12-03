@@ -70614,6 +70614,54 @@
           }
         }
       }
+    },
+    "plus_footnote": {
+      "comment": "Foot line of a mostly-free screen that has Plus extras; the lock mark follows it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Includes Plus extras"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus ekstraları da var"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Innehåller Plus-extra"
+          }
+        }
+      }
+    },
+    "plus_footnote_hint": {
+      "comment": "VoiceOver hint on the Plus footnote.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows what Plus adds on this screen."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu ekranda Plus'ın neler eklediğini gösterir."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visar vad Plus lägger till på den här skärmen."
+          }
+        }
+      }
     }
   },
   "version": "1.1"

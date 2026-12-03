@@ -67,6 +67,8 @@ public struct FinanceView: View {
                     // slide would claim otherwise.
                     .transition(.opacity.combined(with: .offset(y: 10)))
                 }
+
+                PlusFootnote(.money)
             }
             .padding(.bottom, Metrics.scrollBottomInset)
             .animation(Motion.spring, value: store.section)
@@ -167,13 +169,13 @@ public struct FinanceView: View {
             }
             Button { store.send(.addBillTapped) } label: {
                 Label { Text(L10n.financeAddBill) } icon: {
-                    Image(systemName: pro.isPro ? "calendar.badge.plus" : "lock")
+                    Image(systemName: pro.isPro ? "calendar.badge.plus" : PlusStyle.lockedSymbol)
                 }
             }
             if !store.unbudgetedCategories.isEmpty {
                 Button { store.send(.addBudgetTapped) } label: {
                     Label { Text(L10n.financeAddBudget) } icon: {
-                        Image(systemName: pro.isPro ? "target" : "lock")
+                        Image(systemName: pro.isPro ? "target" : PlusStyle.lockedSymbol)
                     }
                 }
             }

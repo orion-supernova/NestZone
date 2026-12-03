@@ -10,6 +10,9 @@ import SwiftUI
 struct PlusDetailsView: View {
     let status: ProStatus
     let homeNames: [HomeID: String]
+    /// Only these features' lines, for the page a screen's "Includes Plus
+    /// extras" opens (`PlusFootnote`); `nil` is the whole page.
+    var features: Set<ProFeature>?
 
     @Environment(\.theme) private var theme
 
@@ -23,15 +26,24 @@ struct PlusDetailsView: View {
         ("leaf.fill", L10n.plusFreeNestie),
     ]
 
+    /// The groups to draw: all of them, or the rows of the named features.
+    private var groups: [PlusDetailGroup] {
+        guard let features else { return PlusDetail.groups }
+        return PlusDetail.groups.compactMap { group in
+            let kept = group.details.filter { features.contains($0.feature) }
+            return kept.isEmpty ? nil : PlusDetailGroup(title: group.title, details: kept)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
-                hero.appear(0)
+                if features == nil { hero.appear(0) } else { compactHero }
 
-                ForEach(Array(PlusDetail.groups.enumerated()), id: \.element.id) { index, group in
+                ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
                     section(group).appear(index + 1)
                 }
-                free.appear(PlusDetail.groups.count + 1)
+                if features == nil { free.appear(groups.count + 1) }
             }
             .padding(.horizontal, Metrics.screenPadding)
             .padding(.vertical, Metrics.stackSpacing)
@@ -66,6 +78,24 @@ struct PlusDetailsView: View {
                 .foregroundStyle(.secondaryText)
                 .multilineTextAlignment(.center)
             // Whose Plus covers this house, when it is on.
+            if status.isLoaded, let line = status.carriedByLine {
+                Text(line)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.secondaryText)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// The page for one screen's extras: the lockup and the line, no brand art.
+    private var compactHero: some View {
+        VStack(spacing: 10) {
+            PlusLockup(tileSize: nil, font: .system(.title3, design: .rounded, weight: .bold))
+            Text(L10n.plusDetailsTitle)
+                .font(.system(.title, design: .rounded, weight: .bold))
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
             if status.isLoaded, let line = status.carriedByLine {
                 Text(line)
                     .font(.footnote.weight(.medium))

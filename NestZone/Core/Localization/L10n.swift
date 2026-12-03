@@ -10636,6 +10636,16 @@ public enum L10n {
         r("plus_details_subtitle", "Plus is one subscription for the whole house. Here is everything it adds.")
     }
 
+    /// The quiet line at the foot of a mostly-free screen with Plus extras
+    public static var plusFootnote: LocalizedStringResource {
+        r("plus_footnote", "Includes Plus extras")
+    }
+
+    /// VoiceOver hint on that line
+    public static var plusFootnoteHint: LocalizedStringResource {
+        r("plus_footnote_hint", "Shows what Plus adds on this screen.")
+    }
+
     /// See everything in Plus
     public static var plusSeeEverything: LocalizedStringResource {
         r("plus_see_everything", "See everything in Plus")

@@ -103,6 +103,9 @@ public struct RecipesView: View {
                 ))
 
             results
+
+            PlusFootnote(.meals)
+                .glassListRow()
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)

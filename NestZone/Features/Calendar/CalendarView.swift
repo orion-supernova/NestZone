@@ -95,6 +95,8 @@ public struct CalendarView: View {
                         .transition(.opacity.combined(with: .offset(y: 10)))
                     }
                 }
+
+                PlusFootnote(.calendar)
             }
             .padding(.bottom, Metrics.scrollBottomInset)
             .animation(Motion.spring, value: store.mode)

@@ -429,3 +429,89 @@ struct ProLockedScreen: View {
         .background(Backdrop(tint: theme.accent))
     }
 }
+
+/// The screens that are mostly free and carry a few Plus extras, and which
+/// extras: what `PlusFootnote` names and the details page it opens lists.
+enum PlusArea {
+    case calendar, meals, money, movies, tasks
+
+    var features: Set<ProFeature> {
+        switch self {
+        case .calendar: [.calendarPlus]
+        case .meals: [.mealPlanning, .recipeImport]
+        case .money: [.finance]
+        case .movies: [.customMovieLists, .matureContent]
+        case .tasks: [.archiveNow]
+        }
+    }
+}
+
+/// A quiet line at the very foot of a mostly-free screen, like the App
+/// Store's "In-App Purchases" note. A house without Plus reads "Includes Plus
+/// extras" with the small lock, and a tap lists what Plus adds on this screen,
+/// with the way to the plans. A house with Plus reads whose Plus it is (the
+/// same line the paywall carries). Nothing is drawn until `pro:status` has
+/// answered, so the line never flashes the wrong way. Put it last in the
+/// screen's content, and never on a screen that is Plus as a whole
+/// (`proModule` already says so there).
+struct PlusFootnote: View {
+    let area: PlusArea
+    @Shared(.pro) private var pro
+    @State private var isShowingDetails = false
+
+    init(_ area: PlusArea) { self.area = area }
+
+    var body: some View {
+        if pro.isLoaded {
+            Button { isShowingDetails = true } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    if pro.isPro {
+                        Text(pro.carriedByLine ?? L10n.plusCoverDoneTitle)
+                    } else {
+                        Text(L10n.plusFootnote)
+                        PlusMark(isLocked: true, style: .caption)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondaryText)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityHint(Text(L10n.plusFootnoteHint))
+            .hostedSheet(isPresented: $isShowingDetails) {
+                PlusFootnoteSheet(features: area.features)
+            }
+        }
+    }
+}
+
+/// What Plus adds on one screen, in a sheet over it, so the person is never
+/// taken off what they were doing. A house without Plus gets the way to the
+/// plans at the foot; the paywall opens over this sheet, not instead of it.
+private struct PlusFootnoteSheet: View {
+    let features: Set<ProFeature>
+    @Shared(.pro) private var pro
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            PlusDetailsView(status: pro, homeNames: [:], features: features)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .close) { dismiss() }
+                    }
+                }
+                .safeAreaInset(edge: .bottom) {
+                    if !pro.isPro, let feature = ProFeature.allCases.first(where: features.contains) {
+                        PrimaryButton(L10n.proLockedUpgrade, symbol: PlusStyle.unlockSymbol) {
+                            PaywallBroker.shared.request(feature)
+                        }
+                        .padding(.horizontal, Metrics.screenPadding)
+                        .padding(.vertical, Metrics.stackSpacing)
+                    }
+                }
+        }
+    }
+}
