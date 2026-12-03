@@ -78,6 +78,27 @@ export async function claimFile(
   });
 }
 
+/**
+ * Claims a file that nothing has claimed yet: one just uploaded. For writers
+ * that later delete what they hold (a comment's photos, freed by
+ * `issues:removeComment`): accepting an id already claimed, even by the same
+ * house, would let a problem's photo or a recipe's picture be attached there
+ * and then deleted from under the row that owns it. `NOT_FOUND` otherwise,
+ * the same answer as `claimFile`.
+ */
+export async function claimNewFile(
+  ctx: MutationCtx,
+  storageId: Id<"_storage">,
+  owner: FileOwner,
+): Promise<void> {
+  const claim = await ctx.db
+    .query("file_claims")
+    .withIndex("by_storage", (q) => q.eq("storage_id", storageId))
+    .first();
+  if (claim) throw notFound();
+  await claimFile(ctx, storageId, owner);
+}
+
 /** `claimFile` for each id, skipping repeats. */
 export async function claimFiles(
   ctx: MutationCtx,

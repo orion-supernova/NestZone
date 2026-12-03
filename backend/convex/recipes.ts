@@ -1,10 +1,10 @@
-import { query, mutation } from "./_generated/server";
+import { query, mutation, QueryCtx, MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { requireUser, requireHomeMember, requireDocHome } from "./lib/auth";
 import { claimFile } from "./lib/files";
 import { discardHomeFile } from "./lib/moderation";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { requirePro } from "./lib/pro";
 
 const difficulty = v.union(v.literal("easy"), v.literal("medium"), v.literal("hard"));
@@ -24,6 +24,39 @@ function withOrigin(recipe: Doc<"recipes">): Doc<"recipes"> & { origin: RecipeOr
   return { ...recipe, origin: recipeOrigin(recipe) };
 }
 
+/**
+ * The read shape for the recipe screens: `withOrigin`, plus `image_url`, the
+ * photo's signed URL (null without one, or when its file has gone). Additive
+ * (2.1.0): `image` stays the storage id, which is what `setImage` and a
+ * delete need.
+ */
+async function forReader(ctx: QueryCtx, recipe: Doc<"recipes">) {
+  return {
+    ...withOrigin(recipe),
+    image_url: recipe.image ? await ctx.storage.getUrl(recipe.image) : null,
+  };
+}
+
+/**
+ * Frees a recipe picture the house no longer shows: only when no recipe in
+ * the house still names it (copies of one adopted recipe can share a file),
+ * and only if the claim is the house's (`discardHomeFile`). Call after the
+ * rows that dropped it have been written.
+ */
+async function freeIfUnused(
+  ctx: MutationCtx,
+  homeId: Id<"homes">,
+  image: Id<"_storage"> | undefined,
+): Promise<void> {
+  if (!image) return;
+  const shelf = await ctx.db
+    .query("recipes")
+    .withIndex("by_home", (q) => q.eq("home_id", homeId))
+    .collect();
+  if (shelf.some((r) => r.image === image)) return;
+  await discardHomeFile(ctx, image, homeId);
+}
+
 export const listByHome = query({
   args: { homeId: v.id("homes") },
   handler: async (ctx, { homeId }) => {
@@ -32,7 +65,7 @@ export const listByHome = query({
       .query("recipes")
       .withIndex("by_home", (q) => q.eq("home_id", homeId))
       .collect();
-    return rows.map(withOrigin);
+    return await Promise.all(rows.map((r) => forReader(ctx, r)));
   },
 });
 
@@ -42,7 +75,44 @@ export const get = query({
     const recipe = await ctx.db.get(id);
     if (!recipe) throw new Error("Recipe not found");
     await requireDocHome(ctx, recipe, "Recipe");
-    return withOrigin(recipe);
+    return await forReader(ctx, recipe);
+  },
+});
+
+/**
+ * A one-shot URL the phone POSTs a recipe photo to (one it took, or the
+ * site's photo it downloaded during an import), then hands the storage id to
+ * `create`'s `image` or to `setImage`. Free: a recipe is free.
+ */
+export const uploadUrl = mutation({
+  args: { homeId: v.id("homes") },
+  handler: async (ctx, { homeId }) => {
+    await requireHomeMember(ctx, homeId);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+/**
+ * Sets a recipe's photo, or takes it off with `null`. The new file must be
+ * one this house uploaded (lib/files.ts); the old one is freed if it was the
+ * house's (`discardHomeFile`). Returns the recipe as `get` reads it.
+ */
+export const setImage = mutation({
+  args: { id: v.id("recipes"), image: v.union(v.id("_storage"), v.null()) },
+  handler: async (ctx, { id, image }) => {
+    const user = await requireUser(ctx);
+    const recipe = await ctx.db.get(id);
+    if (!recipe) throw new Error("Recipe not found");
+    const home = await requireDocHome(ctx, recipe, "Recipe");
+    if (image) {
+      await claimFile(ctx, image, { homeId: home._id, userId: user._id, kind: "recipe_image" });
+    }
+    if (recipe.image !== (image ?? undefined)) {
+      await ctx.db.patch(id, { image: image ?? undefined, updated: Date.now() });
+      await freeIfUnused(ctx, home._id, recipe.image);
+    }
+    const fresh = await ctx.db.get(id);
+    return fresh ? await forReader(ctx, fresh) : null;
   },
 });
 
@@ -163,8 +233,9 @@ export const remove = mutation({
     if (!recipe) return { ok: true };
     const home = await requireDocHome(ctx, recipe, "Recipe");
     await ctx.db.delete(id);
-    // Its picture goes with it, if it was this house's (lib/files.ts).
-    await discardHomeFile(ctx, recipe.image, home._id);
+    // Its picture goes with it, if it was this house's (lib/files.ts) and no
+    // other copy of the recipe still shows it.
+    await freeIfUnused(ctx, home._id, recipe.image);
     return { ok: true };
   },
 });
@@ -186,8 +257,11 @@ export const removeMany = mutation({
     await Promise.all(present.map((recipe) => ctx.db.delete(recipe._id)));
     // Their pictures go with them, if they were the house's (lib/files.ts).
     // One at a time: two copies can name the same file.
+    const seen = new Set<string>();
     for (const recipe of present) {
-      if (recipe.image && recipe.home_id) await discardHomeFile(ctx, recipe.image, recipe.home_id);
+      if (!recipe.image || !recipe.home_id || seen.has(recipe.image)) continue;
+      seen.add(recipe.image);
+      await freeIfUnused(ctx, recipe.home_id, recipe.image);
     }
     return { removed: present.length };
   },

@@ -891,7 +891,11 @@ export default defineSchema({
     .index("by_home", ["home_id"])
     .index("by_home_spent", ["home_id", "spent_at"])
     .index("by_event", ["event_id"])
-    .index("by_issue", ["issue_id"]),
+    .index("by_issue", ["issue_id"])
+    // `finance:search`: the whole history, not one month. Two indexes because a
+    // search index has one search field; the query reads both and merges.
+    .searchIndex("search_title", { searchField: "title", filterFields: ["home_id", "currency"] })
+    .searchIndex("search_note", { searchField: "note", filterFields: ["home_id", "currency"] }),
 
   // A payment from one member to another, squaring up what the expenses say
   // they owe. Kept as its own table rather than as a negative expense: it moves
@@ -906,9 +910,21 @@ export default defineSchema({
     note: v.optional(v.string()),
     settled_at: v.number(),
     created_by: v.id("users"),
+    /**
+     * The receiver's "got it" (`finance:confirmSettlement`, or recorded by the
+     * receiver themselves). A record, not a gate: an unconfirmed payment
+     * moves the balances exactly as a confirmed one does.
+     */
+    confirmed_at: v.optional(v.number()),
+    confirmed_by: v.optional(v.id("users")),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
-  }).index("by_home", ["home_id"]),
+  })
+    .index("by_home", ["home_id"])
+    // Payment history, newest first (`finance:listSettlements`), all
+    // currencies or one.
+    .index("by_home_settled", ["home_id", "settled_at"])
+    .index("by_home_currency_settled", ["home_id", "currency", "settled_at"]),
 
   // The bills that come round again — rent, power, the streaming service nobody
   // admits to. A bill is a *schedule*, not a spend: paying one writes an
@@ -951,6 +967,48 @@ export default defineSchema({
      */
     reminded: v.optional(v.array(v.string())),
     last_paid_at: v.optional(v.number()),
+    /**
+     * The day of the month a monthly, quarterly or yearly bill belongs to,
+     * 1-31. A bill on the 31st is paid on the last day of a shorter month and
+     * comes back to the 31st after it, instead of staying on the 28th for
+     * ever. Absent on bills from before 2.1.0: `payBill` derives it once from
+     * the due date it is paying, so those stop drifting from then on.
+     */
+    anchor_day: v.optional(v.number()),
+    /**
+     * The house's offset from UTC when the bill was written, in minutes east
+     * (Türkiye is 180), the same convention as `events.tz_offset` and every
+     * `tzOffsetMinutes`. Day arithmetic happens on the house's own calendar.
+     * Absent: UTC, which is how every bill before it was rolled.
+     */
+    tz_offset: v.optional(v.number()),
+    /**
+     * The house's IANA zone ("Europe/Istanbul"), when the phone sent one. Wins
+     * over `tz_offset`, so a bill due at 09:00 stays at 09:00 across daylight
+     * saving. Absent: the fixed offset.
+     */
+    time_zone: v.optional(v.string()),
+    /**
+     * Who shares a paid bill, and how (2.1.0). Absent: equally across every
+     * member, as before. Used by `payBill` only while `auto_split` is not
+     * false, through the same `resolveSplits` an expense uses; people who
+     * have left are dropped at payment time.
+     */
+    split_mode: v.optional(v.union(v.literal("equal"), v.literal("shares"))),
+    /** For `equal`: who is in it. */
+    split_participants: v.optional(v.array(v.id("users"))),
+    /** For `shares`: the weights, as typed. */
+    split_weights: v.optional(
+      v.array(v.object({ user_id: v.id("users"), weight: v.number() })),
+    ),
+    /**
+     * The expense the last payment wrote, and when the server wrote it: what
+     * `payBill` answers a repeated payment with (`alreadyPaid`).
+     */
+    last_expense_id: v.optional(v.id("expenses")),
+    last_pay_written_at: v.optional(v.number()),
+    /** The `due_date` the last payment settled: what `expectedDue` is checked against. */
+    last_paid_due: v.optional(v.number()),
     created_by: v.id("users"),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
@@ -963,9 +1021,10 @@ export default defineSchema({
     // overdue, so a range on the date is the whole working set.
     .index("by_due_date", ["due_date"]),
 
-  // A monthly ceiling for one category. One row per home per category — a
-  // budget is a standing intention, not a per-month document, so changing it
-  // does not rewrite history.
+  // A monthly ceiling for one category. One row per home per category *and
+  // currency* (2.1.0; before it, setting groceries in euros replaced the lira
+  // one) — a budget is a standing intention, not a per-month document, so
+  // changing it does not rewrite history.
   budgets: defineTable({
     home_id: v.id("homes"),
     category: financeCategory,
@@ -1253,6 +1312,14 @@ export default defineSchema({
     /** Both ends of a status move, so the timeline reads as a sentence. */
     from_status: v.optional(issueStatus),
     to_status: v.optional(issueStatus),
+    /**
+     * Pictures on a comment (2.1.0): the "after" photo, the plumber's note.
+     * The same pair as `issues.photos` / `photo_thumbs`: parallel arrays,
+     * claimed by the house, freed through `discardFile` when the comment,
+     * the problem or the house goes. The author is the uploader.
+     */
+    photos: v.optional(v.array(v.id("_storage"))),
+    photo_thumbs: v.optional(v.array(v.id("_storage"))),
     created: v.number(),
   })
     .index("by_issue", ["issue_id"])
@@ -1876,6 +1943,8 @@ export default defineSchema({
       v.literal("issuePhoto"),
       v.literal("avatar"),
       v.literal("calendarItem"),
+      // A photo on a problem's comment (2.1.0), keyed on its storage id.
+      v.literal("issueCommentPhoto"),
     ),
     /**
      * What the report is about: the message id, or the storage id of the
@@ -1903,6 +1972,8 @@ export default defineSchema({
       thumb_id: v.optional(v.id("_storage")),
       issue_id: v.optional(v.id("issues")),
       issue_title: v.optional(v.string()),
+      /** The comment an `issueCommentPhoto` is on. */
+      comment_id: v.optional(v.id("issue_comments")),
       user_name: v.optional(v.string()),
       /**
        * A shared calendar item (`calendarItem`): what the reporter could see
@@ -2230,4 +2301,40 @@ export default defineSchema({
   })
     .index("by_home", ["home_id", "week"])
     .index("by_sent", ["sent_at"]),
+
+  /**
+   * "How to pay me" (convex/paymentProfiles.ts): one row per person, the
+   * details a housemate needs to send them money in their own banking app.
+   * Never card data, never a balance: NestZone holds and moves no money.
+   * Personal data: read only by people who share a home with the owner
+   * (`paymentProfiles:forHome`, current members only, never `publicUser`),
+   * deleted with the account. Every field is optional; a row with none is
+   * deleted rather than kept empty.
+   */
+  payment_profiles: defineTable({
+    user_id: v.id("users"),
+    /** Normalised: upper case, no spaces, checksum verified. */
+    iban: v.optional(v.string()),
+    account_holder: v.optional(v.string()),
+    /** The revolut.me handle, without the @. */
+    revolut: v.optional(v.string()),
+    /** A Swedish Swish number, normalised to 07XXXXXXXX (or 123XXXXXXX). */
+    swish: v.optional(v.string()),
+    /** The paypal.me name. */
+    paypal: v.optional(v.string()),
+    updated: v.number(),
+  }).index("by_user", ["user_id"]),
+
+  /**
+   * When one person last nudged another about a debt (`finance:nudge`), so
+   * a pair hears it at most once a day per currency. One row per pair and
+   * currency, overwritten; purged with the house.
+   */
+  finance_nudges: defineTable({
+    home_id: v.id("homes"),
+    from_user: v.id("users"),
+    to_user: v.id("users"),
+    currency: v.string(),
+    sent_at: v.number(),
+  }).index("by_home", ["home_id", "from_user", "to_user", "currency"]),
 });

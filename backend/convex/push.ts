@@ -637,16 +637,21 @@ export const notifyHome = internalAction({
      * row is written for the whole house regardless. Absent: every device.
      */
     minAppVersion: v.optional(v.string()),
+    /**
+     * Heard whatever the house's plan: about a debt (a payment recorded,
+     * confirmed, a nudge), which Plus never gates. Absent: the plan rule.
+     */
+    planExempt: v.optional(v.boolean()),
   },
   handler: async (
     ctx,
-    { environment: only, skipFeed, topic, personal, minAppVersion, ...args },
+    { environment: only, skipFeed, topic, personal, minAppVersion, planExempt, ...args },
   ): Promise<{ sent: number; dropped: number }> => {
     // Money and Calendar are Household Pro. A house without it hears nothing
     // about either — no push and no feed row — which silences every reminder
     // sweep and every mutation's announcement in both domains in one place.
     // A no-op while PRO_ENFORCE is off.
-    if (await silencedForPlan(ctx, args.homeId, args.category)) {
+    if (!planExempt && (await silencedForPlan(ctx, args.homeId, args.category))) {
       return { sent: 0, dropped: 0 };
     }
 
@@ -739,8 +744,10 @@ export const notifyUsers = internalAction({
         topic: v.optional(v.string()),
       }),
     ),
+    /** As `notifyHome`'s: about a debt, heard whatever the plan. */
+    planExempt: v.optional(v.boolean()),
   },
-  handler: async (ctx, { userIds, variant, topic: named, ...rest }) => {
+  handler: async (ctx, { userIds, variant, topic: named, planExempt, ...rest }) => {
     // Nobody hears from somebody they have blocked: not the push, and not the
     // row in their feed. One indexed read, and only when there is an actor.
     const blockers: Id<"users">[] = rest.actor
@@ -752,7 +759,11 @@ export const notifyUsers = internalAction({
     };
     // No caller addresses Money or Calendar to people today; the same rule as
     // `notifyHome` holds anyway, so one that starts to cannot leak past it.
-    if (args.homeId && (await silencedForPlan(ctx, args.homeId, args.category))) {
+    if (
+      args.homeId &&
+      !planExempt &&
+      (await silencedForPlan(ctx, args.homeId, args.category))
+    ) {
       return { sent: 0, dropped: 0 };
     }
 

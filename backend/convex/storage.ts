@@ -51,13 +51,15 @@ const refTable = v.union(
   v.literal("recipes"),
   v.literal("messages"),
   v.literal("issues"),
+  v.literal("issue_comments"),
   v.literal("reports"),
   v.literal("report_holds"),
 );
 
 /** Every table with a `v.id("_storage")` field (schema.ts), plus the holds. */
 const REF_TABLES = [
-  "users", "tasks", "notes", "recipes", "messages", "issues", "reports", "report_holds",
+  "users", "tasks", "notes", "recipes", "messages", "issues", "issue_comments", "reports",
+  "report_holds",
 ] as const;
 
 const pageResult = v.object({
@@ -104,6 +106,14 @@ export const refPage = internalQuery({
       }
       case "issues": {
         const p = await ctx.db.query("issues").paginate(opts);
+        for (const r of p.page) {
+          for (const id of r.photos ?? []) push(id);
+          for (const id of r.photo_thumbs ?? []) push(id);
+        }
+        return { ids, continueCursor: p.continueCursor, isDone: p.isDone };
+      }
+      case "issue_comments": {
+        const p = await ctx.db.query("issue_comments").paginate(opts);
         for (const r of p.page) {
           for (const id of r.photos ?? []) push(id);
           for (const id of r.photo_thumbs ?? []) push(id);

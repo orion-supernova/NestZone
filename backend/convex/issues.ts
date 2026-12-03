@@ -38,7 +38,7 @@ import { outstandingNames } from "./lib/pending";
 import { anyHomeAllows, proAllows, proEnforced, proRequired, requirePro } from "./lib/pro";
 import { noteGrowth } from "./lib/companion";
 import { discardFile } from "./lib/moderation";
-import { claimFiles } from "./lib/files";
+import { claimFiles, claimNewFile } from "./lib/files";
 
 // ---------------------------------------------------------------------------
 // Vocabulary
@@ -133,6 +133,12 @@ const CLOSED_WINDOW = 200;
 
 /** Pictures per problem. Past this the detail sheet stops being readable. */
 const MAX_PHOTOS = 6;
+
+/**
+ * Pictures on one comment: an "after" shot and a close-up, not an album.
+ * `purgeHomeBatch` (lib/relations.ts) sizes its batch on this.
+ */
+const MAX_COMMENT_PHOTOS = 4;
 
 /** Parts that can be sent to the shopping list in one go. */
 const MAX_PARTS = 40;
@@ -262,6 +268,29 @@ async function photoRefs(
   );
 }
 
+/**
+ * A comment's photos as the client draws and deletes them: the id, the full
+ * picture's URL and the thumbnail's (the picture again when there is none). A
+ * file that has gone is dropped.
+ */
+async function commentPhotoRefs(
+  ctx: { storage: { getUrl: (id: Id<"_storage">) => Promise<string | null> } },
+  entry: Doc<"issue_comments">,
+): Promise<{ id: Id<"_storage">; url: string; thumb_url: string }[]> {
+  const photos = entry.photos ?? [];
+  if (photos.length === 0) return [];
+  const thumbs = entry.photo_thumbs ?? [];
+  const [full, small] = await Promise.all([
+    Promise.all(photos.map((id) => ctx.storage.getUrl(id))),
+    Promise.all(photos.map((id, i) => ctx.storage.getUrl(thumbs[i] ?? id))),
+  ]);
+  return photos.flatMap((id, i) => {
+    const url = full[i];
+    if (url === null) return [];
+    return [{ id, url, thumb_url: small[i] ?? url }];
+  });
+}
+
 // ---------------------------------------------------------------------------
 // The timeline
 //
@@ -282,6 +311,8 @@ async function record(
     body?: string;
     from?: Status;
     to?: Status;
+    photos?: Id<"_storage">[];
+    thumbs?: Id<"_storage">[];
   },
   patch: Record<string, unknown> = {},
 ): Promise<void> {
@@ -294,6 +325,7 @@ async function record(
     body: entry.body,
     from_status: entry.from,
     to_status: entry.to,
+    ...(entry.photos?.length ? { photos: entry.photos, photo_thumbs: entry.thumbs } : {}),
     created: now,
   });
   // Re-read rather than trust the caller's copy. `update` patches `due_by` and
@@ -626,17 +658,22 @@ export const detail = query({
         photo_refs: photos,
         photo_count: photos.length,
       },
-      timeline: entries
-        .map((entry) => ({
-          _id: entry._id,
-          kind: entry.kind,
-          author_id: entry.author_id ?? null,
-          body: entry.body ?? null,
-          from_status: entry.from_status ?? null,
-          to_status: entry.to_status ?? null,
-          created: entry.created,
-        }))
-        .sort((a, b) => a.created - b.created),
+      timeline: (
+        await Promise.all(
+          entries.map(async (entry) => ({
+            _id: entry._id,
+            kind: entry.kind,
+            author_id: entry.author_id ?? null,
+            body: entry.body ?? null,
+            from_status: entry.from_status ?? null,
+            to_status: entry.to_status ?? null,
+            created: entry.created,
+            // Additive (2.1.0): a comment's photos, each with its thumbnail.
+            // Empty for every entry without any.
+            photo_refs: await commentPhotoRefs(ctx, entry),
+          })),
+        )
+      ).sort((a, b) => a.created - b.created),
       parts: parts
         .map((item) => ({
           _id: item._id,
@@ -944,11 +981,18 @@ export const setStatus = mutation({
         status,
         is_open: !settled,
         blocked_reason: status === "blocked" ? text : undefined,
-        // Reopening a problem takes the resolution back with it. A row that
-        // says it is broken and also says who fixed it and when is a row nobody
-        // can read, and it would go on counting toward the household's
-        // time-to-fix figures for a repair that did not hold.
-        resolution: status === "fixed" ? (text ?? issue.resolution) : undefined,
+        // Reopening a problem takes back *when* and *by whom* it was settled:
+        // a row that says it is broken and also says who fixed it and when is
+        // a row nobody can read, and it would go on counting toward the
+        // household's time-to-fix figures for a repair that did not hold.
+        //
+        // *What* fixed it stays (2.1.0). "The plumber tightened the trap" is
+        // exactly what the house needs when the leak comes back, which is
+        // when it used to be erased; the client draws it as "Last time" on
+        // an open problem. Fixing it again replaces it (with the new note, or
+        // with none).
+        // A fix without a note clears it: an older note is not this fix's.
+        resolution: status === "fixed" ? text : issue.resolution,
         resolved_at: settled ? now : undefined,
         resolved_by: settled ? user._id : undefined,
       },
@@ -1111,8 +1155,9 @@ export const remove = mutation({
     await ctx.db.delete(id);
     // Its pictures go with it — both copies. They used to stay in storage for
     // good, pointed at by nothing. Through `discardFile`, so a photo under
-    // report is kept until a moderator settles it.
+    // report is kept until a moderator settles it. Its comments' photos too.
     await discardIssuePhotos(ctx, issue);
+    for (const entry of entries) await discardIssuePhotos(ctx, entry);
     return { ok: true };
   },
 });
@@ -1121,8 +1166,18 @@ export const remove = mutation({
 // The timeline
 
 export const comment = mutation({
-  args: { id: v.id("issues"), body: v.string() },
-  handler: async (ctx, { id, body }) => {
+  args: {
+    id: v.id("issues"),
+    body: v.string(),
+    /**
+     * Pictures with the comment (2.1.0), uploaded through `uploadUrl` like a
+     * problem's photos, at most four. With photos the text may be empty.
+     */
+    photos: v.optional(v.array(v.id("_storage"))),
+    /** Board-sized copies, one per `photos` entry and in the same order. */
+    thumbs: v.optional(v.array(v.id("_storage"))),
+  },
+  handler: async (ctx, { id, body, photos: askedPhotos, thumbs: askedThumbs }) => {
     const user = await requireUser(ctx);
     const issue = await ctx.db.get(id);
     if (!issue) throw new Error("Problem not found");
@@ -1130,9 +1185,25 @@ export const comment = mutation({
     await requirePro(ctx, home, "issues");
 
     const text = clean(body, MAX_COMMENT);
-    if (!text) throw new Error("Write something first");
+    const photos: Id<"_storage">[] = [];
+    const thumbs: Id<"_storage">[] = [];
+    for (const [index, storageId] of (askedPhotos ?? []).entries()) {
+      if (photos.length >= MAX_COMMENT_PHOTOS) break;
+      if (photos.includes(storageId)) continue;
+      const thumb = askedThumbs?.[index] ?? storageId;
+      if (thumb !== storageId && (photos.includes(thumb) || thumbs.includes(thumb))) continue;
+      // Only files just uploaded and attached to nothing yet (lib/files.ts):
+      // `removeComment` deletes them, so a problem photo or a recipe picture
+      // must never be attachable here.
+      const owner = { homeId: home._id, userId: user._id };
+      await claimNewFile(ctx, storageId, { ...owner, kind: "issue_photo" });
+      if (thumb !== storageId) await claimNewFile(ctx, thumb, { ...owner, kind: "issue_thumb" });
+      photos.push(storageId);
+      thumbs.push(thumb);
+    }
+    if (!text && photos.length === 0) throw new Error("Write something first");
 
-    await record(ctx, issue, { kind: "comment", author: user._id, body: text });
+    await record(ctx, issue, { kind: "comment", author: user._id, body: text, photos, thumbs });
 
     await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
       homeId: issue.home_id,
@@ -1140,7 +1211,7 @@ export const comment = mutation({
       title: user.name
         ? `${user.name} on ${issue.title ?? "a house problem"}`
         : "New note on a house problem",
-      body: text,
+      body: text ?? (photos.length === 1 ? "Added a photo" : `Added ${photos.length} photos`),
       category: "issues",
       topic: "issues.updates",
       link: `issue:${id}`,
@@ -1164,9 +1235,35 @@ export const removeComment = mutation({
       throw new Error("Only your own notes can be removed");
     }
     await ctx.db.delete(id);
+    // Its photos go with it, through `discardFile` (a reported one is kept).
+    await discardIssuePhotos(ctx, entry);
     return { ok: true };
   },
 });
+
+/**
+ * Takes one photo (and its thumbnail) off a comment and frees both through
+ * `discardFile`. For `moderation:deleteContent`; no permission check.
+ * Returns whether it was there.
+ */
+export async function detachCommentPhoto(
+  ctx: MutationCtx,
+  entry: Doc<"issue_comments">,
+  storageId: Id<"_storage">,
+): Promise<boolean> {
+  const photos = entry.photos ?? [];
+  const thumbs = entry.photo_thumbs ?? [];
+  const index = photos.indexOf(storageId);
+  if (index === -1) return false;
+  await ctx.db.patch(entry._id, {
+    photos: photos.filter((_, at) => at !== index),
+    photo_thumbs: thumbs.filter((_, at) => at !== index),
+  });
+  const thumb = thumbs[index];
+  await discardFile(ctx, storageId);
+  if (thumb && thumb !== storageId) await discardFile(ctx, thumb);
+  return true;
+}
 
 // ---------------------------------------------------------------------------
 // Photos

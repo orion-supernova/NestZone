@@ -263,15 +263,25 @@ const PURGE_PARENTS = 5;
  * `dinner_presence` the house's date polls and dinner answers
  * (timePolls.ts, presence.ts); `away` and `home_digests` who is away and
  * which Sunday digests went out (away.ts, digest.ts); `recipe_sites` the
- * house's recipe browser sites (recipeSites.ts).
+ * house's recipe browser sites (recipeSites.ts); `finance_nudges` when one
+ * housemate last nudged another about a debt (finance.ts). `issue_comments`
+ * is not here: an entry can carry photos (2.1.0), so it goes in its own
+ * smaller batch below, with its files.
  */
 const HOME_TABLES = [
   "bills", "events", "tasks", "task_completions", "shopping_items",
   "notes", "recipes", "movies", "meal_plans", "expenses", "settlements",
-  "budgets", "issue_comments", "home_activity", "activity_reads",
+  "budgets", "home_activity", "activity_reads",
   "calendar_shares", "shared_busy", "home_invites", "time_polls",
-  "dinner_presence", "away", "home_digests", "recipe_sites",
+  "dinner_presence", "away", "home_digests", "recipe_sites", "finance_nudges",
 ] as const;
+
+/**
+ * Problem timeline entries per batch. An entry carries at most
+ * `MAX_COMMENT_PHOTOS` photos and as many thumbnails (issues.ts), so 50
+ * entries is at most 400 files.
+ */
+const PURGE_COMMENTS = 50;
 
 /**
  * House problems per batch. Each carries up to twelve files (six photos, two
@@ -332,6 +342,19 @@ export async function purgeHomeBatch(
   }
   removed += issues.length;
   if (issues.length === PURGE_ISSUES) more = true;
+
+  // Timeline entries, with the photos a comment carries.
+  const entries = await ctx.db
+    .query("issue_comments")
+    .withIndex("by_home", (q) => q.eq("home_id", homeId))
+    .take(PURGE_COMMENTS);
+  for (const entry of entries) {
+    await ctx.db.delete(entry._id);
+    // The same pair of arrays a problem carries.
+    await discardIssuePhotos(ctx, entry);
+  }
+  removed += entries.length;
+  if (entries.length === PURGE_COMMENTS) more = true;
 
   // Movie lists after their movies (above, by home), so a batch never
   // strands a film under a list that is gone.
