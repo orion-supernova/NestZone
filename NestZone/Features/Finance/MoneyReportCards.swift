@@ -35,7 +35,6 @@ struct MonthReportCard: View {
                 }
             }
         }
-        .padding(.horizontal, Metrics.screenPadding)
         .segmentTask(id: "\(month.id)-\(currency)-\(pro.isPro)") {
             guard pro.isPro else { return }
             await read.run { moneyPlus.monthReport(homeID, month, currency) }
@@ -149,7 +148,6 @@ struct ConvertedBalanceCard: View {
                 }
             }
         }
-        .padding(.horizontal, Metrics.screenPadding)
         .segmentTask(id: target) { await read.run { moneyPlus.convertedBalances(homeID, target) } }
     }
 }

@@ -524,19 +524,21 @@ public struct BalanceBars: View {
     /// minor unit, so a fully settled house does not divide by zero.
     private var extreme: Int { max(members.map { abs($0.net) }.max() ?? 0, 1) }
 
+    /// The widest a name or an amount may be before it truncates or shrinks.
+    /// Scaled with the type, so a larger text size gives them room and the
+    /// track keeps what is left.
+    @ScaledMetric(relativeTo: .caption2) private var nameWidth: CGFloat = 70
+    @ScaledMetric(relativeTo: .caption2) private var amountWidth: CGFloat = 72
+
     public var body: some View {
-        VStack(spacing: 10) {
+        // A grid, so the three columns line up across rows without any row
+        // measuring another: names on the left, the zero-axis track in the
+        // middle, amounts on the right. Nothing is laid over anything, so a
+        // name, a bar and an amount cannot collide at any value.
+        Grid(horizontalSpacing: 10, verticalSpacing: 10) {
             ForEach(members) { member in
                 row(member)
             }
-        }
-        .overlay(alignment: .center) {
-            // The zero line, drawn once behind every row rather than per row —
-            // it is one axis, and four stacked segments of it never quite line
-            // up.
-            Rectangle()
-                .fill(.quaternary)
-                .frame(width: 1)
         }
         .animation(Motion.spring, value: members)
         .drawIn($grown, animation: Motion.dataDraw.delay(0.1))
@@ -546,51 +548,47 @@ public struct BalanceBars: View {
         let isOwed = member.net > 0
         let fraction = Double(abs(member.net)) / Double(extreme)
         let tint = MemberTint.color(for: member.userID.rawValue)
+        let name = member.userID == currentUserID
+            ? String(localized: L10n.financeYou)
+            : member.displayName
 
-        return HStack(spacing: 0) {
-            // Owing reaches left, being owed reaches right. The two halves are
-            // equal widths whatever the data, so the axis stays put as the
-            // numbers move.
-            HStack(spacing: 6) {
-                Spacer(minLength: 0)
-                if !isOwed && member.net != 0 {
-                    Text(Money.compactText(abs(member.net), currency: currency))
-                        .font(.caption2.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondaryText)
-                }
-                Capsule(style: .continuous)
-                    .fill(isOwed ? Color.clear : tint.opacity(0.85))
-                    .frame(width: isOwed ? 0 : barWidth(fraction), height: 18)
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-
-            HStack(spacing: 6) {
-                Capsule(style: .continuous)
-                    .fill(isOwed ? tint.opacity(0.85) : Color.clear)
-                    .frame(width: isOwed ? barWidth(fraction) : 0, height: 18)
-                if isOwed {
-                    Text(Money.compactText(member.net, currency: currency))
-                        .font(.caption2.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondaryText)
-                }
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .overlay(alignment: .center) {
-            // The name rides the axis, so a row is readable even when its bar
-            // is a stub.
-            Text(member.userID == currentUserID
-                ? String(localized: L10n.financeYou)
-                : member.displayName)
+        return GridRow {
+            Text(name)
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondaryText)
                 .lineLimit(1)
-                .padding(.horizontal, 6)
-                .background(.background.opacity(0.6), in: .capsule)
-                .fixedSize()
+                .truncationMode(.tail)
+                .frame(maxWidth: nameWidth, alignment: .leading)
+                .gridColumnAlignment(.leading)
+
+            // Owing reaches left, being owed reaches right, from one shared
+            // zero line in the middle of the track.
+            GeometryReader { geo in
+                let half = geo.size.width / 2
+                ZStack {
+                    Rectangle()
+                        .fill(.quaternary)
+                        .frame(width: 1, height: 28)
+                    if member.net != 0 {
+                        Capsule(style: .continuous)
+                            .fill(tint.opacity(0.85))
+                            .frame(width: barWidth(fraction, half: half), height: 14)
+                            .frame(width: half, alignment: isOwed ? .leading : .trailing)
+                            .frame(maxWidth: .infinity, alignment: isOwed ? .trailing : .leading)
+                    }
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+            }
+            .frame(height: 18)
+
+            Text(amountText(member.net))
+                .font(.caption2.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(.secondaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: amountWidth, alignment: .trailing)
+                .gridColumnAlignment(.trailing)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(member.displayName))
@@ -601,12 +599,19 @@ public struct BalanceBars: View {
         ))
     }
 
-    /// Bars are laid out as a fraction of half the row, which is not known here
-    /// — `GeometryReader` per row would cost a layout pass each. A fixed
-    /// maximum with a floor keeps every non-zero balance visible.
-    private func barWidth(_ fraction: Double) -> CGFloat {
+    /// Owing carries a minus so the side a bar is on and the figure agree for
+    /// anyone who cannot tell the two colours of reach apart.
+    private func amountText(_ net: Int) -> String {
+        if net == 0 { return Money.compactText(0, currency: currency) }
+        let text = Money.compactText(abs(net), currency: currency)
+        return net < 0 ? "\u{2212}" + text : text
+    }
+
+    /// A fraction of the track's half, which the row's own geometry gives. A
+    /// floor keeps every non-zero balance visible.
+    private func barWidth(_ fraction: Double, half: CGFloat) -> CGFloat {
         guard grown else { return 0 }
-        return max(4, 120 * fraction)
+        return max(4, half * fraction)
     }
 }
 
