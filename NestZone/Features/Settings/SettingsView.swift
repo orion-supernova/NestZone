@@ -741,6 +741,11 @@ public struct SettingsView: View {
         let status = store.pro
         return Section {
             plusSummary(status)
+                // On the row that is always there, so the sheet is declared
+                // whether or not the person carries Plus.
+                .hostedSheet(item: $store.scope(state: \.destination?.plusCoverage, action: \.destination.plusCoverage)) {
+                    PlusCoverageSheet(store: $0)
+                }
 
             // What Plus includes stays one tap away whether or not the house
             // has it: the paywall's sheet is gone once it is bought.
@@ -750,6 +755,8 @@ public struct SettingsView: View {
                 Label { Text(L10n.plusSeeEverything) } icon: { Image(systemName: "list.bullet.rectangle") }
             }
             .listRowSeparator(.hidden, edges: .bottom)
+
+            plusCoverageControl(status)
 
             plusActions(status)
 
@@ -794,16 +801,18 @@ public struct SettingsView: View {
     private func plusSummaryLine(_ status: ProStatus) -> String {
         guard status.isPro, status.isLoaded else { return String(localized: L10n.plusFooter) }
         var parts: [String] = []
-        if let carrier = status.carrier {
-            parts.append(String(localized: status.mine
-                ? L10n.plusYours
-                : L10n.plusFrom(carrier.name ?? User.displayName(name: nil, email: nil))))
+        if status.isOnlyMine {
+            parts.append(String(localized: L10n.plusYours))
+        } else if let others = status.otherCarrierList {
+            parts.append(String(localized: L10n.plusFromYouAnd(others)))
+        } else if let list = status.carrierList {
+            parts.append(String(localized: L10n.plusFrom(list)))
         }
         if status.mine, let coverage = status.coverage {
             let names = coverage.homeIDs.compactMap { plusHomeNames[$0] }.filter { !$0.isEmpty }
             parts.append(String(localized: names.isEmpty
                 ? L10n.plusCoversCount(coverage.homeIDs.count, coverage.limit)
-                : L10n.plusCoversNames(names.joined(separator: ", "))))
+                : L10n.plusCoversNames(names.formatted(.list(type: .and).locale(L10n.locale)))))
         } else {
             parts.append(String(localized: L10n.plusCoversThisHouse))
         }
@@ -816,6 +825,35 @@ public struct SettingsView: View {
             parts.append(String(localized: L10n.plusNoEnd))
         }
         return parts.joined(separator: " · ")
+    }
+
+    /// For a person who carries Plus themselves: which homes it covers, and a
+    /// way to put it on another of theirs. Picking a home opens the same flow
+    /// the paywall shows (add it with a slot free, move it with none).
+    @ViewBuilder
+    private func plusCoverageControl(_ status: ProStatus) -> some View {
+        if let coverage = status.coverage {
+            let others = store.homes.filter { !coverage.homeIDs.contains($0.id) }
+            VStack(alignment: .leading, spacing: 8) {
+                // The summary line above already names them for the payer.
+                if !status.mine, let line = status.coverageLine(homeNames: plusHomeNames) {
+                    Text(line)
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !others.isEmpty {
+                    Menu {
+                        ForEach(others) { home in
+                            Button(home.name) { store.send(.plusCoverageHomeTapped(home.id)) }
+                        }
+                    } label: {
+                        Label { Text(L10n.plusCoverChange) } icon: { Image(systemName: "arrow.left.arrow.right") }
+                    }
+                    .accessibilityIdentifier("PlusCoverageChange")
+                }
+            }
+        }
     }
 
     /// The two things the App Store wants within reach, side by side; a free

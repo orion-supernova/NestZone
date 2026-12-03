@@ -114,6 +114,8 @@ a{color:var(--accent)}
 <li>Not yet run on a device: calendar copies (house events and housemates'), quiet hours, Swedish.</li>
 <li>Later: a Swedish preview video and header (the scripts in Docs/Launch/preview and header take a language); server-written push notifications are still English only.</li>
 <li>Open question: should leaving a house revoke the leaver's invites? Today only removal does.</li>
+<li><strong>Plus for more homes</strong> (owner, 2026-12-03): offered only to someone who already pays for Plus, has both homes covered and does not want to move it (the "Move Plus here" sheet keeps a place for it). Plan: a higher level in the same "NestZone Plus" group (e.g. Plus for 5 homes) rather than a separate "+1 home" subscription, so Apple handles the upgrade and nobody pays for both. Needs new App Store Connect products, a review, and <code>PLUS_HOMES_PER_PERSON</code> read per product instead of a constant.</li>
+<li>Owner tests, Plus coverage (2.1.0): in a third house with Plus already covering two, the sheet offers "Move Plus here", never the plans; each house shows whose Plus it runs on; a friend's Plus house plus your own purchase from the third makes the third Plus.</li>
 <li>Decide: a problem's "visit booked" push opens the problem, not the visit event (<code>issues.ts scheduleVisit</code>, one line to change). A new or edited repeating plan's push opens Calendar, not the plan (no single date to open).</li>
 </ul>
 <h3>The day it is approved</h3>

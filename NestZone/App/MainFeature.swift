@@ -857,7 +857,8 @@ public struct MainFeature: Sendable {
             homeNames: Dictionary(
                 state.settings.homes.map { ($0.id, $0.name) },
                 uniquingKeysWith: { first, _ in first }
-            )
+            ),
+            homeID: state.home?.id
         )
         // Whichever host is on top presents it, which takes a frame
         // or two; its first `.task` is the proof it was drawn.

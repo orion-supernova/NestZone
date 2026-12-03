@@ -10806,6 +10806,106 @@ public enum L10n {
         r("plus_coverage_count", "Your Plus covers \(a0) of \(a1) homes.")
     }
 
+    /// you
+    public static var plusCarrierYou: LocalizedStringResource {
+        r("plus_carrier_you", "you")
+    }
+
+    /// Plus from %@
+    public static func paywallPlusFrom(_ a0: String) -> LocalizedStringResource {
+        r("paywall_plus_from", "Plus from \(a0)")
+    }
+
+    /// Plus from you and %@ (the others who carry it)
+    public static func paywallPlusFromYouAnd(_ a0: String) -> LocalizedStringResource {
+        r("paywall_plus_from_you_and", "Plus from you and \(a0)")
+    }
+
+    /// From you and %@ (the others who carry it)
+    public static func plusFromYouAnd(_ a0: String) -> LocalizedStringResource {
+        r("plus_from_you_and", "From you and \(a0)")
+    }
+
+    /// Add your Plus to %@
+    public static func plusCoverAddTitle(_ a0: String) -> LocalizedStringResource {
+        r("plus_cover_add_title", "Add your Plus to \(a0)")
+    }
+
+    /// You already have Plus. It covers %lld of %lld homes, so there's room for this one.
+    public static func plusCoverAddMessage(_ a0: Int, _ a1: Int) -> LocalizedStringResource {
+        r("plus_cover_add_message", "You already have Plus. It covers \(a0) of \(a1) homes, so there's room for this one.")
+    }
+
+    /// Add Plus to this house
+    public static var plusCoverAddButton: LocalizedStringResource {
+        r("plus_cover_add_button", "Add Plus to this house")
+    }
+
+    /// Move Plus here
+    public static var plusCoverMoveTitle: LocalizedStringResource {
+        r("plus_cover_move_title", "Move Plus here")
+    }
+
+    /// Your Plus already covers as many homes as it can. Pick one to take it off, and %@ gets it instead.
+    public static func plusCoverMoveMessage(_ a0: String) -> LocalizedStringResource {
+        r("plus_cover_move_message", "Your Plus already covers as many homes as it can. Pick one to take it off, and \(a0) gets it instead.")
+    }
+
+    /// Move Plus
+    public static var plusCoverMoveButton: LocalizedStringResource {
+        r("plus_cover_move_button", "Move Plus")
+    }
+
+    /// Stays on Plus through %@
+    public static func plusCoverStays(_ a0: String) -> LocalizedStringResource {
+        r("plus_cover_stays", "Stays on Plus through \(a0)")
+    }
+
+    /// Loses Plus
+    public static var plusCoverLoses: LocalizedStringResource {
+        r("plus_cover_loses", "Loses Plus")
+    }
+
+    /// %lld of %lld moves left in 30 days
+    public static func plusCoverMovesLeft(_ a0: Int, _ a1: Int) -> LocalizedStringResource {
+        r("plus_cover_moves_left", "\(a0) of \(a1) moves left in 30 days")
+    }
+
+    /// You can move Plus again on %@.
+    public static func plusCoverLimit(_ a0: String) -> LocalizedStringResource {
+        r("plus_cover_limit", "You can move Plus again on \(a0).")
+    }
+
+    /// Plus wasn't moved. Please try again.
+    public static var plusCoverRetry: LocalizedStringResource {
+        r("plus_cover_retry", "Plus wasn't moved. Please try again.")
+    }
+
+    /// Or ask a housemate to get Plus for this house.
+    public static var plusCoverHousemate: LocalizedStringResource {
+        r("plus_cover_housemate", "Or ask a housemate to get Plus for this house.")
+    }
+
+    /// Plus is on
+    public static var plusCoverDoneTitle: LocalizedStringResource {
+        r("plus_cover_done_title", "Plus is on")
+    }
+
+    /// %@ is on Plus now.
+    public static func plusCoverDoneMessage(_ a0: String) -> LocalizedStringResource {
+        r("plus_cover_done_message", "\(a0) is on Plus now.")
+    }
+
+    /// Your other home
+    public static var plusCoverUnnamedHome: LocalizedStringResource {
+        r("plus_cover_unnamed_home", "Your other home")
+    }
+
+    /// Cover another home
+    public static var plusCoverChange: LocalizedStringResource {
+        r("plus_cover_change", "Cover another home")
+    }
+
     /// What stays free
     public static var plusFreeTitle: LocalizedStringResource {
         r("plus_free_title", "What stays free")

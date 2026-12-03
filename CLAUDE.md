@@ -1097,12 +1097,20 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   any current member has an unexpired `pro_entitlements` row (lib/pro.ts);
   there is no plan field on the home, so a payer who leaves takes Pro with
   them. **One person's Plus covers at most two homes** (`PLUS_HOMES_PER_PERSON`):
-  the first two they are still a member of, in the order of their `home_id`
-  mirror, which every join appends to and every departure filters, so it is
-  join order. A third home is allowed and gets nothing from them (it is Plus
-  only if another member there has room), so one subscription cannot carry
-  every house its owner walks into; comped people follow the same cap, and
-  `pro:status` says which homes the caller's own Plus covers (`coverage`).
+  the ones they chose (`users.plus_homes`), then join order (their `home_id`
+  mirror) for any slot left; leaving a home frees its slot. A third home is
+  allowed and gets nothing from them (it is Plus only if another member there
+  has room), so one subscription cannot carry every house its owner walks
+  into; comped people follow the same cap. `pro:status` says which homes the
+  caller's own Plus covers (`coverage`) and everyone whose Plus covers the
+  house (`carriers`). **Plus is never sold to someone who already carries
+  it**: in a house their Plus does not reach, the app offers "Add your Plus
+  here" (a free slot) or "Move Plus here" (`pro:moveCoverage`, which home it
+  comes off, `pro:coverage` saying whether that house stays Plus through
+  someone else; 3 moves per 30 days). A purchase is a success only when the
+  *house* is Plus (`pro:refresh`'s `homePro`), and a buyer who never chose
+  gets their Plus on the house they bought from (`placeHere`). A future
+  "more homes" product is offered only on the move sheet.
   Rows are written only from RevenueCat's answer (`pro:refresh`, the
   6-hourly `pro:sweep`), never from what a phone says; the RevenueCat app
   user id is the Convex user id. `pro:status` is the app's live read.

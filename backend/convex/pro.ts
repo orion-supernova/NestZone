@@ -22,19 +22,25 @@ import {
   internalAction,
   internalMutation,
   internalQuery,
+  mutation,
   query,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { Id } from "./_generated/dataModel";
+import { Doc, Id } from "./_generated/dataModel";
 import { requireUser, requireHomeMember } from "./lib/auth";
 import {
   anyHomeAllows,
   coveredHomes,
   entitlementActive,
+  homeCarriers,
   homeProStatus,
+  nextMoveAt,
   proAllows,
   proEnforced,
   PLUS_HOMES_PER_PERSON,
+  PLUS_MOVE_LIMIT,
+  PLUS_MOVE_WINDOW_MS,
+  recentMoves,
   userHasPro,
 } from "./lib/pro";
 import { fetchEntitlement, revenueCatConfigured } from "./lib/revenuecat";
@@ -76,7 +82,23 @@ const statusShape = v.object({
    * themselves (their own active entitlement, or comped); absent otherwise.
    */
   coverage: v.optional(v.object({ limit: v.number(), homeIds: v.array(v.id("homes")) })),
+  /**
+   * Everyone whose Plus covers this house, the caller first when they are
+   * one, then as `carriedBy` ranks them (`carriedBy` is the first). Empty
+   * when the house is not Plus. Optional so the shape stays a superset.
+   */
+  carriers: v.optional(
+    v.array(v.object({ id: v.id("users"), name: v.union(v.string(), v.null()) })),
+  ),
 });
+
+async function named(
+  ctx: { db: { get: (id: Id<"users">) => Promise<Doc<"users"> | null> } },
+  id: Id<"users">,
+): Promise<{ id: Id<"users">; name: string | null }> {
+  const user = await ctx.db.get(id);
+  return { id, name: user?.name ?? null };
+}
 
 /**
  * Whether this house is Pro, live.
@@ -92,24 +114,169 @@ export const status = query({
   handler: async (ctx, { homeId }) => {
     const user = await requireUser(ctx);
     const home = await requireHomeMember(ctx, homeId);
-    const s = await homeProStatus(ctx, home, user._id);
-    let carriedBy: { id: Id<"users">; name: string | null } | null = null;
-    if (s.carriedBy) {
-      const carrier = await ctx.db.get(s.carriedBy);
-      carriedBy = { id: s.carriedBy, name: carrier?.name ?? null };
-    }
+    const all = await homeCarriers(ctx, home, { prefer: user._id });
+    const first = all[0];
+    const carriers = await Promise.all(all.map((c) => named(ctx, c.userId)));
     const coverage = (await userHasPro(ctx, user._id))
       ? { limit: PLUS_HOMES_PER_PERSON, homeIds: await coveredHomes(ctx, user) }
       : undefined;
     return {
-      pro: s.pro,
+      pro: first !== undefined,
       enforced: proEnforced(),
-      carriedBy,
-      expiresAt: s.expiresAt ?? null,
-      willRenew: s.willRenew ?? null,
-      mine: s.carriedBy === user._id,
+      carriedBy: carriers[0] ?? null,
+      expiresAt: first?.expiresAt ?? null,
+      willRenew: first?.willRenew ?? null,
+      mine: first?.userId === user._id,
       ...(coverage ? { coverage } : {}),
+      carriers,
     };
+  },
+});
+
+// MARK: - Choosing which homes a person's Plus covers
+
+/**
+ * What the "Move Plus here" picker needs, for the caller, from `homeId`.
+ *
+ * `hasPlus`: the caller carries Plus themselves. `here`: their Plus already
+ * covers `homeId`. `homes`: the homes it covers now, each with whether that
+ * house would stay Plus without the caller (another member's Plus covers it
+ * too, named) — so the picker can say what moving costs before anybody taps.
+ * `nextMoveAt`: when a move is allowed again, `null` when one is allowed now.
+ * Members of `homeId` only; read while the picker is open, never all the time.
+ */
+export const coverage = query({
+  args: { homeId: v.id("homes") },
+  returns: v.object({
+    hasPlus: v.boolean(),
+    limit: v.number(),
+    here: v.boolean(),
+    homes: v.array(
+      v.object({
+        id: v.id("homes"),
+        name: v.union(v.string(), v.null()),
+        alsoCarriedBy: v.union(v.object({ id: v.id("users"), name: v.union(v.string(), v.null()) }), v.null()),
+      }),
+    ),
+    movesLeft: v.number(),
+    moveLimit: v.number(),
+    nextMoveAt: v.union(v.number(), v.null()),
+  }),
+  handler: async (ctx, { homeId }) => {
+    const user = await requireUser(ctx);
+    await requireHomeMember(ctx, homeId);
+    const now = Date.now();
+    const hasPlus = await userHasPro(ctx, user._id);
+    const ids = hasPlus ? await coveredHomes(ctx, user) : [];
+    const homes = [];
+    for (const id of ids) {
+      const home = await ctx.db.get(id);
+      if (!home) continue;
+      const other = await homeProStatus(ctx, home, undefined, user._id);
+      homes.push({
+        id,
+        name: home.name ?? null,
+        alsoCarriedBy: other.carriedBy ? await named(ctx, other.carriedBy) : null,
+      });
+    }
+    return {
+      hasPlus,
+      limit: PLUS_HOMES_PER_PERSON,
+      here: ids.includes(homeId),
+      homes,
+      movesLeft: Math.max(0, PLUS_MOVE_LIMIT - recentMoves(user, now).length),
+      moveLimit: PLUS_MOVE_LIMIT,
+      nextMoveAt: nextMoveAt(user, now),
+    };
+  },
+});
+
+/**
+ * Puts the caller's Plus on `homeId`.
+ *
+ * With a free slot it is simply added (not a move, never limited). With every
+ * slot taken, `replace` names the covered home it comes off; that is a move,
+ * at most `PLUS_MOVE_LIMIT` in `PLUS_MOVE_WINDOW_MS`. The whole choice is
+ * written to `users.plus_homes`, so it outlives join order from then on.
+ *
+ * Answers rather than throws, so the app can say what happened:
+ * `added`/`moved` (done), `already` (it covers `homeId`), `notPro` (the
+ * caller has no Plus of their own), `chooseOne` (no free slot and `replace`
+ * missing or not a covered home), `limit` (with `nextMoveAt`).
+ */
+export const moveCoverage = mutation({
+  args: { homeId: v.id("homes"), replace: v.optional(v.id("homes")) },
+  returns: v.object({
+    result: v.union(
+      v.literal("added"),
+      v.literal("moved"),
+      v.literal("already"),
+      v.literal("notPro"),
+      v.literal("chooseOne"),
+      v.literal("limit"),
+    ),
+    homeIds: v.array(v.id("homes")),
+    nextMoveAt: v.union(v.number(), v.null()),
+  }),
+  handler: async (ctx, { homeId, replace }) => {
+    const user = await requireUser(ctx);
+    await requireHomeMember(ctx, homeId);
+    const now = Date.now();
+    const covered = await coveredHomes(ctx, user);
+    const answer = (result: "added" | "moved" | "already" | "notPro" | "chooseOne" | "limit", homeIds = covered) => ({
+      result,
+      homeIds,
+      nextMoveAt: nextMoveAt(user, now),
+    });
+    if (!(await userHasPro(ctx, user._id))) return answer("notPro");
+    if (covered.includes(homeId)) return answer("already");
+
+    if (covered.length < PLUS_HOMES_PER_PERSON) {
+      const next = [...covered, homeId];
+      await ctx.db.patch(user._id, { plus_homes: next });
+      return answer("added", next);
+    }
+    if (!replace || !covered.includes(replace)) return answer("chooseOne");
+    const moves = recentMoves(user, now);
+    if (moves.length >= PLUS_MOVE_LIMIT) return answer("limit");
+
+    const next = covered.map((id) => (id === replace ? homeId : id));
+    const kept = [...moves, now].slice(-PLUS_MOVE_LIMIT);
+    await ctx.db.patch(user._id, { plus_homes: next, plus_moves: kept });
+    return { result: "moved" as const, homeIds: next, nextMoveAt: kept.length >= PLUS_MOVE_LIMIT ? kept[0] + PLUS_MOVE_WINDOW_MS : null };
+  },
+});
+
+/**
+ * After a purchase made from `homeId`: if the buyer's Plus does not reach
+ * that house and they have never chosen their homes, it goes there first
+ * (the rest stay in join order). Somebody in three homes who buys Plus from
+ * the third means the third. A buyer who has chosen before is left alone:
+ * the app offers the move, which is theirs to make. Not a move, not limited.
+ */
+export const placeAfterPurchase = internalMutation({
+  args: { userId: v.id("users"), homeId: v.id("homes") },
+  returns: v.null(),
+  handler: async (ctx, { userId, homeId }) => {
+    const user = await ctx.db.get(userId);
+    const home = await ctx.db.get(homeId);
+    if (!user || !home || !(home.members ?? []).includes(userId)) return null;
+    if (user.plus_homes !== undefined) return null;
+    if (!(await userHasPro(ctx, userId))) return null;
+    if ((await coveredHomes(ctx, user)).includes(homeId)) return null;
+    await ctx.db.patch(userId, { plus_homes: [homeId] });
+    return null;
+  },
+});
+
+/** For `refresh`: is this house Plus now, for a member asking? */
+export const homeIsPro = internalQuery({
+  args: { userId: v.id("users"), homeId: v.id("homes") },
+  returns: v.boolean(),
+  handler: async (ctx, { userId, homeId }) => {
+    const home = await ctx.db.get(homeId);
+    if (!home || !(home.members ?? []).includes(userId)) return false;
+    return (await homeProStatus(ctx, home)).pro;
   },
 });
 
@@ -251,22 +418,46 @@ export const ownRow = internalQuery({
  * so a double tap or a launch racing a restore costs one lookup.
  */
 export const refresh = action({
-  args: {},
-  returns: v.object({ active: v.boolean(), expiresAt: v.union(v.number(), v.null()) }),
-  handler: async (ctx): Promise<{ active: boolean; expiresAt: number | null }> => {
+  args: {
+    /** The house the app is asking from: the answer then says whether that
+     *  house is Plus (`homePro`), which is what a purchase is for. */
+    homeId: v.optional(v.id("homes")),
+    /** Sent after a purchase made from `homeId`: the buyer's Plus goes to
+     *  that house if it does not reach it yet (`placeAfterPurchase`). */
+    placeHere: v.optional(v.boolean()),
+  },
+  returns: v.object({
+    active: v.boolean(),
+    expiresAt: v.union(v.number(), v.null()),
+    /** Whether `homeId` is Plus now; absent without a `homeId`. */
+    homePro: v.optional(v.boolean()),
+  }),
+  handler: async (
+    ctx,
+    { homeId, placeHere },
+  ): Promise<{ active: boolean; expiresAt: number | null; homePro?: boolean }> => {
     const userId: Id<"users"> = await ctx.runQuery(internal.pro.callerId, {});
-    const recent: { checkedAt: number; active: boolean; expiresAt: number | null } | null =
-      await ctx.runQuery(internal.pro.ownRow, { userId });
-    if (recent && recent.checkedAt > Date.now() - REFRESH_REUSE_MS) {
-      return { active: recent.active, expiresAt: recent.expiresAt };
+    const own = async (): Promise<{ active: boolean; expiresAt: number | null }> => {
+      const recent: { checkedAt: number; active: boolean; expiresAt: number | null } | null =
+        await ctx.runQuery(internal.pro.ownRow, { userId });
+      if (recent && recent.checkedAt > Date.now() - REFRESH_REUSE_MS) {
+        return { active: recent.active, expiresAt: recent.expiresAt };
+      }
+      const entitlement = await fetchEntitlement(userId);
+      await ctx.runMutation(internal.pro.store, { userId, entitlement });
+      if (!entitlement) return { active: false, expiresAt: null };
+      const sandboxOk = !entitlement.isSandbox || process.env.PRO_SANDBOX === "on";
+      const active =
+        sandboxOk && (entitlement.expiresAt === null || entitlement.expiresAt > Date.now());
+      return { active, expiresAt: entitlement.expiresAt };
+    };
+    const answer = await own();
+    if (!homeId) return answer;
+    if (answer.active && placeHere) {
+      await ctx.runMutation(internal.pro.placeAfterPurchase, { userId, homeId });
     }
-    const entitlement = await fetchEntitlement(userId);
-    await ctx.runMutation(internal.pro.store, { userId, entitlement });
-    if (!entitlement) return { active: false, expiresAt: null };
-    const sandboxOk = !entitlement.isSandbox || process.env.PRO_SANDBOX === "on";
-    const active =
-      sandboxOk && (entitlement.expiresAt === null || entitlement.expiresAt > Date.now());
-    return { active, expiresAt: entitlement.expiresAt };
+    const homePro: boolean = await ctx.runQuery(internal.pro.homeIsPro, { userId, homeId });
+    return { ...answer, homePro };
   },
 });
 

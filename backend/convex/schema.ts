@@ -257,6 +257,18 @@ export default defineSchema({
      * everybody in good standing.
      */
     chat_suspended_at: v.optional(v.number()),
+    /**
+     * The homes this person chose for their own Plus to cover, in their order
+     * (`pro:moveCoverage`, or the home a purchase was made from). Read by
+     * `coveredHomes` (lib/pro.ts): entries that are gone or no longer list the
+     * person are skipped, and any slot left over is filled from `home_id` in
+     * join order. Absent on everybody who never chose, which reads exactly as
+     * join order did before it existed.
+     */
+    plus_homes: v.optional(v.array(v.id("homes"))),
+    /** When this person last moved their Plus off a home, newest last; the
+     *  move limit counts the ones inside its window. */
+    plus_moves: v.optional(v.array(v.number())),
   })
     .index("email", ["email"])
     .index("by_pbId", ["pbId"]),
