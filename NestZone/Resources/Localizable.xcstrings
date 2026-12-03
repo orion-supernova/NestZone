@@ -1876,13 +1876,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tek bir Plus üyeliği tüm evi yükseltir: harcama bölüşme, ev sohbeti, arıza takibi, takvim ekstraları ve çok daha fazlası."
+            "value": "Tek bir Plus üyeliği tüm evin işini kolaylaştırır: ortak harcamalar, sohbet, ev sorunları, takvim ekstraları ve daha fazlası."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ett enda Plus-medlemskap lyfter hela hemmet: delade utgifter, chatt, felanmälan, kalenderextra och mer."
+            "value": "Ett Plus lyfter hela hemmet: delade utgifter, chatt, felanmälningar, extra i kalendern och mer."
           }
         }
       }
@@ -52442,7 +52442,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kalenderns superkrafter ingår i Plus"
+            "value": "Kalendern blir ännu bättre med Plus"
           }
         }
       }
@@ -54435,13 +54435,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Etkinliğe bütçe, menü ve alışveriş listesi ekle, akşam yemeğini de bir yemek davetine çevir."
+            "value": "Plana bütçe, menü ve alışveriş listesi ekle; bu akşamki yemeği de yemek davetine çevir."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lägg en budget, en meny och en inköpslista på en händelse, och gör kvällens middag till en middagsbjudning."
+            "value": "Lägg en budget, en meny och en inköpslista på en händelse, och gör kvällens middag till en riktig bjudning."
           }
         }
       }
@@ -55035,13 +55035,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ortak takvim, kendi takvimlerini paylaşmak da dahil"
+            "value": "Ortak takvim ve kendi takvimini paylaşmak"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delad kalender, och att dela din egen"
+            "value": "Gemensam kalender, och du kan dela din egen"
           }
         }
       }
@@ -63707,7 +63707,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uygun zaman bul"
+            "value": "Uygun bir zaman bul"
           }
         },
         "sv": {
@@ -63822,7 +63822,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Önümüzdeki iki haftada herkesin boş olduğu bir zaman yok."
+            "value": "Önümüzdeki iki hafta herkesin boş olduğu bir zaman yok."
           }
         },
         "sv": {
@@ -64098,7 +64098,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Herkesin cevapları da gider."
+            "value": "Herkesin cevapları da silinir."
           }
         },
         "sv": {
@@ -64127,7 +64127,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vad gäller det?"
+            "value": "Vad ska ni göra?"
           }
         }
       }
@@ -64167,13 +64167,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eve sor"
+            "value": "Evdekilere sor"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fråga huset"
+            "value": "Fråga alla"
           }
         }
       }
@@ -64219,7 +64219,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Låt huset rösta om en tid"
+            "value": "Låt alla rösta om en tid"
           }
         }
       }
@@ -64305,7 +64305,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Evde yokum de"
+            "value": "Yokum diye işaretle"
           }
         },
         "sv": {
@@ -64328,7 +64328,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gidişlerin"
+            "value": "Evde olmadığım günler"
           }
         },
         "sv": {
@@ -64374,13 +64374,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bunları devredelim mi?"
+            "value": "Bunları birine verelim mi?"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lämna över de här?"
+            "value": "Lämna över sysslorna?"
           }
         }
       }
@@ -64397,13 +64397,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sen yokken sırası gelen iş: %lld"
+            "value": "Sen yokken yapılması gereken iş: %lld"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sysslor som förfaller medan du är borta: %lld"
+            "value": "%lld sysslor förfaller medan du är borta"
           }
         }
       }
@@ -64426,7 +64426,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ge till…"
+            "value": "Lämna till…"
           }
         }
       }
@@ -64489,7 +64489,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akşam yemeğe evde misin?"
+            "value": "Akşam yemeğinde evde misin?"
           }
         },
         "sv": {
@@ -64742,7 +64742,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Biri cevap verince ya da yokken görünür; öğleden sonra da sen cevaplayasın diye çıkar"
+            "value": "Biri cevap verince ya da evde olmayınca görünür; öğleden sonra da sen cevap ver diye çıkar"
           }
         },
         "sv": {
@@ -64788,13 +64788,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pazar akşamı, önümüzdeki haftaya kısa bir bakış. Plus'a dahil."
+            "value": "Pazar akşamları yeni haftaya kısa bir bakış. Plus'a dahil."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Söndag kväll: en kort titt på veckan som kommer. Ingår i Plus."
+            "value": "Söndag kväll: en kort titt på veckan framöver. Ingår i Plus."
           }
         }
       }
@@ -64817,7 +64817,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Att planera veckan ingår i Plus"
+            "value": "Veckoplanering ingår i Plus"
           }
         }
       }
@@ -64880,13 +64880,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Herkesin ne zaman boş olduğunu gör ya da evdekiler birkaç zaman arasında oy versin."
+            "value": "Herkesin ne zaman boş olduğunu gör, ya da birkaç zaman seç, evdekiler oylasın."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se när alla är lediga, eller låt huset rösta bland några tider."
+            "value": "Se när alla är lediga, eller låt alla rösta om några tider."
           }
         }
       }
@@ -64926,13 +64926,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Herkes tek dokunuşla cevaplar, kaç kişilik yapacağını bilirsin."
+            "value": "Herkes tek dokunuşla cevaplar, sen de kaç kişilik yemek yapacağını bilirsin."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alla svarar med en tryckning, så du vet hur många du lagar mat till."
+            "value": "Alla svarar med ett tryck, så du vet hur många du ska laga mat till."
           }
         }
       }
@@ -64949,7 +64949,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yokum ve uyarılar"
+            "value": "Yokum ve çakışma uyarısı"
           }
         },
         "sv": {
@@ -64972,13 +64972,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yok olduğun günleri işaretle; bir zaman birinin gününe denk gelirse haber alırsın."
+            "value": "Evde olmadığın günleri işaretle; planın biriyle çakışırsa haber alırsın."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Markera dagar du är borta och få en förvarning när en tid krockar med någons dag."
+            "value": "Markera dagar du är borta och få en varning i förväg när en tid krockar med någon annans dag."
           }
         }
       }
@@ -65044,7 +65044,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu hafta için planlanmış tarif yok."
+            "value": "Bu hafta için henüz tarif planlanmadı."
           }
         },
         "sv": {
@@ -65476,7 +65476,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bizim siteler"
+            "value": "Sitelerimiz"
           }
         },
         "sv": {
@@ -65716,7 +65716,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Al"
+            "value": "Getir"
           }
         },
         "sv": {
@@ -65836,13 +65836,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu akşam evde kimler yiyecekse ona göre"
+            "value": "Bu akşam evde yemek yiyenlere göre"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Efter vilka som är hemma på middag ikväll"
+            "value": "Utifrån vilka som äter hemma ikväll"
           }
         }
       }
@@ -65866,7 +65866,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skärmen är på medan du lagar mat"
+            "value": "Skärmen förblir tänd medan du lagar mat"
           }
         }
       }
@@ -66028,7 +66028,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eklenebilecek en fazla siteye ulaştın. Önce birini kaldır."
+            "value": "Daha fazla site ekleyemezsin. Önce birini kaldır."
           }
         },
         "sv": {
@@ -66052,7 +66052,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Az önce çok fazla denedin. Bir dakika bekle."
+            "value": "Biraz fazla denedin. Bir dakika bekleyip tekrar dene."
           }
         },
         "sv": {
@@ -66076,7 +66076,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu site tarif almaya izin vermiyor."
+            "value": "Bu siteden tarif alınamıyor."
           }
         },
         "sv": {
@@ -66148,7 +66148,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akşam yemeğinde %lld kişi evde"
+            "value": "Akşam %lld kişi evde"
           }
         },
         "sv": {
@@ -66196,7 +66196,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yarından sonrası için de akşam yemeği planla, haftanın malzemelerini tek dokunuşla alışveriş listesine ekle."
+            "value": "Akşam yemeğini günler öncesinden planla, haftanın malzemelerini tek dokunuşla alışveriş listesine ekle."
           }
         },
         "sv": {
