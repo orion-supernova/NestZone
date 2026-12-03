@@ -55,6 +55,33 @@ private struct SampleRecipe: Decodable {
     let cookTime: Int?
     let servings: Int?
     let difficulty: String?
+    /// An asset name and who it is credited to. Both are read leniently: a
+    /// sample with neither, or with a credit that does not decode, is a recipe
+    /// with no photo, never a recipe that fails to load.
+    let image: String?
+    let imageCredit: ImageCredit?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, description, ingredients, steps, tags, prepTime, cookTime
+        case servings, difficulty, image, imageCredit
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        description = try c.decodeIfPresent(String.self, forKey: .description)
+        ingredients = try c.decodeIfPresent([String].self, forKey: .ingredients)
+        steps = try c.decodeIfPresent([String].self, forKey: .steps)
+        tags = try c.decodeIfPresent([String].self, forKey: .tags)
+        prepTime = try c.decodeIfPresent(Int.self, forKey: .prepTime)
+        cookTime = try c.decodeIfPresent(Int.self, forKey: .cookTime)
+        servings = try c.decodeIfPresent(Int.self, forKey: .servings)
+        difficulty = try c.decodeIfPresent(String.self, forKey: .difficulty)
+        image = ((try? c.decodeIfPresent(String.self, forKey: .image)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
+        imageCredit = ((try? c.decodeIfPresent(ImageCredit.self, forKey: .imageCredit)) ?? nil)
+            .flatMap { $0.isUsable ? $0 : nil }
+    }
 
     var asRecipe: Recipe {
         Recipe(
@@ -68,6 +95,8 @@ private struct SampleRecipe: Decodable {
             cookTime: cookTime,
             servings: servings,
             difficulty: difficulty.flatMap(Recipe.Difficulty.init(rawValue:)),
+            sampleImage: image,
+            imageCredit: imageCredit,
             // Sentinel the Explore screen filters on: these are not stored
             // against any real home.
             homeID: Recipe.exploreHomeID

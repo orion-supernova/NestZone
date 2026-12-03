@@ -35,16 +35,27 @@ struct RecipeDetailView: View {
         .background(Backdrop(tint: theme.accent))
         .task { await store.send(.task).finish() }
         .alert($store.scope(state: \.alert, action: \.alert))
+        .hostedSheet(
+            item: $store.scope(state: \.compose, action: \.compose)
+        ) { ComposeRecipeSheet(store: $0) }
         .navigationBarBackButtonHidden(store.isCooking)
         .toolbarVisibility(store.isCooking ? .hidden : .automatic, for: .navigationBar)
         .toolbarVisibility(store.isCooking ? .hidden : .automatic, for: .tabBar)
         .toolbar {
             if !store.canSaveToHome, !store.isCooking {
+                // One menu, the pushed screen's one extra: change it, or delete it.
                 ToolbarItem(placement: .primaryAction) {
-                    Button(role: .destructive) { store.send(.deleteTapped) } label: {
-                        Image(systemName: "trash")
+                    Menu {
+                        Button { store.send(.editTapped) } label: {
+                            Label { Text(L10n.recipeEditAction) } icon: { Image(systemName: "pencil") }
+                        }
+                        Button(role: .destructive) { store.send(.deleteTapped) } label: {
+                            Label { Text(L10n.commonDelete) } icon: { Image(systemName: "trash") }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
                     }
-                    .accessibilityLabel(Text(L10n.commonDelete))
+                    .accessibilityLabel(Text(L10n.commonMore))
                 }
             }
         }
@@ -56,6 +67,7 @@ struct RecipeDetailView: View {
         ScrollView {
             VStack(spacing: 0) {
                 hero
+                photoCredit
                 VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                     if let summary = store.recipe.summary {
                         Text(summary)
@@ -86,7 +98,46 @@ struct RecipeDetailView: View {
         .animation(Motion.spring, value: store.addedToList)
     }
 
+    @ViewBuilder
     private var hero: some View {
+        // A saved recipe's cover can be changed with a tap; a bundled one is
+        // the app's, and has no id to put a photo against.
+        if store.canSaveToHome {
+            heroPicture
+        } else {
+            RecipeCoverEditor(
+                hasPhoto: store.recipe.imageURL != nil,
+                hasIcon: store.recipe.icon != nil,
+                isBusy: store.coverBusy,
+                onPhoto: { store.send(.coverPhotoPicked($0)) },
+                onIcon: { store.send(.coverIconPicked($0)) },
+                onAutomatic: { store.send(.coverAutomaticTapped) }
+            ) {
+                heroPicture
+                    .overlay(alignment: .topTrailing) { coverBadge }
+            }
+        }
+    }
+
+    /// Says the picture can be changed. It sits low, clear of the bar.
+    private var coverBadge: some View {
+        ZStack {
+            if store.coverBusy {
+                ProgressView().tint(.white)
+            } else {
+                Image(systemName: "camera.fill")
+            }
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(RecipeChrome.onPhoto)
+        .frame(width: 34, height: 34)
+        .background(RecipeChrome.badge, in: .circle)
+        .padding(.trailing, Metrics.screenPadding)
+        .padding(.top, 110)
+        .accessibilityHidden(true)
+    }
+
+    private var heroPicture: some View {
         ZStack(alignment: .bottomLeading) {
             RecipeArt(recipe: store.recipe, size: CGSize(width: 430, height: heroHeight))
                 .frame(height: heroHeight)
@@ -115,6 +166,19 @@ struct RecipeDetailView: View {
         }
         .frame(height: heroHeight)
         .clipped()
+        .contentShape(.rect)
+    }
+
+    /// Under a bundled photo: who took it, where it is from and under which
+    /// licence, each linked to its page.
+    @ViewBuilder
+    private var photoCredit: some View {
+        if let credit = BundledPhotos.photo(for: store.recipe)?.credit, credit.isUsable {
+            PhotoCreditText(credit)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Metrics.screenPadding)
+                .padding(.top, 8)
+        }
     }
 
     private var facts: some View {

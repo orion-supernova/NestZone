@@ -49,9 +49,13 @@ public struct RecipeDetailFeature: Sendable {
         public var servingsFromHome = false
         /// Plates for tonight, from the house's answers.
         public var eatingTonight: Int?
-        /// The ingredient lines, read once for scaling.
-        let lines: [IngredientLine]
+        /// The ingredient lines, read once for scaling (again after an edit).
+        var lines: [IngredientLine]
+        /// A cover photo is on its way to the server.
+        public var coverBusy = false
 
+        /// The editor, over the page.
+        @Presents public var compose: ComposeRecipeFeature.State?
         @Presents public var alert: AlertState<Action.Alert>?
 
         public init(recipe: Recipe, homeID: HomeID, duplicateIDs: [RecipeID]? = nil) {
@@ -123,6 +127,23 @@ public struct RecipeDetailFeature: Sendable {
         public var isLastStep: Bool { step >= recipe.steps.count - 1 }
     }
 
+    /// What a recipe's cover is made of, kept to put it back when a write fails.
+    public struct Cover: Equatable, Sendable {
+        public var icon: String?
+        public var image: String?
+        public var imageURL: URL?
+    }
+
+    /// What a failed cover write puts back: only what did not land, and only
+    /// where nothing newer has been chosen since.
+    public struct CoverFailure: Equatable, Sendable {
+        /// The icon the failed write tried to set (nil for none).
+        public var attemptedIcon: String?
+        public var restoreIcon: String??
+        public var restorePhoto: Cover?
+        public var endsUpload = false
+    }
+
     /// A countdown that follows the cook from step to step.
     public struct StepTimer: Equatable, Sendable {
         public var totalSeconds: Int = 0
@@ -187,6 +208,16 @@ public struct RecipeDetailFeature: Sendable {
         case saved
         case deleteTapped
         case deleted
+        case editTapped
+        case compose(PresentationAction<ComposeRecipeFeature.Action>)
+        /// The cover: a photo, an icon the house picked, or back to the one
+        /// the dish suggests.
+        case coverPhotoPicked(PhotoUpload)
+        case coverPhotoStored(Recipe)
+        case coverIconPicked(String)
+        case coverAutomaticTapped
+        /// A cover write failed: put the cover back the way it was.
+        case coverFailed(CoverFailure, AppError)
         case failed(AppError)
         case alert(PresentationAction<Alert>)
         case delegate(Delegate)
@@ -200,7 +231,7 @@ public struct RecipeDetailFeature: Sendable {
         }
     }
 
-    private enum CancelID { case timer, addConfirmation, shopping, meals, presence, activityCommands }
+    private enum CancelID { case cover, timer, addConfirmation, shopping, meals, presence, activityCommands }
 
     @Dependency(\.recipes) var recipes
     @Dependency(\.shopping) var shopping
@@ -557,6 +588,107 @@ public struct RecipeDetailFeature: Sendable {
                 state.isSaving = false
                 return .run { _ in await dismiss() }
 
+            case .editTapped:
+                guard !state.canSaveToHome else { return .none }
+                state.compose = ComposeRecipeFeature.State(homeID: state.homeID, editing: state.recipe)
+                return .none
+
+            case let .compose(.presented(.edited(recipe))):
+                state.apply(edited: recipe)
+                state.compose = nil
+                return .none
+
+            case .compose:
+                return .none
+
+            // A photo is not an optimistic write: the page keeps the cover it
+            // has until the server has the new one, so there is nothing to put
+            // back but the spinner.
+            case let .coverPhotoPicked(photo):
+                guard !state.canSaveToHome, !state.coverBusy else { return .none }
+                state.coverBusy = true
+                return .run { [id = state.recipe.id, homeID = state.homeID] send in
+                    do {
+                        await send(.coverPhotoStored(try await recipes.setPhoto(homeID, id, photo)))
+                    } catch {
+                        await send(.coverFailed(.init(attemptedIcon: nil, endsUpload: true), AppError(error)))
+                    }
+                }
+
+            case let .coverPhotoStored(stored):
+                state.coverBusy = false
+                state.recipe.image = stored.image
+                state.recipe.imageURL = stored.imageURL
+                // A photo chosen after an icon replaces it, as the server does.
+                state.recipe.icon = stored.icon
+                return .none
+
+            // An icon is: the cover changes at once, and a failure puts it back
+            // (unless another pick has replaced it since). Quick picks queue
+            // behind each other; the last one wins.
+            case let .coverIconPicked(icon):
+                guard !state.canSaveToHome else { return .none }
+                let previous = state.recipe.icon
+                guard previous != icon else { return .none }
+                state.recipe.icon = icon
+                return .run { [id = state.recipe.id] send in
+                    do {
+                        _ = try await recipes.update(id, RecipeEdit(icon: .some(icon)))
+                    } catch {
+                        await send(.coverFailed(
+                            .init(attemptedIcon: icon, restoreIcon: .some(previous)), AppError(error)
+                        ))
+                    }
+                }
+                .cancellable(id: CancelID.cover, cancelInFlight: true)
+
+            // The icon first, then the photo. Whatever did not land comes back.
+            case .coverAutomaticTapped:
+                guard !state.canSaveToHome else { return .none }
+                let previous = state.cover
+                state.recipe.icon = nil
+                state.recipe.image = nil
+                state.recipe.imageURL = nil
+                return .run { [id = state.recipe.id] send in
+                    if previous.icon != nil {
+                        do {
+                            _ = try await recipes.update(id, RecipeEdit(icon: .some(nil)))
+                        } catch {
+                            // Neither landed.
+                            await send(.coverFailed(
+                                .init(attemptedIcon: nil, restoreIcon: .some(previous.icon), restorePhoto: previous),
+                                AppError(error)
+                            ))
+                            return
+                        }
+                    }
+                    if previous.imageURL != nil || previous.image != nil {
+                        do {
+                            _ = try await recipes.removePhoto(id)
+                        } catch {
+                            // The icon is gone; only the photo comes back.
+                            await send(.coverFailed(
+                                .init(attemptedIcon: nil, restorePhoto: previous), AppError(error)
+                            ))
+                        }
+                    }
+                }
+                .cancellable(id: CancelID.cover, cancelInFlight: true)
+
+            case let .coverFailed(failure, error):
+                if failure.endsUpload { state.coverBusy = false }
+                if let icon = failure.restoreIcon, state.recipe.icon == failure.attemptedIcon {
+                    state.recipe.icon = icon
+                }
+                if let photo = failure.restorePhoto,
+                   state.recipe.image == nil, state.recipe.imageURL == nil {
+                    state.recipe.image = photo.image
+                    state.recipe.imageURL = photo.imageURL
+                }
+                guard !error.isSilent else { return .none }
+                state.alert = .failure(error)
+                return .none
+
             case .deleteTapped:
                 let ids = state.duplicateIDs
                 return .run { send in
@@ -590,6 +722,7 @@ public struct RecipeDetailFeature: Sendable {
             }
         }
         .ifLet(\.$alert, action: \.alert)
+        .ifLet(\.$compose, action: \.compose) { ComposeRecipeFeature() }
     }
 
     /// Tells the cooking Live Activity what the screen now shows. Called when a
@@ -617,6 +750,26 @@ public struct RecipeDetailFeature: Sendable {
 }
 
 extension RecipeDetailFeature.State {
+    /// The cover as it is now.
+    var cover: RecipeDetailFeature.Cover {
+        .init(icon: recipe.icon, image: recipe.image, imageURL: recipe.imageURL)
+    }
+
+    /// A saved edit: the page shows the stored recipe, scaled from its own
+    /// servings again, with nothing ticked.
+    mutating func apply(edited: Recipe) {
+        var merged = edited
+        // The server's copy carries no bundled-photo fields.
+        merged.sampleImage = recipe.sampleImage
+        merged.imageCredit = recipe.imageCredit
+        recipe = merged
+        lines = merged.ingredients.map(IngredientLine.init)
+        servings = merged.servings ?? 0
+        servingsTouched = false
+        servingsFromHome = false
+        checkedIngredients = []
+    }
+
     var currentStepText: String {
         recipe.steps.indices.contains(step) ? recipe.steps[step] : ""
     }

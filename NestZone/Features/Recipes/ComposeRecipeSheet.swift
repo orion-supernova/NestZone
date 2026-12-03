@@ -9,7 +9,9 @@ struct ComposeRecipeSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                linkSection
+                // Reading a page is for a new recipe; an edit starts from the
+                // one that is there.
+                if !store.isEditing { linkSection }
 
                 Section {
                     TextField(text: $store.title) { Text(L10n.recipesNewRecipeTitleField) }
@@ -20,21 +22,21 @@ struct ComposeRecipeSheet: View {
                 }
 
                 Section {
-                    Stepper(value: $store.prepTime, in: 0...240, step: 5) {
+                    Stepper(value: $store.prepTime, in: 0...10080, step: 5) {
                         LabeledContent {
                             Text(L10n.recipesCardTimeFormat(store.prepTime))
                         } label: {
                             Text(L10n.recipesNewRecipePrepTimePicker)
                         }
                     }
-                    Stepper(value: $store.cookTime, in: 0...480, step: 5) {
+                    Stepper(value: $store.cookTime, in: 0...10080, step: 5) {
                         LabeledContent {
                             Text(L10n.recipesCardTimeFormat(store.cookTime))
                         } label: {
                             Text(L10n.recipesNewRecipeCookTimePicker)
                         }
                     }
-                    Stepper(value: $store.servings, in: 1...20) {
+                    Stepper(value: $store.servings, in: 1...100) {
                         LabeledContent {
                             // The one number this control exists to change.
                             Text(store.servings, format: .number)
@@ -54,13 +56,7 @@ struct ComposeRecipeSheet: View {
                     }
                 }
 
-                listSection(
-                    title: L10n.recipesDetailIngredientsTitle,
-                    addTitle: L10n.recipesComposeAddIngredient,
-                    values: $store.ingredients,
-                    onAdd: { store.send(.addIngredientTapped) },
-                    onRemove: { store.send(.removeIngredient($0)) }
-                )
+                ingredientsSection
 
                 listSection(
                     title: L10n.recipesDetailStepsTitle,
@@ -96,8 +92,9 @@ struct ComposeRecipeSheet: View {
                     }
                 }
             }
-            .navigationTitle(Text(L10n.recipesComposeTitle))
+            .navigationTitle(Text(store.isEditing ? L10n.recipeEditTitle : L10n.recipesComposeTitle))
             .navigationBarTitleDisplayMode(.inline)
+            .task { store.send(.task) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .cancel) { dismiss() } label: { Text(L10n.commonCancel) }
@@ -148,6 +145,45 @@ struct ComposeRecipeSheet: View {
         }
     }
 
+    /// The ingredient lines, each with what the server reads in it: amount,
+    /// unit and name as small chips, or a quiet note where a line will be
+    /// listed but not counted. It is what the week's list sums, so seeing it
+    /// while typing is how a "2 cups flour" stays a "2 cups flour".
+    private var ingredientsSection: some View {
+        Section {
+            ForEach(store.ingredients.indices, id: \.self) { index in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        TextField(text: $store.ingredients[index], axis: .vertical) {
+                            Text(L10n.recipesDetailIngredientsTitle)
+                        }
+                        if store.ingredients.count > 1 {
+                            Button(role: .destructive) { store.send(.removeIngredient(index)) } label: {
+                                Image(systemName: "minus.circle.fill")
+                                    .foregroundStyle(Palette.danger)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(L10n.commonRemove))
+                        }
+                    }
+                    let line = store.ingredients[index].trimmingCharacters(in: .whitespacesAndNewlines)
+                    if let parsed = store.parsedByLine[line] {
+                        IngredientReadChips(parsed: parsed)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(Motion.fade, value: store.parsedByLine[store.ingredients[index].trimmingCharacters(in: .whitespacesAndNewlines)])
+            }
+            Button { store.send(.addIngredientTapped) } label: {
+                Label { Text(L10n.recipesComposeAddIngredient) } icon: { Image(systemName: "plus.circle") }
+            }
+        } header: {
+            Text(L10n.recipesDetailIngredientsTitle)
+        } footer: {
+            Text(L10n.recipeComposeReadFooter)
+        }
+    }
+
     @ViewBuilder
     private func listSection(
         title: LocalizedStringResource,
@@ -177,5 +213,44 @@ struct ComposeRecipeSheet: View {
         } header: {
             Text(title)
         }
+    }
+}
+
+/// One ingredient line as the server reads it: "2 · cup · flour", or a note
+/// that it will be listed but not summed.
+private struct IngredientReadChips: View {
+    let parsed: ParsedIngredient
+
+    var body: some View {
+        if parsed.ok {
+            FlowLayout(spacing: 6) {
+                if let qty = parsed.qty {
+                    chip { Text(qty, format: .number.precision(.fractionLength(0...2))) }
+                }
+                if let unit = parsed.unit, parsed.qty != nil, unit != "pc" {
+                    chip { Text(PrepFormat.unitResource(unit)) }
+                }
+                chip { Text(verbatim: parsed.name) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: accessibility))
+        } else {
+            Label { Text(L10n.recipeComposeUnread) } icon: { Image(systemName: "questionmark.circle") }
+                .font(.caption)
+                .foregroundStyle(.secondaryText)
+        }
+    }
+
+    private func chip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(.quaternary, in: .capsule)
+    }
+
+    private var accessibility: String {
+        [PrepFormat.amount(parsed.qty, parsed.unit), parsed.name].compactMap { $0 }.joined(separator: " ")
     }
 }

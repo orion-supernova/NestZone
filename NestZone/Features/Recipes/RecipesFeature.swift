@@ -52,9 +52,15 @@ public struct RecipesFeature: Sendable {
         var weekDays: [WeekDay] = []
         /// The local day (`YYYY-MM-DD`) the week's subscription was built for.
         var weekAnchor = ""
-        public var isShoppingWeek = false
-        /// What "Add the week's ingredients" just did, shown for a moment.
-        public var weekShopped: WeekShopResult?
+        /// How many each planned dinner cooks for, as the server last said
+        /// (`meals:prepList`), by day.
+        var prepDays: [String: PrepDay] = [:]
+        /// Head counts changed on screen and not yet confirmed, by day. The
+        /// live read still has the old number until the write lands, and
+        /// without this mask each push would put it back.
+        var servingsPending: [String: DayServings] = [:]
+        /// The servings sheet, while it is open.
+        public var servingsEdit: ServingsEdit?
         /// Plus: planning past tomorrow, the week's shopping, importing.
         @Shared(.pro) public var pro: ProStatus
 
@@ -146,9 +152,27 @@ public struct RecipesFeature: Sendable {
         }
     }
 
+    /// One day's head count, in the sheet.
+    public struct ServingsEdit: Equatable, Identifiable, Sendable {
+        public var date: String
+        public var title: String
+        /// What the recipe makes, for "back to the recipe's own".
+        public var recipeServings: Int?
+        /// The count in the stepper, and where it came from.
+        public var current: DayServings
+        /// How the day was when the sheet opened: what a failed write puts back.
+        public var original: DayServings?
+        /// Whether changing it is Plus (past tomorrow).
+        public var needsPlus: Bool
+
+        public var id: String { date }
+    }
+
     @Reducer
     public enum Destination {
         case compose(ComposeRecipeFeature)
+        /// This week's list, the pantry and prep sessions.
+        case prep(MealPrepFeature)
         /// Recipe sites in the in-app browser.
         case browser(RecipeBrowserFeature)
     }
@@ -171,9 +195,15 @@ public struct RecipesFeature: Sendable {
         /// Midnight passed, or the app came back: is the strip still today's?
         case dayMayHaveChanged
         case weekDayTapped(String)
-        case shopWeekTapped
-        case weekShopped(WeekShopResult)
-        case weekShopNoticeExpired
+        case weekListTapped
+        case prepListUpdated(PrepList)
+        case watchServings
+        case servingsTapped(String)
+        case servingsStepped(Int)
+        case servingsAutomaticTapped
+        case servingsWritten(String)
+        case servingsFailed(String, AppError)
+        case servingsSettled(String)
         case clearFiltersTapped
         case deleteTapped(RecipeID)
         case deleteFailed([RecipeID], AppError)
@@ -207,14 +237,28 @@ public struct RecipesFeature: Sendable {
         }
     }
 
-    private enum CancelID { case saved, week, notice }
+    private enum CancelID: Hashable { case saved, week, prepList, servingsWrite(String), servingsSettle(String) }
 
     @Dependency(\.recipes) var recipesClient
     @Dependency(\.calendarPlus) var calendarPlus
+    @Dependency(\.mealPrep) var mealPrep
     @Dependency(\.paywall) var paywall
     @Dependency(\.continuousClock) var clock
 
     public init() {}
+
+    /// A day's head count, a moment after the last tap (the sleep is the
+    /// debounce, and a new tap cancels the one before it).
+    private func writeServings(_ date: String, _ servings: Int?, in state: State) -> Effect<Action> {
+        .run { [homeID = state.homeID] send in
+            try await clock.sleep(for: .milliseconds(500))
+            try await mealPrep.setServings(homeID, date, servings)
+            await send(.servingsWritten(date))
+        } catch: { error, send in
+            await send(.servingsFailed(date, AppError(error)))
+        }
+        .cancellable(id: CancelID.servingsWrite(date), cancelInFlight: true)
+    }
 
     /// The week's live read, from today, remembering which day that was.
     private func weekEffect(_ state: inout State) -> Effect<Action> {
@@ -222,16 +266,42 @@ public struct RecipesFeature: Sendable {
         state.weekAnchor = MealDate.key(today)
         let last = Calendar.current.date(byAdding: .day, value: 6, to: today) ?? today
         return .run { [homeID = state.homeID] send in
-            for try await plans in calendarPlus.mealsRange(
-                homeID, MealDate.key(today), MealDate.key(last)
-            ) {
-                await send(.weekUpdated(plans))
+                for try await plans in calendarPlus.mealsRange(
+                    homeID, MealDate.key(today), MealDate.key(last)
+                ) {
+                    await send(.weekUpdated(plans))
+                }
+            } catch: { _, _ in
+                // An empty week is the normal case, and a failed read
+                // reads the same way.
+            }
+            .cancellable(id: CancelID.week, cancelInFlight: true)
+    }
+
+    /// How many each dinner cooks for, live while the screen is on show only
+    /// (`meals:range` carries just the override, not "Home for dinner?" or the
+    /// recipe's own count, so the strip reads `meals:prepList`).
+    private func watchServings(_ state: State) -> Effect<Action> {
+        guard let from = MealDate.date(state.weekAnchor) else { return .none }
+        let last = Calendar.current.date(byAdding: .day, value: 6, to: from) ?? from
+        return .run { [homeID = state.homeID] send in
+            for try await list in mealPrep.prepList(homeID, MealDate.key(from), MealDate.key(last)) {
+                await send(.prepListUpdated(list))
             }
         } catch: { _, _ in
-            // An empty week is the normal case, and a failed read
-            // reads the same way.
+            // The strip simply shows no head counts.
         }
-        .cancellable(id: CancelID.week, cancelInFlight: true)
+        .cancellable(id: CancelID.prepList, cancelInFlight: true)
+    }
+
+    /// The strip as drawn: the plans, with each day's head count (the
+    /// confirmed one, unless a change of ours is still on its way).
+    private func rebuildWeek(_ state: inout State) {
+        var servings: [String: DayServings] = state.prepDays.mapValues {
+            DayServings(count: $0.servings, source: $0.source)
+        }
+        for (date, pending) in state.servingsPending { servings[date] = pending }
+        state.weekDays = WeekDay.week(from: state.week, servings: servings)
     }
 
     public var body: some ReducerOf<Self> {
@@ -260,16 +330,35 @@ public struct RecipesFeature: Sendable {
                     weekEffect(&state)
                 )
 
+            case .watchServings:
+                return watchServings(state)
+
             case let .weekUpdated(plans):
                 state.week = plans
-                state.weekDays = WeekDay.week(from: plans)
+                rebuildWeek(&state)
+                return .none
+
+            case let .prepListUpdated(list):
+                // The first plan of a day is the one the strip shows.
+                var days: [String: PrepDay] = [:]
+                for day in list.days where days[day.date] == nil { days[day.date] = day }
+                state.prepDays = days
+                // A change of ours is confirmed once the server says the same.
+                for (date, pending) in state.servingsPending {
+                    guard let confirmed = days[date] else { continue }
+                    let matches = pending.source == .override
+                        ? confirmed.source == .override && confirmed.servings == pending.count
+                        : confirmed.source != .override
+                    if matches { state.servingsPending[date] = nil }
+                }
+                rebuildWeek(&state)
                 return .none
 
             // Labels, data and the free/locked cutoff all follow the day the
             // subscription was built for, so a new day rebuilds all three.
             case .dayMayHaveChanged:
                 guard !state.weekAnchor.isEmpty, MealDate.key(Date()) != state.weekAnchor else { return .none }
-                state.weekDays = WeekDay.week(from: state.week)
+                rebuildWeek(&state)
                 return weekEffect(&state)
 
             case let .weekDayTapped(key):
@@ -280,34 +369,88 @@ public struct RecipesFeature: Sendable {
                 }
                 return .send(.delegate(.decideDinnerOn(key)))
 
-            case .shopWeekTapped:
-                guard !state.isShoppingWeek else { return .none }
-                guard state.pro.isPro else {
+            case .weekListTapped:
+                let today = Date()
+                let last = Calendar.current.date(byAdding: .day, value: 6, to: today) ?? today
+                state.destination = .prep(MealPrepFeature.State(
+                    homeID: state.homeID, from: MealDate.key(today), to: MealDate.key(last)
+                ))
+                return .none
+
+            case let .servingsTapped(date):
+                guard let day = state.weekDays.first(where: { $0.key == date }),
+                      let recipe = day.plan?.recipe else { return .none }
+                let confirmed = state.prepDays[date].map { DayServings(count: $0.servings, source: $0.source) }
+                let current = day.servings ?? DayServings(count: recipe.servings, source: .recipe)
+                state.servingsEdit = ServingsEdit(
+                    date: date,
+                    title: recipe.title,
+                    recipeServings: recipe.servings,
+                    current: current,
+                    original: confirmed,
+                    needsPlus: day.offset >= 2
+                )
+                return .none
+
+            case let .servingsStepped(delta):
+                guard var edit = state.servingsEdit else { return .none }
+                // Past tomorrow the head count is Plus, as planning is.
+                guard !edit.needsPlus || state.pro.isPro else {
                     return .run { _ in paywall.request(.mealPlanning) }
                 }
-                state.isShoppingWeek = true
-                return .run { [homeID = state.homeID] send in
-                    let today = Date()
-                    let last = Calendar.current.date(byAdding: .day, value: 6, to: today) ?? today
-                    let result = try await calendarPlus.shopRange(
-                        homeID, MealDate.key(today), MealDate.key(last)
-                    )
-                    await send(.weekShopped(result))
-                } catch: { error, send in
-                    await send(.writeFailed(AppError(error)))
-                }
+                let next = min(max((edit.current.count ?? edit.recipeServings ?? 2) + delta, 1), 50)
+                guard next != edit.current.count else { return .none }
+                let day = DayServings(count: next, source: .override)
+                edit.current = day
+                state.servingsEdit = edit
+                state.servingsPending[edit.date] = day
+                rebuildWeek(&state)
+                return .merge(
+                    .cancel(id: CancelID.servingsSettle(edit.date)),
+                    writeServings(edit.date, next, in: state)
+                )
 
-            case let .weekShopped(result):
-                state.isShoppingWeek = false
-                state.weekShopped = result
+            case .servingsAutomaticTapped:
+                guard var edit = state.servingsEdit else { return .none }
+                let day = DayServings(count: edit.recipeServings, source: .recipe)
+                edit.current = day
+                state.servingsEdit = edit
+                state.servingsPending[edit.date] = day
+                rebuildWeek(&state)
+                return .merge(
+                    .cancel(id: CancelID.servingsSettle(edit.date)),
+                    writeServings(edit.date, nil, in: state)
+                )
+
+            // Written: the push will say the same, and the mask comes off then.
+            // If it never does (the day was cleared meanwhile), off after a few
+            // seconds, so a stale number cannot outlive its reason.
+            case let .servingsWritten(date):
                 return .run { send in
-                    try await clock.sleep(for: .seconds(6))
-                    await send(.weekShopNoticeExpired)
+                    try await clock.sleep(for: .seconds(4))
+                    await send(.servingsSettled(date))
                 }
-                .cancellable(id: CancelID.notice, cancelInFlight: true)
+                .cancellable(id: CancelID.servingsSettle(date), cancelInFlight: true)
 
-            case .weekShopNoticeExpired:
-                state.weekShopped = nil
+            case let .servingsSettled(date):
+                state.servingsPending[date] = nil
+                rebuildWeek(&state)
+                return .none
+
+            // Nothing changed on the server, so the strip goes back to what it
+            // said, and so does the sheet.
+            case let .servingsFailed(date, error):
+                state.servingsPending[date] = nil
+                if var edit = state.servingsEdit, edit.date == date {
+                    // What the server last said, not what the sheet opened with:
+                    // a push may have changed it since.
+                    edit.current = state.prepDays[date].map { DayServings(count: $0.servings, source: $0.source) }
+                        ?? DayServings(count: edit.recipeServings, source: .recipe)
+                    state.servingsEdit = edit
+                }
+                rebuildWeek(&state)
+                guard !error.isSilent else { return .none }
+                state.alert = .failure(error)
                 return .none
 
             case .findOnWebTapped:
@@ -393,10 +536,13 @@ public struct RecipesFeature: Sendable {
                 return .send(.writeFailed(error))
 
             case let .writeFailed(error):
-                state.isShoppingWeek = false
                 guard !error.isSilent else { return .none }
                 state.alert = .failure(error)
                 return .none
+
+            case .destination(.presented(.prep(.delegate(.openShoppingList)))):
+                state.destination = nil
+                return .send(.delegate(.openShoppingList))
 
             case .destination(.presented(.compose(.finished))):
                 state.destination = nil

@@ -14,6 +14,13 @@ public struct Recipe: Codable, Identifiable, Hashable, Sendable {
     public var image: String?
     /// A picture's address, when the server sends one beside the storage id.
     public var imageURL: URL?
+    /// One emoji the house picked for the cover, which wins over the one the
+    /// dish's name suggests (`RecipeEmoji`).
+    public var icon: String?
+    /// A photo bundled with the app (an asset name) and its credit: only the
+    /// Explore recipes have one. Not on the wire.
+    public var sampleImage: String?
+    public var imageCredit: ImageCredit?
     /// Where it came from. Read leniently: a recipe saved before the server
     /// kept an origin is `web` when it has a source link and `own` otherwise.
     public var origin: RecipeOrigin
@@ -38,6 +45,7 @@ public struct Recipe: Codable, Identifiable, Hashable, Sendable {
         case cookTime = "cook_time"
         case servings, difficulty, image
         case imageURL = "image_url"
+        case icon
         case origin
         case sourceURL = "source_url"
         case sourceName = "source_name"
@@ -61,6 +69,7 @@ public struct Recipe: Codable, Identifiable, Hashable, Sendable {
             .flatMap { Difficulty(rawValue: $0) }
         image = try c.decodeIfPresent(String.self, forKey: .image)
         imageURL = (try? c.decodeIfPresent(String.self, forKey: .imageURL)).flatMap { URL(string: $0) }
+        icon = (try? c.decodeIfPresent(String.self, forKey: .icon)).flatMap { $0.isEmpty ? nil : $0 }
         sourceURL = (try? c.decodeIfPresent(String.self, forKey: .sourceURL)).flatMap { $0.isEmpty ? nil : $0 }
         sourceName = (try? c.decodeIfPresent(String.self, forKey: .sourceName)).flatMap { $0.isEmpty ? nil : $0 }
         origin = (try? c.decodeIfPresent(String.self, forKey: .origin)).flatMap(RecipeOrigin.init(rawValue:))
@@ -84,6 +93,9 @@ public struct Recipe: Codable, Identifiable, Hashable, Sendable {
         difficulty: Difficulty? = nil,
         image: String? = nil,
         imageURL: URL? = nil,
+        icon: String? = nil,
+        sampleImage: String? = nil,
+        imageCredit: ImageCredit? = nil,
         origin: RecipeOrigin = .own,
         sourceURL: String? = nil,
         sourceName: String? = nil,
@@ -104,6 +116,9 @@ public struct Recipe: Codable, Identifiable, Hashable, Sendable {
         self.difficulty = difficulty
         self.image = image
         self.imageURL = imageURL
+        self.icon = icon
+        self.sampleImage = sampleImage
+        self.imageCredit = imageCredit
         self.origin = origin
         self.sourceURL = sourceURL
         self.sourceName = sourceName

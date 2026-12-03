@@ -660,6 +660,12 @@ public struct SettingsView: View {
             }
             .accessibilityIdentifier("SettingsTakeTour")
 
+            NavigationLink {
+                RecipePhotoCreditsView()
+            } label: {
+                Label { Text(L10n.recipePhotosTitle) } icon: { Image(systemName: "photo.on.rectangle") }
+            }
+
             // Required in the app for a subscription (3.1.2), and for
             // anybody who wants to read them.
             Link(destination: Self.privacyURL) {

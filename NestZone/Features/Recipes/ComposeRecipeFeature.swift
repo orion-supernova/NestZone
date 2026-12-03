@@ -27,12 +27,78 @@ public struct ComposeRecipeFeature: Sendable {
         var sourceURL: String?
         var sourceName: String?
 
+        /// The recipe being edited; nil when writing a new one.
+        public var editingID: RecipeID?
+        /// The recipe as it was opened, so an edit sends only what changed.
+        var original: Recipe?
+        /// Each ingredient line as the server reads it (amount, unit, name),
+        /// keyed by the trimmed line, for the chips under the field.
+        var parsedByLine: [String: ParsedIngredient] = [:]
+
         /// "Paste a link": the address, and whether the server is reading it.
         public var linkText = ""
         public var isImporting = false
         @Shared(.pro) public var pro: ProStatus
 
         public init(homeID: HomeID) { self.homeID = homeID }
+
+        /// Opened on a saved recipe, to change it.
+        init(homeID: HomeID, editing recipe: Recipe) {
+            self.homeID = homeID
+            editingID = recipe.id
+            original = recipe
+            title = recipe.title
+            summary = recipe.summary ?? ""
+            ingredients = recipe.ingredients.isEmpty ? [""] : recipe.ingredients
+            steps = recipe.steps.isEmpty ? [""] : recipe.steps
+            tags = recipe.tags
+            prepTime = min(max(recipe.prepTime ?? 0, 0), 10080)
+            cookTime = min(max(recipe.cookTime ?? 0, 0), 10080)
+            servings = min(max(recipe.servings ?? 2, 1), 100)
+            difficulty = recipe.difficulty ?? .easy
+            origin = recipe.origin
+            sourceURL = recipe.sourceURL
+            sourceName = recipe.sourceName
+        }
+
+        /// Only what differs from the recipe as opened: an untouched field is
+        /// never rewritten (a recipe with no difficulty keeps none).
+        func edit() -> RecipeEdit {
+            guard let old = original else {
+                return RecipeEdit(
+                    title: title, summary: summary, ingredients: cleanedIngredients, steps: cleanedSteps,
+                    tags: tags, prepTime: prepTime, cookTime: cookTime, servings: servings,
+                    difficulty: difficulty, structuredIngredients: structured.isEmpty ? nil : structured
+                )
+            }
+            var edit = RecipeEdit()
+            if title != old.title { edit.title = title }
+            if summary != (old.summary ?? "") { edit.summary = summary }
+            let lines = cleanedIngredients
+            if lines != old.ingredients {
+                edit.ingredients = lines
+                edit.structuredIngredients = structured.isEmpty ? nil : structured
+            }
+            if cleanedSteps != old.steps { edit.steps = cleanedSteps }
+            if tags != old.tags { edit.tags = tags }
+            if prepTime != min(max(old.prepTime ?? 0, 0), 10080) { edit.prepTime = prepTime }
+            if cookTime != min(max(old.cookTime ?? 0, 0), 10080) { edit.cookTime = cookTime }
+            if servings != min(max(old.servings ?? 2, 1), 100) { edit.servings = servings }
+            if difficulty != (old.difficulty ?? .easy) { edit.difficulty = difficulty }
+            return edit
+        }
+
+        public var isEditing: Bool { editingID != nil }
+
+        /// The lines as amounts, when the server read every one of them: a
+        /// line it could not read is better left to the server to list as
+        /// "not counted" than stored as a name with no amount.
+        var structured: [StructuredIngredient] {
+            let lines = cleanedIngredients
+            let read = lines.compactMap { parsedByLine[$0] }
+            guard !lines.isEmpty, read.count == lines.count, read.allSatisfy(\.ok) else { return [] }
+            return read.map(StructuredIngredient.init)
+        }
 
         /// Opened on a draft the person is to check.
         init(homeID: HomeID, draft: RecipeDraft) {
@@ -45,9 +111,9 @@ public struct ComposeRecipeFeature: Sendable {
             summary = draft.summary ?? ""
             ingredients = draft.ingredients.isEmpty ? [""] : draft.ingredients
             steps = draft.steps.isEmpty ? [""] : draft.steps
-            prepTime = min(max(draft.prepMinutes ?? 0, 0), 240)
-            cookTime = min(max(draft.cookMinutes ?? 0, 0), 480)
-            servings = min(max(draft.servings ?? servings, 1), 20)
+            prepTime = min(max(draft.prepMinutes ?? 0, 0), 10080)
+            cookTime = min(max(draft.cookMinutes ?? 0, 0), 10080)
+            servings = min(max(draft.servings ?? servings, 1), 100)
             origin = .web
             sourceURL = draft.sourceURL
             sourceName = draft.sourceName
@@ -85,6 +151,8 @@ public struct ComposeRecipeFeature: Sendable {
     }
 
     public enum Action: Equatable, BindableAction {
+        /// The screen opened: read the lines it already holds.
+        case task
         case addIngredientTapped
         case removeIngredient(Int)
         case addStepTapped
@@ -93,22 +161,48 @@ public struct ComposeRecipeFeature: Sendable {
         case importLinkTapped
         case linkImported(RecipeDraft)
         case submitTapped
+        case linesParsed([String], [ParsedIngredient])
         case failed(AppError)
         case finished
+        /// An edit was saved: the stored recipe.
+        case edited(Recipe)
         case binding(BindingAction<State>)
     }
 
     @Dependency(\.recipes) var recipes
     @Dependency(\.calendarPlus) var calendarPlus
     @Dependency(\.paywall) var paywall
+    @Dependency(\.continuousClock) var clock
+
+    private enum CancelID { case parse }
 
     public init() {}
+
+    /// Asks the server how it reads these lines, once the typing has stopped.
+    private func parse(_ lines: [String], _ state: inout State) -> Effect<Action> {
+        guard !lines.isEmpty else {
+            state.parsedByLine = [:]
+            return .cancel(id: CancelID.parse)
+        }
+        let asked = Array(lines.prefix(100))
+        return .run { send in
+            try await clock.sleep(for: .milliseconds(450))
+            await send(.linesParsed(asked, try await recipes.parseLines(asked)))
+        } catch: { _, _ in
+            // A preview that does not arrive is no preview. The server reads
+            // the lines itself when the recipe is saved.
+        }
+        .cancellable(id: CancelID.parse, cancelInFlight: true)
+    }
 
     public var body: some ReducerOf<Self> {
         BindingReducer()
 
         Reduce { state, action in
             switch action {
+            case .task:
+                return parse(state.cleanedIngredients, &state)
+
             case .addIngredientTapped:
                 state.ingredients.append("")
                 return .none
@@ -165,10 +259,23 @@ public struct ComposeRecipeFeature: Sendable {
                 state.apply(draft)
                 return .none
 
+            case let .linesParsed(lines, parsed):
+                guard lines.count == parsed.count else { return .none }
+                state.parsedByLine = Dictionary(zip(lines, parsed), uniquingKeysWith: { first, _ in first })
+                return .none
+
             case .submitTapped:
                 guard state.canSubmit else { return .none }
                 state.isSubmitting = true
                 state.inlineError = nil
+                if let id = state.editingID {
+                    let edit = state.edit()
+                    return .run { send in
+                        await send(.edited(try await recipes.update(id, edit)))
+                    } catch: { error, send in
+                        await send(.failed(AppError(error)))
+                    }
+                }
                 let new = NewRecipe(
                     title: state.title,
                     summary: state.summary.isEmpty ? nil : state.summary,
@@ -182,7 +289,8 @@ public struct ComposeRecipeFeature: Sendable {
                     homeID: state.homeID,
                     origin: state.origin,
                     sourceURL: state.sourceURL,
-                    sourceName: state.sourceName
+                    sourceName: state.sourceName,
+                    structuredIngredients: state.structured
                 )
                 return .run { send in
                     _ = try await recipes.create(new)
@@ -197,9 +305,15 @@ public struct ComposeRecipeFeature: Sendable {
                 state.inlineError = error.errorDescription
                 return .none
 
-            case .finished, .binding:
+            case .finished, .edited, .binding:
                 return .none
             }
+        }
+        // The preview under each ingredient: what the server reads, asked a
+        // moment after the typing stops (the sleep is the debounce). On the
+        // whole reducer, so adding, removing and typing all count.
+        .onChange(of: { $0.cleanedIngredients }) { _, lines in
+            Reduce { state, _ in parse(lines, &state) }
         }
     }
 }

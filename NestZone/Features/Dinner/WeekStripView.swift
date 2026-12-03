@@ -8,13 +8,11 @@ import SwiftUI
 struct WeekStripView: View {
     let days: [WeekDay]
     let isPro: Bool
-    let isShopping: Bool
-    let shopped: WeekShopResult?
     let onDay: (String) -> Void
-    let onShop: () -> Void
+    let onServings: (String) -> Void
+    let onList: () -> Void
 
     @Environment(\.theme) private var theme
-    @State private var shopTaps = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -25,7 +23,12 @@ struct WeekStripView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(days) { day in
-                        WeekDayCell(day: day, isLocked: day.offset >= 2 && !isPro) { onDay(day.key) }
+                        WeekDayCell(
+                            day: day,
+                            isLocked: day.offset >= 2 && !isPro,
+                            onDay: { onDay(day.key) },
+                            onServings: { onServings(day.key) }
+                        )
                     }
                 }
                 .padding(.horizontal, Metrics.screenPadding)
@@ -33,50 +36,38 @@ struct WeekStripView: View {
             .scrollIndicators(.hidden)
             .padding(.horizontal, -Metrics.screenPadding)
 
-            shopRow
+            listRow
         }
     }
 
-    private var shopRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button {
-                shopTaps += 1
-                onShop()
-            } label: {
-                Label {
-                    Text(L10n.dinnerWeekShopButton).font(.subheadline.weight(.semibold))
-                } icon: {
-                    if isShopping {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Image(systemName: "cart.badge.plus")
-                    }
-                }
-            }
-            .buttonStyle(.glass)
-            .controlSize(.regular)
-            .disabled(isShopping || !hasPlans)
-            .proLocked(.mealPlanning, placement: .inset)
-            .sensoryFeedback(.impact(weight: .light), trigger: shopTaps)
-
-            // What it did, said as a stamp that lands once.
-            if let shopped {
-                Label {
-                    Text(shopped.added == 0 && shopped.recipes == 0
-                        ? L10n.dinnerWeekShopNothing
-                        : L10n.dinnerWeekShopDone(shopped.added, shopped.skipped, shopped.recipes))
-                        .font(.footnote)
+    /// The way into the week's list. Reading it is free for every house; what
+    /// it does with Plus is inside.
+    private var listRow: some View {
+        Button(action: onList) {
+            HStack(spacing: 10) {
+                Image(systemName: "checklist")
+                    .foregroundStyle(.accentText)
+                VStack(alignment: .leading, spacing: 1) {
+                    PlusTitle(L10n.mealprepListButton)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(hasPlans ? L10n.mealprepListHint : L10n.mealprepListHintEmpty)
+                        .font(.caption)
                         .foregroundStyle(.secondaryText)
-                } icon: {
-                    Image(systemName: "checkmark.seal.fill")
-                        .foregroundStyle(Palette.success)
-                        .symbolEffect(.bounce, options: .nonRepeating, value: shopped)
                 }
-                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .leading)))
-                .sensoryFeedback(.success, trigger: shopped)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
+            .glassCard(cornerRadius: Metrics.tightRadius, interactive: true)
+            .contentShape(.rect)
         }
-        .animation(Motion.spring, value: shopped)
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("MealsWeekList")
     }
 
     private var hasPlans: Bool { days.contains { $0.plan?.recipe != nil } }
@@ -85,12 +76,58 @@ struct WeekStripView: View {
 private struct WeekDayCell: View {
     let day: WeekDay
     let isLocked: Bool
-    let action: () -> Void
+    let onDay: () -> Void
+    let onServings: () -> Void
 
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Button(action: action) {
+        VStack(spacing: 4) {
+            dayButton
+            // How many it cooks for: its own tap, under the day's, so changing
+            // a number never opens the dinner and the other way round.
+            if day.plan?.recipe != nil {
+                servingsChip
+            }
+        }
+        .padding(.bottom, day.plan?.recipe != nil ? 8 : 0)
+        .frame(width: 84)
+        .glassCard(cornerRadius: Metrics.tightRadius, interactive: true)
+        .overlay {
+            if day.isToday {
+                RoundedRectangle(cornerRadius: Metrics.tightRadius)
+                    .strokeBorder(theme.accent, lineWidth: 1.5)
+            }
+        }
+    }
+
+    private var servingsChip: some View {
+        Button(action: onServings) {
+            Label {
+                if let count = day.servings?.count {
+                    Text(count, format: .number)
+                        .monospacedDigit()
+                        .contentTransition(.numericText(value: Double(count)))
+                } else {
+                    Text(verbatim: "–")
+                }
+            } icon: {
+                Image(systemName: day.servings?.source == .override ? "person.2.fill" : "person.2")
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(day.servings?.source == .override ? AnyShapeStyle(.accentText) : AnyShapeStyle(.secondaryText))
+            .padding(.horizontal, 10)
+            .frame(minHeight: Metrics.minTapTarget)
+            .background(.quaternary.opacity(0.6), in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: "\(day.weekday) \(day.number), ") + (day.servings?.count.map { Text(L10n.mealprepServingsLabel($0)) } ?? Text(L10n.mealprepServingsUnset)))
+        .accessibilityHint(Text(L10n.mealprepServingsHint))
+    }
+
+    private var dayButton: some View {
+        Button(action: onDay) {
             VStack(spacing: 6) {
                 Text(day.weekday)
                     .font(.caption2.weight(.semibold))
@@ -121,14 +158,8 @@ private struct WeekDayCell: View {
                 }
             }
             .frame(width: 84)
-            .padding(.vertical, 10)
-            .glassCard(cornerRadius: Metrics.tightRadius, interactive: true)
-            .overlay {
-                if day.isToday {
-                    RoundedRectangle(cornerRadius: Metrics.tightRadius)
-                        .strokeBorder(theme.accent, lineWidth: 1.5)
-                }
-            }
+            .padding(.top, 10)
+            .padding(.bottom, day.plan?.recipe != nil ? 0 : 10)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

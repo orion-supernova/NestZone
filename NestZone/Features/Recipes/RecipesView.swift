@@ -12,6 +12,23 @@ public struct RecipesView: View {
     }
 
     public var body: some View {
+        screen
+            .hostedSheet(
+                item: $store.scope(state: \.destination?.compose, action: \.destination.compose)
+            ) { ComposeRecipeSheet(store: $0) }
+            .hostedSheet(
+                item: $store.scope(state: \.destination?.browser, action: \.destination.browser)
+            ) { RecipeBrowserSheet(store: $0) }
+            .navigationDestination(
+                item: $store.scope(state: \.destination?.prep, action: \.destination.prep)
+            ) { MealPrepView(store: $0) }
+            .hostedSheet(item: $store.servingsEdit) { _ in DayServingsSheet(store: store) }
+            .alert($store.scope(state: \.alert, action: \.alert))
+            .animation(Motion.spring, value: store.visible)
+    }
+
+    // Split in two so the compiler can type-check the chain.
+    private var screen: some View {
         content
             .background(Backdrop(tint: theme.accent))
             .scrollEdgeEffectStyle(.soft, for: .top)
@@ -37,20 +54,15 @@ public struct RecipesView: View {
             // After the toolbar so the search is first in the bar, the add last.
             .segmentSearchable(text: $store.searchText, prompt: Text(L10n.commonSearch))
             .task { await store.send(.task).finish() }
+            // Head counts are live only while this segment is on show; the
+            // day is the id so a new day starts the read again.
+            .segmentTask(id: store.weekAnchor) { await store.send(.watchServings).finish() }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
                 store.send(.dayMayHaveChanged)
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { store.send(.dayMayHaveChanged) }
             }
-            .hostedSheet(
-                item: $store.scope(state: \.destination?.compose, action: \.destination.compose)
-            ) { ComposeRecipeSheet(store: $0) }
-            .hostedSheet(
-                item: $store.scope(state: \.destination?.browser, action: \.destination.browser)
-            ) { RecipeBrowserSheet(store: $0) }
-            .alert($store.scope(state: \.alert, action: \.alert))
-            .animation(Motion.spring, value: store.visible)
     }
 
     /// A real `List`, so the swipe is the system's rather than a rebuild of it.
@@ -144,10 +156,9 @@ public struct RecipesView: View {
         WeekStripView(
             days: store.weekDays,
             isPro: store.pro.isPro,
-            isShopping: store.isShoppingWeek,
-            shopped: store.weekShopped,
             onDay: { store.send(.weekDayTapped($0)) },
-            onShop: { store.send(.shopWeekTapped) }
+            onServings: { store.send(.servingsTapped($0)) },
+            onList: { store.send(.weekListTapped) }
         )
         .accessibilityIdentifier("MealsWeek")
     }

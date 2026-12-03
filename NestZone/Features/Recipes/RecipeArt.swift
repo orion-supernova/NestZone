@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// What a recipe looks like before it has a photograph: a colour from the
-/// title and a glyph from the tags. With a picture address it draws that
-/// instead, and the art is what shows while it loads.
+/// What a recipe looks like: its photograph when it has one, a photo bundled
+/// with the app for the Explore recipes that came with one, and otherwise a
+/// colour card with a large food emoji. The emoji is the one the house picked,
+/// else the one the dish's name and ingredients suggest (`RecipeEmoji`).
+/// Whatever the picture, the card is what shows while it loads.
 ///
 /// The palette is a table built once; nothing here builds a gradient in a
 /// `body`. The same dish always gets the same colour, so a list does not
@@ -14,31 +16,29 @@ struct RecipeArt: View {
 
     var body: some View {
         if let url = recipe.imageURL {
-            RemoteImage(url: url, targetSize: size, persistence: .disk) { art }
+            RemoteImage(url: url, targetSize: size, persistence: .disk) { card }
+        } else if let bundled = BundledPhotos.photo(for: recipe) {
+            BundledPhotoView(asset: bundled.asset, size: size) { card }
         } else {
-            art
+            card
         }
     }
 
-    private var art: some View {
-        let look = Look.of(recipe)
-        return ZStack {
-            Rectangle().fill(look.fill)
-            Image(systemName: look.symbol)
-                .font(.system(size: 120, weight: .semibold))
-                .foregroundStyle(Look.glyph)
-                .rotationEffect(.degrees(-12))
-                .offset(x: 70, y: -20)
+    private var card: some View {
+        ZStack {
+            Rectangle().fill(Look.fill(for: recipe))
+            Text(verbatim: RecipeEmoji.of(recipe))
+                .font(.system(size: 112))
+                .rotationEffect(.degrees(-10))
+                .shadow(color: Look.emojiShadow, radius: 10, y: 6)
+                .offset(x: 78, y: -18)
         }
         .clipped()
         .accessibilityHidden(true)
     }
 
-    struct Look {
-        let fill: LinearGradient
-        let symbol: String
-
-        static let glyph = Color.white.opacity(0.28)
+    enum Look {
+        static let emojiShadow = Color.black.opacity(0.22)
 
         private static let tints: [Color] = [
             Palette.amber, Palette.hotPink, Palette.violet, Palette.cyan,
@@ -48,19 +48,10 @@ struct RecipeArt: View {
             LinearGradient(colors: [$0, $0.opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
         }
 
-        static func of(_ recipe: Recipe) -> Look {
+        static func fill(for recipe: Recipe) -> LinearGradient {
             // A stable hash: `hashValue` changes on every launch.
             let seed = recipe.title.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
-            return Look(fill: fills[seed % fills.count], symbol: symbol(for: recipe.tags))
-        }
-
-        private static func symbol(for tags: [String]) -> String {
-            let set = Set(tags.map { $0.lowercased() })
-            if set.contains("dessert") { return "birthday.cake.fill" }
-            if set.contains("breakfast") { return "cup.and.saucer.fill" }
-            if set.contains("vegan") || set.contains("vegetarian") || set.contains("healthy") { return "leaf.fill" }
-            if set.contains("snack") { return "carrot.fill" }
-            return "fork.knife"
+            return fills[seed % fills.count]
         }
     }
 }
@@ -123,6 +114,38 @@ struct RecipeOriginLabel: View {
             return String(localized: L10n.recipesOriginExplore)
         case .web:
             return recipe.sourceLabel ?? String(localized: L10n.recipesOriginWeb)
+        }
+    }
+}
+
+/// A bundled photo at the size it is drawn: the card until the thumbnail is
+/// ready (made off the main thread, cached by asset and size), then the photo.
+private struct BundledPhotoView<Placeholder: View>: View {
+    let asset: String
+    let size: CGSize
+    @ViewBuilder let placeholder: Placeholder
+
+    @Environment(\.displayScale) private var displayScale
+    @State private var image: UIImage?
+
+    private var pixels: CGSize {
+        CGSize(width: size.width * displayScale, height: size.height * displayScale)
+    }
+
+    var body: some View {
+        ZStack {
+            if let image {
+                Color.clear
+                    .overlay { Image(uiImage: image).resizable().scaledToFill() }
+                    .clipped()
+            } else {
+                placeholder
+            }
+        }
+        .accessibilityHidden(true)
+        .task(id: asset) {
+            image = BundledPhotoImages.cached(asset, pixels: pixels)
+            if image == nil { image = await BundledPhotoImages.load(asset, pixels: pixels) }
         }
     }
 }
