@@ -109,6 +109,18 @@ crons.interval(
   {},
 );
 
+// Movie rounds (polls.ts `sweepMovieRounds`): every open round's phase is
+// brought up to date, a decided one closes once its evening is over (six
+// hours after the last vote) and an untouched one after a day, its Live
+// Activities ended with it. Hourly so "the evening is over" is never more
+// than an hour late; an index range over open movie rounds only.
+crons.interval(
+  "movie rounds",
+  { hours: 1 },
+  internal.polls.sweepMovieRounds,
+  {},
+);
+
 // Household Pro, re-asked of RevenueCat near its end.
 //
 // The app refreshes its own entitlement after a purchase and on every launch,

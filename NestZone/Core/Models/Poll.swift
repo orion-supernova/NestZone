@@ -16,6 +16,18 @@ public struct Poll: Codable, Identifiable, Hashable, Sendable {
     public var genre: String?
     public var created: Timestamp?
     public var updated: Timestamp?
+    /// A movie round's phases, written by the server (backend
+    /// lib/movieRound.ts) and absent on rounds and servers older than them.
+    /// Who was in the house when the round began: anybody who joined later
+    /// does not hold it up.
+    public var startedWith: [UserID]?
+    /// Who has answered every card.
+    public var finishedIDs: [UserID]?
+    /// When everyone had. The round stays open for the evening, matches and
+    /// all, and the server closes it afterwards.
+    public var decidedAt: Timestamp?
+    /// The top film once decided; nil when nobody said yes to anything.
+    public var result: PollResult?
 
     /// What is being voted on. Not *how* the candidates were chosen — the
     /// server stores that in `genre`, and the picker's options live on
@@ -35,6 +47,10 @@ public struct Poll: Codable, Identifiable, Hashable, Sendable {
         case title
         case kind = "type"
         case status, genre, created, updated
+        case startedWith = "started_with"
+        case finishedIDs = "finished_ids"
+        case decidedAt = "decided_at"
+        case result
     }
 
     public init(from decoder: any Decoder) throws {
@@ -48,6 +64,12 @@ public struct Poll: Codable, Identifiable, Hashable, Sendable {
         genre = try c.decodeIfPresent(String.self, forKey: .genre)
         created = try c.decodeIfPresent(Timestamp.self, forKey: .created)
         updated = try c.decodeIfPresent(Timestamp.self, forKey: .updated)
+        // Optional extras: a shape this build does not understand degrades
+        // to "not known" rather than blanking the list.
+        startedWith = try? c.decodeIfPresent([UserID].self, forKey: .startedWith)
+        finishedIDs = try? c.decodeIfPresent([UserID].self, forKey: .finishedIDs)
+        decidedAt = try? c.decodeIfPresent(Timestamp.self, forKey: .decidedAt)
+        result = try? c.decodeIfPresent(PollResult.self, forKey: .result)
     }
 
     public init(
@@ -59,7 +81,11 @@ public struct Poll: Codable, Identifiable, Hashable, Sendable {
         status: Status = .active,
         genre: String? = nil,
         created: Timestamp? = nil,
-        updated: Timestamp? = nil
+        updated: Timestamp? = nil,
+        startedWith: [UserID]? = nil,
+        finishedIDs: [UserID]? = nil,
+        decidedAt: Timestamp? = nil,
+        result: PollResult? = nil
     ) {
         self.id = id
         self.homeID = homeID
@@ -70,6 +96,10 @@ public struct Poll: Codable, Identifiable, Hashable, Sendable {
         self.genre = genre
         self.created = created
         self.updated = updated
+        self.startedWith = startedWith
+        self.finishedIDs = finishedIDs
+        self.decidedAt = decidedAt
+        self.result = result
     }
 
     /// A poll accepting votes. `draft` is reserved and unused by the app.
@@ -78,6 +108,68 @@ public struct Poll: Codable, Identifiable, Hashable, Sendable {
     public func isOwned(by user: UserID?) -> Bool {
         guard let user, let ownerID else { return false }
         return ownerID == user
+    }
+
+    /// Everyone has swiped every card: the round is settled for tonight,
+    /// though still open (and its matches still on show) until it closes.
+    public var isDecided: Bool { isOpen && decidedAt != nil }
+
+    /// Where an open movie round stands for one person in the house.
+    ///
+    /// Only what the server has said: a server older than phases sends no
+    /// `finished_ids`, and the round then reads as voting, as it always did.
+    public func phase(for user: UserID?, members: [UserID]) -> RoundPhase {
+        if isDecided { return .decided(result) }
+        let finished = Set(finishedIDs ?? [])
+        guard let user, finished.contains(user) else { return .voting }
+        let began = startedWith.map(Set.init)
+        let left = members.filter { !finished.contains($0) && (began?.contains($0) ?? true) }
+        return left.isEmpty ? .voting : .waiting(left)
+    }
+
+    public enum RoundPhase: Equatable, Sendable {
+        /// This person still has cards to swipe.
+        case voting
+        /// This person is through; these people are not yet.
+        case waiting([UserID])
+        /// Everyone is through. The top film, if anybody said yes to one.
+        case decided(PollResult?)
+    }
+}
+
+/// A decided movie round's top film (`polls.result`).
+public struct PollResult: Codable, Hashable, Sendable {
+    public var externalID: String
+    public var label: String?
+    public var thumbnailURL: String?
+    /// How many said yes to it.
+    public var yes: Int
+    /// Everybody did: a match, not just the closest.
+    public var agreed: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case externalID = "external_id"
+        case label
+        case thumbnailURL = "thumbnail_url"
+        case yes, agreed
+    }
+
+    public init(externalID: String, label: String? = nil, thumbnailURL: String? = nil, yes: Int, agreed: Bool) {
+        self.externalID = externalID
+        self.label = label
+        self.thumbnailURL = thumbnailURL
+        self.yes = yes
+        self.agreed = agreed
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        externalID = try c.decode(String.self, forKey: .externalID)
+        label = try c.decodeIfPresent(String.self, forKey: .label)
+        thumbnailURL = try c.decodeIfPresent(String.self, forKey: .thumbnailURL)
+        // Convex sends numbers as doubles.
+        yes = (try? c.decode(Int.self, forKey: .yes)) ?? Int((try? c.decode(Double.self, forKey: .yes)) ?? 0)
+        agreed = (try? c.decode(Bool.self, forKey: .agreed)) ?? false
     }
 }
 

@@ -366,7 +366,8 @@
       "body": "Pull down on the Calendar to bring it up to date.",
       "highlights": [
         "Added pull down to refresh on the Calendar: it sends your calendars and reads the house's again",
-        "Fixed buying Plus from your third house saying it worked while the house stayed free"
+        "Fixed buying Plus from your third house saying it worked while the house stayed free",
+        "Fixed Movie night staying on after it was over: once everyone has swiped, the dock shows what you picked for the evening, then it goes by itself"
       ],
       "translations": [
         {
@@ -375,7 +376,8 @@
           "body": "Takvimi aşağı çekince yenileniyor.",
           "highlights": [
             "Takvimde aşağı çekerek yenileme eklendi: senin takvimlerin gidiyor, evin takvimi de yeniden yükleniyor",
-            "Üçüncü evde Plus alınca ev Plus'a geçmiyordu, düzeldi"
+            "Üçüncü evde Plus alınca ev Plus'a geçmiyordu, düzeldi",
+            "Film gecesi bittikten sonra da açık kalıyordu, düzeldi: herkes kaydırınca altta akşamın filmi çıkıyor, sonra kendiliğinden kapanıyor"
           ]
         },
         {
@@ -384,7 +386,8 @@
           "body": "Dra ner i Kalendern för att uppdatera den.",
           "highlights": [
             "Nu kan du dra ner i Kalendern för att uppdatera: dina kalendrar skickas och hemmets läses in igen",
-            "Fixat att det stod att det gick bra när du köpte Plus till ditt tredje hem, fast hemmet fortfarande var gratis"
+            "Fixat att det stod att det gick bra när du köpte Plus till ditt tredje hem, fast hemmet fortfarande var gratis",
+            "Fixat att filmkvällen låg kvar fast den var över: när alla har svept visar dockan kvällens film, sen försvinner den av sig själv"
           ]
         }
       ]

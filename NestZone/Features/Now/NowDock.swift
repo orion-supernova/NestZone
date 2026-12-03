@@ -241,8 +241,27 @@ public struct NowDock: View {
             Text(L10n.dockTonight(occurrence.title))
         case .dinnerUndecided:
             Text(L10n.dinnerEmptyTitle)
-        case .movieRound:
-            Text(L10n.dockMovieRoundTitle)
+        case let .movieRound(round):
+            switch round.phase {
+            case .voting:
+                Text(L10n.dockMovieRoundTitle)
+            case .waiting:
+                if round.waitingNames.isEmpty {
+                    Text(L10n.dockMovieRoundTitle)
+                } else {
+                    Text(L10n.dockMovieRoundWaiting(
+                        round.waitingNames.formatted(.list(type: .and).locale(L10n.locale))
+                    ))
+                }
+            case let .decided(result):
+                if let result, let title = result.label, !title.isEmpty {
+                    // "Tonight" only for a real match; otherwise the film
+                    // with the most yeses, said as such.
+                    result.agreed ? Text(L10n.dockTonight(title)) : Text(L10n.dockMovieRoundClosest(title))
+                } else {
+                    Text(L10n.dockMovieRoundNoMatch)
+                }
+            }
         case let .nextEvent(occurrence):
             Text(occurrence.title)
         case .noEvent:
@@ -268,8 +287,17 @@ public struct NowDock: View {
             Text(L10n.dockSuggestionSubtitle)
         case .dinnerUndecided:
             Text(L10n.dinnerEmptySubtitle)
-        case .movieRound:
-            Text(L10n.dockMovieRoundSubtitle)
+        case let .movieRound(round):
+            switch round.phase {
+            case .voting: Text(L10n.dockMovieRoundSubtitle)
+            case .waiting:
+                // With nobody to name the title says the round is on, so
+                // the subtitle says what to do, as while voting.
+                round.waitingNames.isEmpty
+                    ? Text(L10n.dockMovieRoundSubtitle)
+                    : Text(L10n.dockMovieRoundWaitingSubtitle)
+            case .decided: Text(L10n.dockMovieRoundDecidedSubtitle)
+            }
         case let .nextEvent(occurrence):
             Text(occurrence.start.formatted(
                 .startOfLine(Date.FormatStyle().weekday(.abbreviated).hour().minute().locale(L10n.locale))

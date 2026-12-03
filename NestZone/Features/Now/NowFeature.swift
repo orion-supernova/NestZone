@@ -89,9 +89,25 @@ public struct NowFeature: Sendable {
                 upcoming: upcoming,
                 tonight: tonight,
                 suggestion: dinnerSuggestion,
-                movieRound: movieRounds.first(where: \.isOpen),
+                movieRound: movieRoundDock,
                 setting: dockSetting
             )
+        }
+
+        /// The open movie round, and where it stands for this person. The
+        /// newest open one: a house should only ever have one, and if an
+        /// older one is left open it is the newest that people are swiping.
+        var movieRoundDock: MovieRoundDock? {
+            guard let round = movieRounds
+                .filter(\.isOpen)
+                .max(by: { Timestamp.newestFirst($1.created, $0.created) })
+            else { return nil }
+            let phase = round.phase(for: currentUserID, members: members.map(\.id))
+            var names: [String] = []
+            if case let .waiting(ids) = phase {
+                names = ids.compactMap { members[id: $0]?.displayName }
+            }
+            return MovieRoundDock(poll: round, phase: phase, waitingNames: names)
         }
     }
 
@@ -154,6 +170,7 @@ public struct NowFeature: Sendable {
     @Dependency(\.events) var eventsClient
     @Dependency(\.homes) var homesClient
     @Dependency(\.polls) var pollsClient
+    @Dependency(\.liveActivity) var liveActivity
     @Dependency(\.stats) var statsClient
     @Dependency(\.paywall) var paywall
     @Dependency(\.openURL) var openURL
@@ -252,7 +269,15 @@ public struct NowFeature: Sendable {
                 let rounds = polls.filter { $0.kind == .movie }
                 guard rounds != state.movieRounds else { return .none }
                 state.movieRounds = rounds
-                return .none
+                // A round seen closing ends its card on this phone too. The
+                // server ends it by push as well, but only when this phone's
+                // token reached it, and a card left up says "Movie night is
+                // on" for hours after it is over. Only rounds this stream has
+                // said are closed (a round closed while the app was away
+                // included): one it simply does not list yet is left be.
+                let closed = rounds.filter { !$0.isOpen }.map(\.id)
+                guard !closed.isEmpty else { return .none }
+                return .run { _ in await liveActivity.endMovieRounds(closed) }
 
             case let .statsUpdated(stats):
                 guard stats.unreadMessages != state.unreadMessages else { return .none }
@@ -430,7 +455,7 @@ public enum DockItem: Equatable, Sendable {
     case dinner(MealPlan)
     case dinnerSuggestion(EventOccurrence)
     case dinnerUndecided
-    case movieRound(Poll)
+    case movieRound(MovieRoundDock)
     /// Kept by choice (`DockMode.always`), further off than three hours.
     case nextEvent(EventOccurrence)
     /// The kept thing has nothing right now: the dock says so, and is still
@@ -460,7 +485,7 @@ public enum DockItem: Equatable, Sendable {
         upcoming: [EventOccurrence],
         tonight: MealPlan?,
         suggestion: EventOccurrence?,
-        movieRound: Poll?,
+        movieRound: MovieRoundDock?,
         setting: DockSetting = DockSetting(),
         calendar: Calendar = .current
     ) {
@@ -516,7 +541,7 @@ public enum DockItem: Equatable, Sendable {
         upcoming: [EventOccurrence],
         tonight: MealPlan?,
         suggestion: EventOccurrence?,
-        movieRound: Poll?
+        movieRound: MovieRoundDock?
     ) -> DockItem {
         switch thing {
         case .dinner:
@@ -533,5 +558,21 @@ public enum DockItem: Equatable, Sendable {
         case .movieRound:
             return movieRound.map(DockItem.movieRound) ?? .noMovieRound
         }
+    }
+}
+
+/// The open movie round as the dock draws it: still swiping, waiting on
+/// somebody, or decided (everyone is through; its top film until the round
+/// closes).
+public struct MovieRoundDock: Equatable, Sendable {
+    public var poll: Poll
+    public var phase: Poll.RoundPhase
+    /// Who the round waits for, by name, when this person is through.
+    public var waitingNames: [String]
+
+    public init(poll: Poll, phase: Poll.RoundPhase, waitingNames: [String] = []) {
+        self.poll = poll
+        self.phase = phase
+        self.waitingNames = waitingNames
     }
 }

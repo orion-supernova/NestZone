@@ -858,8 +858,30 @@ export default defineSchema({
     genre: v.optional(v.string()),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
+    // A movie round's phases (lib/movieRound.ts), all optional so old rounds
+    // and old builds are untouched. Who was in the house when it began (so a
+    // later arrival never holds it up), who has answered every card, when
+    // everyone had (`decided_at`, the round stays `active` for the evening
+    // with its matches) and its top film; `closed_at` when it closed.
+    started_with: v.optional(v.array(v.id("users"))),
+    finished_ids: v.optional(v.array(v.id("users"))),
+    decided_at: v.optional(v.number()),
+    result: v.optional(
+      v.object({
+        external_id: v.string(),
+        label: v.optional(v.string()),
+        thumbnail_url: v.optional(v.string()),
+        yes: v.number(),
+        agreed: v.boolean(),
+      }),
+    ),
+    closed_at: v.optional(v.number()),
   }).index("by_pbId", ["pbId"])
-    .index("by_home", ["home_id"]),
+    .index("by_home", ["home_id"])
+    // `polls:sweepMovieRounds`: the open movie rounds across the deployment.
+    .index("by_type_status", ["type", "status"])
+    // `polls:create` and departures: a house's open movie rounds.
+    .index("by_home_type_status", ["home_id", "type", "status"]),
 
   poll_items: defineTable({
     pbId: v.optional(v.string()),

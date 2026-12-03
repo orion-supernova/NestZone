@@ -206,11 +206,32 @@ public struct MovieNightFeature: Sendable {
                 state.history = rounds
                     .filter { !$0.isOpen }
                     .sorted { Timestamp.newestFirst($0.created, $1.created) }
-                let open = rounds.first(where: \.isOpen)
+                // The newest open round. A house should have one at a time
+                // (the server now ends the old one when a new one starts),
+                // but one left open from before used to win here as the
+                // oldest, so closing the newest brought it back.
+                let open = rounds
+                    .filter(\.isOpen)
+                    .max(by: { Timestamp.newestFirst($1.created, $0.created) })
                 let changed = open?.id != state.poll?.id
+                let previous = state.poll
                 state.poll = open
 
                 guard let open else {
+                    // The round on screen just closed (somebody ended it, or
+                    // the evening did): its result stays in front of the
+                    // person rather than the screen falling back to "start a
+                    // round". Closed rounds stay under Previous rounds.
+                    if let previous, let detail = state.detail, detail.poll.id == previous.id,
+                       state.destination == nil {
+                        var final = detail
+                        final.poll.status = .closed
+                        state.destination = .summary(PollSummaryFeature.State(
+                            homeID: state.homeID,
+                            detail: final,
+                            memberCount: state.memberCount
+                        ))
+                    }
                     state.detail = nil
                     state.deck = []
                     state.swiped = []
@@ -218,7 +239,15 @@ public struct MovieNightFeature: Sendable {
                     state.restoring = nil
                     return .cancel(id: CancelID.detail)
                 }
-                guard changed else { return .none }
+                guard changed else {
+                    // Decided, then somebody took back a last card: the round
+                    // is voting again, and its card (which went with the
+                    // result) comes back.
+                    guard previous?.isDecided == true, !open.isDecided else { return .none }
+                    return .run { [homeID = state.homeID] _ in
+                        await liveActivity.openMovieRound(homeID, open.id, open.title ?? "")
+                    }
+                }
 
                 state.swiped = []
                 state.lastSwipe = nil
@@ -228,7 +257,11 @@ public struct MovieNightFeature: Sendable {
                 return .run { [homeID = state.homeID] send in
                     // The round's card on the lock screen; the server fills in
                     // the votes.
-                    await liveActivity.openMovieRound(homeID, open.id, open.title ?? "")
+                    // Not for a decided round: its card has already switched
+                    // to the result and is on its way out.
+                    if !open.isDecided {
+                        await liveActivity.openMovieRound(homeID, open.id, open.title ?? "")
+                    }
                     for try await detail in pollsClient.detail(open.id) {
                         await send(.detailUpdated(detail))
                     }
@@ -421,6 +454,8 @@ public struct MovieNightFeature: Sendable {
                 }
 
             case .roundEnded:
+                // The result the close just put on screen stays.
+                if case .summary? = state.destination { return .none }
                 state.destination = nil
                 return .none
 
