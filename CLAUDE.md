@@ -1127,7 +1127,7 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   The `feature` strings a refusal carries: `calendar`, `finance`,
   `shoppingCategories`, `customMovieLists`, `archiveNow`,
   `eventFromElsewhere`, `expenseFromElsewhere`, `issues`, `multipleHomes`,
-  `matureContent`, `messages`. **House problems are Plus** (`issues`): every write
+  `houseSize`, `matureContent`, `messages`. **House problems are Plus** (`issues`): every write
   refuses for a free house (create, update, setStatus, assign, toggleMeToo,
   comment, uploadUrl, attachPhotos, makeChore, scheduleVisit, addParts);
   `remove`, `removeComment`, `removePhoto` and every read stay open, and
@@ -1137,7 +1137,16 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   (`multipleHomes`): `homes:create` and `homes:join` refuse a caller already
   in a home unless `userHasPro` (their own entitlement or the comp list) or,
   for a join, the house joined is Plus already. Nobody is taken out of a home
-  they are in, and leaving is free. **Mature titles are Plus**
+  they are in, and leaving is free. **A free house is for two people**
+  (`houseSize`, `FREE_HOUSE_MEMBERS`): `joinHome` (typed code and invite
+  alike) refuses a third person unless the house is Plus or the joiner's own
+  Plus has a free slot, which then covers it. A bigger house, or one whose
+  Plus lapses, keeps everyone and only stops taking people.
+  `invites:preview`'s optional `needsPlus` says it ahead, whatever
+  `PRO_ENFORCE` says, so the join card shows "this house is full" instead of
+  a Join button. Inviting stays open (the next person may bring their own
+  Plus); in a free house that already has two, the invite sheet says so and
+  offers the `houseSize` paywall. **Mature titles are Plus**
   (`matureContent`): `catalog:discover` turns `includeAdult` off for a free
   caller (judged by its optional `homeId`, or by any of the caller's homes and
   their own Plus), never refused, because old builds send it on every browse.

@@ -66,29 +66,32 @@
         "Move your Plus to another house whenever you want",
         "See which houses stay on Plus through someone else before you move it",
         "Each house shows who gives it Plus, even when it's more than one of you",
-        "Already have Plus? The app adds it to the house instead of asking you to buy it again"
+        "Already have Plus? The app adds it to the house instead of asking you to buy it again",
+        "Free houses are for two. A third person joins when the house or they have Plus, and nobody already in is taken out"
       ],
       "translations": [
         {
           "language": "tr",
-          "title": "Plus'ın hangi evlerde olacağını sen seç",
-          "body": "Plus'ın iki evde geçerli. Artık hangi iki ev olacağını sen seçiyorsun, her ev de Plus'ın kimden geldiğini gösteriyor.",
+          "title": "Plus'ın hangi evlerde açık olsun, sen seç",
+          "body": "Plus'ın iki evde açık. Artık hangi iki ev olacağını sen seçiyorsun, her evde de Plus'ın kimin sayesinde açık olduğunu görüyorsun.",
           "highlights": [
-            "Plus'ını istediğin zaman başka bir eve taşı",
-            "Taşımadan önce hangi evin başkası sayesinde Plus'ta kalacağını gör",
-            "Her ev Plus'ı kimin verdiğini gösteriyor, birden fazla kişi olsa bile",
-            "Zaten Plus'ın varsa uygulama tekrar satın aldırmıyor, eve ekliyor"
+            "Artık Plus'ını istediğin zaman başka bir eve taşıyabilirsin",
+            "Taşımadan önce hangi evin başkası sayesinde Plus'ta kalacağını görebiliyorsun",
+            "Artık her ev Plus'ın kimden geldiğini gösteriyor, birden fazla kişi olsa bile",
+            "Zaten Plus'ın varsa uygulama bir daha satın aldırmıyor, direkt eve ekliyor",
+            "Ücretsiz evler iki kişilik: üçüncü kişi, evde ya da kendisinde Plus varsa katılabiliyor. Evde olan kimse çıkarılmıyor"
           ]
         },
         {
           "language": "sv",
-          "title": "Välj vilka hem din Plus gäller",
-          "body": "Din Plus gäller två hem. Nu väljer du vilka två, och varje hem visar vems Plus det går på.",
+          "title": "Välj vilka hem ditt Plus gäller i",
+          "body": "Ditt Plus gäller i två hem. Nu bestämmer du vilka, och varje hem visar vems Plus det går på.",
           "highlights": [
-            "Flytta din Plus till ett annat hem när du vill",
-            "Se vilka hem som behåller Plus via någon annan innan du flyttar den",
-            "Varje hem visar vem som ger det Plus, även när ni är flera",
-            "Har du redan Plus? Appen lägger till den i hemmet i stället för att be dig köpa igen"
+            "Flytta ditt Plus till ett annat hem när du vill",
+            "Se vilka hem som har kvar Plus via någon annan innan du flyttar",
+            "Varje hem visar vem som står för Plus, även när ni är flera",
+            "Har du redan Plus? Då använder appen det i hemmet i stället för att be dig köpa igen",
+            "Gratishem rymmer två. En tredje person kan gå med om hemmet eller personen själv har Plus, och ingen som redan är med åker ut"
           ]
         }
       ]
@@ -108,10 +111,10 @@
         {
           "language": "tr",
           "title": "Düzeltmeler ve iyileştirmeler",
-          "body": "Takvimi aşağı çekince güncelleniyor.",
+          "body": "Takvimi aşağı çekince yenileniyor.",
           "highlights": [
-            "Takvimde aşağı çekerek yenileme eklendi: takvimlerin gönderiliyor, evinkiler de yeniden okunuyor",
-            "Üçüncü ev için Plus alınca \"oldu\" deyip evin ücretsiz kalması düzeldi"
+            "Takvimde aşağı çekerek yenileme eklendi: senin takvimlerin gidiyor, evin takvimi de yeniden yükleniyor",
+            "Üçüncü evde Plus alınca ev Plus'a geçmiyordu, düzeldi"
           ]
         },
         {
@@ -119,8 +122,8 @@
           "title": "Fixar och förbättringar",
           "body": "Dra ner i Kalendern för att uppdatera den.",
           "highlights": [
-            "Dra för att uppdatera i Kalendern: dina kalendrar skickas och husets läses om",
-            "Fixat att köp av Plus från ditt tredje hem sa att det gick bra medan hemmet förblev gratis"
+            "Nu kan du dra ner i Kalendern för att uppdatera: dina kalendrar skickas och hemmets läses in igen",
+            "Fixat att det stod att det gick bra när du köpte Plus till ditt tredje hem, fast hemmet fortfarande var gratis"
           ]
         }
       ]

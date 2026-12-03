@@ -280,7 +280,7 @@ public struct SettingsView: View {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(L10n.inviteTitle)
-                            Text(L10n.inviteSettingsHelp)
+                            Text(store.isHouseFull ? L10n.inviteFreeHouseHelp : L10n.inviteSettingsHelp)
                                 .font(.footnote)
                                 .foregroundStyle(.secondaryText)
                         }

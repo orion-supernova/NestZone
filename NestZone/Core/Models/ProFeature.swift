@@ -26,6 +26,9 @@ public enum ProFeature: String, CaseIterable, Identifiable, Sendable {
     case messages
     /// A second home, created or joined. Someone already in two keep them.
     case multipleHomes
+    /// A third person in the house. A free house is for two; the card that
+    /// joins and the invite that asks for someone both end here.
+    case houseSize
     /// Adult titles in the movie catalogue, in search and in the game.
     case matureContent
 
@@ -47,6 +50,7 @@ public enum ProFeature: String, CaseIterable, Identifiable, Sendable {
         case .issues: "wrench.adjustable.fill"
         case .messages: "bubble.left.and.bubble.right.fill"
         case .multipleHomes: "house.fill"
+        case .houseSize: "person.3.fill"
         case .matureContent: "eye.trianglebadge.exclamationmark"
         }
     }

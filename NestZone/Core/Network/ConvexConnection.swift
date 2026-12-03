@@ -448,7 +448,11 @@ public final class ConvexConnection: @unchecked Sendable {
             mapped = AppError(error)
         }
         log.error("\(name, privacy: .public) failed: \(mapped.diagnostic, privacy: .public)")
-        if presentsPaywall, case let .proRequired(feature) = mapped { PaywallBroker.shared.request(feature) }
+        // A full free house is said on the card or sheet that tried to join it:
+        // the paywall would be for the joiner's own house, not the one refused.
+        if presentsPaywall, case let .proRequired(feature) = mapped, feature != .houseSize {
+            PaywallBroker.shared.request(feature)
+        }
         return mapped
     }
 }

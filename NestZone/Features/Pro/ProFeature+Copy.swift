@@ -14,6 +14,7 @@ extension ProFeature {
         case .issues: L10n.paywallTitleIssues
         case .messages: L10n.paywallTitleMessages
         case .multipleHomes: L10n.paywallTitleMultipleHomes
+        case .houseSize: L10n.paywallTitleHouseSize
         case .matureContent: L10n.paywallTitleMatureContent
         }
     }

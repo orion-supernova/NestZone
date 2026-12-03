@@ -72,6 +72,20 @@ public struct AppFeature: Sendable {
         /// The tabs were told to close what is open for the invite card.
         var inviteClosing = false
         var inviteCleared = false
+        /// The link of a full house whose card stepped aside for the paywall
+        /// ("Get Plus myself"): it comes back when the paywall closes, to look
+        /// again now that the person may have room to bring.
+        var inviteReturn: InviteReturn?
+
+        /// A full house's link waiting on the paywall it sent the person to.
+        struct InviteReturn: Equatable {
+            var token: String
+            var since: Date
+            /// The `houseSize` paywall was seen on screen: only its closing
+            /// brings the card back, never another paywall's.
+            var shown = false
+            static let lifetime: TimeInterval = 30 * 60
+        }
         public var nameAsk = NameAskFeature.State()
         /// "Later" on the name question, for this launch only: it asks again
         /// next launch until there is a name.
@@ -189,10 +203,13 @@ public struct AppFeature: Sendable {
         case releaseCheckFinished(ReleaseCheck)
         case updatePromptOpenTapped(URL)
         case updatePromptDismissed
+        /// A beat after the paywall left, so the card is not presented in the
+        /// action that dismisses a sheet.
+        case inviteReturnReady
     }
 
     private enum CancelID {
-        case authState, currentUser, deviceToken, deviceRegistration, foreground, restore, signOutWait, purchasesIdentity, pushTaps, joinDeadline, releaseCheck
+        case authState, currentUser, deviceToken, deviceRegistration, foreground, restore, signOutWait, purchasesIdentity, pushTaps, joinDeadline, releaseCheck, inviteReturn
     }
 
     @Dependency(\.auth) var authClient
@@ -759,6 +776,42 @@ public struct AppFeature: Sendable {
                 state.invite = nil
                 return .send(.main(.paywallRequested(.multipleHomes)))
 
+            case .invite(.presented(.delegate(.getPlusTapped))):
+                state.inviteReturn = state.invite.map { .init(token: $0.token, since: now) }
+                state.invite = nil
+                return .send(.main(.paywallRequested(.houseSize)))
+
+            case .main(.paywall(.presented(.task))):
+                if state.inviteReturn != nil, state.main?.paywall?.feature == .houseSize {
+                    state.inviteReturn?.shown = true
+                }
+                return .none
+
+            // Nothing drew the paywall: there is nothing to come back from.
+            case .main(.paywallNeverShown):
+                state.inviteReturn = nil
+                return .none
+
+            // The paywall that "Get Plus myself" opened has closed, bought or
+            // not: the card asks again, and says whatever is true now.
+            case .main(.paywall(.presented(.delegate(.dismiss)))), .main(.paywall(.dismiss)):
+                guard let pending = state.inviteReturn else { return .none }
+                guard pending.shown, now.timeIntervalSince(pending.since) < State.InviteReturn.lifetime else {
+                    state.inviteReturn = nil
+                    return .none
+                }
+                return .run { send in
+                    try await clock.sleep(for: .milliseconds(450))
+                    await send(.inviteReturnReady)
+                }
+                .cancellable(id: CancelID.inviteReturn, cancelInFlight: true)
+
+            case .inviteReturnReady:
+                guard let pending = state.inviteReturn else { return .none }
+                state.inviteReturn = nil
+                state.$pendingInviteRaw.withLock { $0 = PendingInvite(token: pending.token, opened: pending.since).raw }
+                return .none
+
             case .invite(.presented(.delegate(.dismissed))):
                 state.invite = nil
                 return .none
@@ -872,6 +925,7 @@ public struct AppFeature: Sendable {
         state.proCheckedFor = nil
         state.inviteClosing = false
         state.inviteCleared = false
+        state.inviteReturn = nil
         // The next account on this phone gets the tour. A person who already
         // has a home has it silently marked seen again (`updateOnboarding`).
         if clearCache { state.$hasCompletedOnboarding.withLock { $0 = false } }
@@ -933,6 +987,7 @@ public struct AppFeature: Sendable {
             // signs in next.
             .cancel(id: CancelID.deviceRegistration),
             .cancel(id: CancelID.purchasesIdentity),
+            .cancel(id: CancelID.inviteReturn),
             // A tap waiting on a house, or on its way to the tabs, belonged to
             // the session that just ended.
             .cancel(id: PushTapCancel.delivery),

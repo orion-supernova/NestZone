@@ -52,6 +52,9 @@ struct ProPreview: View {
         case .multipleHomes:
             homeCard(L10n.proPreviewHomeFlat, current: true)
             homeCard(L10n.proPreviewHomeCabin, current: false)
+        case .houseSize:
+            housemates
+            homeCard(L10n.proPreviewHomeFlat, current: true)
         case .matureContent:
             posterGrid
         case nil:
@@ -192,6 +195,22 @@ struct ProPreview: View {
         .background(.primary.opacity(current ? 0.08 : 0.04), in: .rect(cornerRadius: Metrics.tightRadius, style: .continuous))
     }
 
+    /// Three people under one roof: the house a free plan has no room for.
+    private var housemates: some View {
+        HStack(spacing: -10) {
+            ForEach(Self.housemateTints.indices, id: \.self) { index in
+                Image(systemName: "person.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(Self.housemateTints[index], in: .circle)
+                    .overlay { Circle().strokeBorder(.background, lineWidth: 2) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityHidden(true)
+    }
+
     // MARK: Posters
 
     private func movieList(_ name: LocalizedStringResource, tiles: [Color]) -> some View {
@@ -247,6 +266,7 @@ struct ProPreview: View {
     }
 
     // Built once, never in `body`.
+    private static let housemateTints: [Color] = [Palette.hotPink, Palette.indigo, Palette.amber]
     private static let posterSetA: [Color] = [Palette.hotPink, Palette.indigo, Palette.violet]
     private static let posterSetB: [Color] = [Palette.amber, Palette.success, Palette.hotPink]
     private static let posterSetC: [Color] = [Palette.indigo, Palette.violet, Palette.hotPink, Palette.amber]

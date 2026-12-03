@@ -52,6 +52,16 @@ public struct SettingsFeature: Sendable {
         public var plusRestoreResult: PlusRestoreResult?
         @Shared(.pro) public var pro: ProStatus
 
+        /// A free house that has two people already: asking a third one in
+        /// needs Plus. False until the server has answered for this house, so
+        /// nothing locks on a guess.
+        public var isHouseFull: Bool {
+            guard pro.isLoaded, !pro.isPro, let home else { return false }
+            return max(home.members.count, members.count) >= Self.freeHouseMembers
+        }
+        /// What a house without Plus holds (`FREE_HOUSE_MEMBERS` on the server).
+        static let freeHouseMembers = 2
+
         public enum PlusRestoreResult: Equatable, Sendable { case restored, nothing }
         /// Apple has been asked again and the server is deleting the account.
         /// Draws the row as busy and stops a second deletion.
@@ -532,7 +542,9 @@ public struct SettingsFeature: Sendable {
 
             case .inviteTapped:
                 guard let home = state.home else { return .none }
-                state.destination = .invite(InviteFeature.State(homeID: home.id, homeName: home.name))
+                state.destination = .invite(InviteFeature.State(
+                    homeID: home.id, homeName: home.name, isHouseFull: state.isHouseFull
+                ))
                 return .none
 
             case .copyInviteCodeTapped:

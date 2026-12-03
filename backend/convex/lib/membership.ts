@@ -12,7 +12,7 @@ import { MutationCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { cascadeDeleteHome } from "./relations";
 import { endShare } from "./calendarShare";
-import { homeProStatus, proEnforced, proRequired, userHasPro } from "./pro";
+import { homeProStatus, houseNeedsPlus, proEnforced, proRequired, userHasPro } from "./pro";
 
 export type Departure =
   | { deletedHome: true; removed: Record<string, number> }
@@ -93,7 +93,7 @@ export async function mayAddHome(
  * Puts `user` into `home`, in this transaction: the Plus rule for a second
  * home, both sides of the membership (`homes.members` and the user's
  * `home_id` mirror), and the house's "joined" notice. Throws
- * `PRO_REQUIRED`/`multipleHomes` when the rule says no.
+ * `PRO_REQUIRED` with `multipleHomes` or `houseSize` when a rule says no.
  *
  * Joining a home you are already in changes nothing that matters and
  * announces nothing (it still touches `updated`, as `homes:join` always has).
@@ -113,6 +113,11 @@ export async function joinHome(
     !(await homeProStatus(ctx, home)).pro
   ) {
     throw proRequired("multipleHomes");
+  }
+  // A free house is for two; a third person needs the house to have Plus,
+  // or their own Plus with room to cover it.
+  if (!wasAlreadyMember && proEnforced() && (await houseNeedsPlus(ctx, user, home))) {
+    throw proRequired("houseSize");
   }
 
   const members = new Set([...(home.members ?? []), user._id]);

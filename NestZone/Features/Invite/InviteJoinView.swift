@@ -15,7 +15,9 @@ struct InviteJoinSheet: View {
                 if store.didJoin {
                     joined
                 } else if let preview = store.preview {
-                    if preview.state == .ok || preview.state == .alreadyMember {
+                    if preview.state == .ok, store.isFull {
+                        full
+                    } else if preview.state == .ok || preview.state == .alreadyMember {
                         ask(preview)
                     } else {
                         unusable(preview.state)
@@ -31,12 +33,14 @@ struct InviteJoinSheet: View {
         }
         .animation(reduceMotion ? Motion.fade : Motion.spring, value: store.didJoin)
         .animation(Motion.fade, value: store.preview?.state)
+        .animation(Motion.fade, value: store.isFull)
         .presentationDetents([.height(440)])
         .presentationBackground(.regularMaterial)
         .interactiveDismissDisabled(store.isJoining)
         .task { await store.send(.task).finish() }
         .sensoryFeedback(.success, trigger: store.didJoin) { _, joined in joined }
         .sensoryFeedback(.impact(weight: .light), trigger: store.joinTaps)
+        .sensoryFeedback(.impact(weight: .light), trigger: store.getPlusTaps)
     }
 
     private func ask(_ preview: InvitePreview) -> some View {
@@ -125,6 +129,40 @@ struct InviteJoinSheet: View {
             }
             Spacer(minLength: 0)
             PrimaryButton(L10n.inviteGotIt) { store.send(.notNowTapped) }
+        }
+    }
+
+    /// A free house is for two: nothing to join until the house, or this
+    /// person's own Plus, has room. The card never offers Join here.
+    private var full: some View {
+        VStack(spacing: Metrics.stackSpacing) {
+            Image(systemName: ProFeature.houseSize.symbol)
+                .font(.title)
+                .foregroundStyle(.accentText)
+                .frame(width: 64, height: 64)
+                .glassEffect(.regular.tint(theme.accent.opacity(0.18)), in: .circle)
+                .appear(0)
+            VStack(spacing: 6) {
+                Text(L10n.inviteHouseFullTitle)
+                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text(L10n.inviteHouseFullBody)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryText)
+                    .multilineTextAlignment(.center)
+            }
+            .appear(1)
+            Spacer(minLength: 0)
+            VStack(spacing: 10) {
+                if store.canGetPlus {
+                    PrimaryButton(L10n.inviteGetPlusMyself) { store.send(.getPlusTapped) }
+                    SecondaryButton(L10n.inviteGotIt) { store.send(.notNowTapped) }
+                } else {
+                    PrimaryButton(L10n.inviteGotIt) { store.send(.notNowTapped) }
+                }
+            }
+            .appear(2)
         }
     }
 

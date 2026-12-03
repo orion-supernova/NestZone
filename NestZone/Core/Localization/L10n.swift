@@ -12700,6 +12700,61 @@ extension L10n {
         r("invite_title", "Invite someone")
     }
 
+    /// Room for everyone
+    public static var paywallTitleHouseSize: LocalizedStringResource {
+        r("paywall_title_house_size", "Room for everyone")
+    }
+
+    /// More than two people in the house
+    public static var plusFeatureHouseSizeTitle: LocalizedStringResource {
+        r("plus_feature_house_size_title", "More than two people in the house")
+    }
+
+    /// Free houses are for two. With Plus, everyone you live with can join.
+    public static var plusFeatureHouseSizeText: LocalizedStringResource {
+        r("plus_feature_house_size_text", "Free houses are for two. With Plus, everyone you live with can join.")
+    }
+
+    /// This house is full
+    public static var inviteHouseFullTitle: LocalizedStringResource {
+        r("invite_house_full_title", "This house is full")
+    }
+
+    /// Free houses are for two. Ask someone in the house to get Plus, then try the link again.
+    public static var inviteHouseFullBody: LocalizedStringResource {
+        r("invite_house_full_body", "Free houses are for two. Ask someone in the house to get Plus, then try the link again.")
+    }
+
+    /// Get Plus myself
+    public static var inviteGetPlusMyself: LocalizedStringResource {
+        r("invite_get_plus_myself", "Get Plus myself")
+    }
+
+    /// Free houses are for two
+    public static var inviteFreeHouseHelp: LocalizedStringResource {
+        r("invite_free_house_help", "Free houses are for two")
+    }
+
+    /// This house is full. Free houses are for two; ask someone there to get Plus.
+    public static var joinHouseFull: LocalizedStringResource {
+        r("join_house_full", "This house is full. Free houses are for two; ask someone there to get Plus.")
+    }
+
+    /// Free houses are for two. The next person needs Plus: the house's or their own.
+    public static var inviteFullHouseNote: LocalizedStringResource {
+        r("invite_full_house_note", "Free houses are for two. The next person needs Plus: the house's or their own.")
+    }
+
+    /// Get Plus
+    public static var inviteGetPlus: LocalizedStringResource {
+        r("invite_get_plus", "Get Plus")
+    }
+
+    /// There's room now. Tap Join to try again.
+    public static var inviteRoomNow: LocalizedStringResource {
+        r("invite_room_now", "There's room now. Tap Join to try again.")
+    }
+
     /// Show a QR code or send a link
     public static var inviteSettingsHelp: LocalizedStringResource {
         r("invite_settings_help", "Show a QR code or send a link")

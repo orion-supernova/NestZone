@@ -59,6 +59,8 @@ extension PlusDetail {
             PlusDetailGroup(title: L10n.plusGroupHomes, details: [
                 PlusDetail(feature: .multipleHomes, symbol: "house.fill", tint: Palette.oceanBlue,
                            title: L10n.plusFeatureHomesTitle, text: L10n.plusFeatureHomesText),
+                PlusDetail(feature: .houseSize, symbol: "person.3.fill", tint: Palette.hotPink,
+                           title: L10n.plusFeatureHouseSizeTitle, text: L10n.plusFeatureHouseSizeText),
             ]),
         ]
         #if DEBUG

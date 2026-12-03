@@ -61608,6 +61608,270 @@
         }
       }
     },
+    "paywall_title_house_size": {
+      "comment": "Headline of the paywall when a third person cannot join a free house, or a free house tries to invite one.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room for everyone"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herkese yer var"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plats för alla"
+          }
+        }
+      }
+    },
+    "plus_feature_house_size_title": {
+      "comment": "Plus details row title: more than two people in a house.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More than two people in the house"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evde ikiden fazla kişi"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fler än två i hemmet"
+          }
+        }
+      }
+    },
+    "plus_feature_house_size_text": {
+      "comment": "Plus details row text, also the paywall's line for house size.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free houses are for two. With Plus, everyone you live with can join."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ücretsiz evler iki kişilik. Plus'la birlikte yaşadığın herkes katılabilir."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gratishem rymmer två personer. Med Plus får alla du bor med plats."
+          }
+        }
+      }
+    },
+    "invite_house_full_title": {
+      "comment": "Title of the invite card when the house is a free house of two and has no room.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This house is full"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu ev dolu"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det här hemmet är fullt"
+          }
+        }
+      }
+    },
+    "invite_house_full_body": {
+      "comment": "Body of the full-house invite card.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free houses are for two. Ask someone in the house to get Plus, then try the link again."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ücretsiz evler iki kişilik. Evdekilerden birine Plus almasını söyle, sonra linki tekrar aç."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gratishem rymmer två. Be någon i hemmet skaffa Plus och prova länken igen."
+          }
+        }
+      }
+    },
+    "invite_get_plus_myself": {
+      "comment": "Button on the full-house invite card: buy Plus for yourself to bring along.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get Plus myself"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus'ı ben alayım"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skaffa Plus själv"
+          }
+        }
+      }
+    },
+    "invite_free_house_help": {
+      "comment": "Line under Invite someone in Settings when a free house already has two people.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free houses are for two"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ücretsiz evler iki kişilik"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gratishem rymmer två"
+          }
+        }
+      }
+    },
+    "join_house_full": {
+      "comment": "Inline message when joining a free house of two with a typed code or link is refused.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This house is full. Free houses are for two; ask someone there to get Plus."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu ev dolu. Ücretsiz evler iki kişilik, evdekilerden biri Plus alsın."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Det här hemmet är fullt. Gratishem rymmer två, så be någon där skaffa Plus."
+          }
+        }
+      }
+    },
+    "invite_full_house_note": {
+      "comment": "Note at the top of Invite someone when a free house has two people.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free houses are for two. The next person needs Plus: the house's or their own."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ücretsiz evler iki kişilik. Sıradaki kişi için evde ya da kendisinde Plus olması lazım."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gratishem rymmer två. Nästa person behöver Plus: hemmets eller sitt eget."
+          }
+        }
+      }
+    },
+    "invite_get_plus": {
+      "comment": "Button under the full-house note in Invite someone.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get Plus"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus al"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skaffa Plus"
+          }
+        }
+      }
+    },
+    "invite_room_now": {
+      "comment": "Inline message on the invite card when room appeared after a refusal for house size.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There's room now. Tap Join to try again."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yer açıldı. Katıl'a basıp tekrar dene."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu finns det plats. Tryck på Gå med igen."
+          }
+        }
+      }
+    },
     "invite_settings_help": {
       "extractionState": "manual",
       "localizations": {
@@ -62970,7 +63234,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lägg till ditt Plus i %@"
+            "value": "Ta med ditt Plus till %@"
           }
         }
       }
@@ -62994,7 +63258,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du har redan Plus. Det gäller %lld av %lld hem, så det finns plats för det här."
+            "value": "Du har redan Plus. Just nu gäller det i %lld av %lld hem, så det finns plats för det här."
           }
         }
       }
@@ -63018,7 +63282,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lägg till Plus här"
+            "value": "Använd Plus här"
           }
         }
       }
@@ -63060,13 +63324,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus'ın şu an dolu. Plus'ın kalkacağı evi seç, yerine %@ için açılsın."
+            "value": "Plus'ın zaten iki evde açık. Hangisinden kaldıralım, sen seç; yerine %@ için açalım."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ditt Plus gäller redan så många hem det kan. Välj ett att ta bort det från, så får %@ det i stället."
+            "value": "Ditt Plus räcker inte till fler hem. Välj vilket hem det ska flyttas från, så får %@ det i stället."
           }
         }
       }
@@ -63114,7 +63378,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Behåller Plus via %@"
+            "value": "Har kvar Plus via %@"
           }
         }
       }
@@ -63138,7 +63402,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Förlorar Plus"
+            "value": "Blir utan Plus"
           }
         }
       }
@@ -63156,7 +63420,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "30 günde %1$lld taşıma hakkın kaldı (en çok %2$lld)"
+            "value": "30 günde %2$lld taşıma hakkın var, %1$lld tanesi kaldı."
           }
         },
         "sv": {
@@ -63180,7 +63444,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ günü Plus'ı yine taşıyabilirsin."
+            "value": "Plus'ı yine %@ tarihinde taşıyabilirsin."
           }
         },
         "sv": {
@@ -63210,7 +63474,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus flyttades inte. Försök igen."
+            "value": "Det gick inte att flytta Plus. Försök igen."
           }
         }
       }
@@ -63228,13 +63492,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ya da ev arkadaşlarından biri Plus alsın, ev de Plus'a geçsin."
+            "value": "Ya da evdekilerden biri bu ev için Plus alsın."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eller be någon i hemmet skaffa Plus till det här hemmet."
+            "value": "Eller be någon du bor med skaffa Plus till hemmet."
           }
         }
       }
@@ -63258,7 +63522,7 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Plus är på"
+            "value": "Plus är igång"
           }
         }
       }
@@ -63300,13 +63564,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Başka bir eve Plus ver"
+            "value": "Başka bir eve Plus aç"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Täck ett annat hem"
+            "value": "Plus i ett annat hem"
           }
         }
       }
