@@ -41,6 +41,7 @@ public struct ShoppingView: View {
             .glassListRow()
         } else {
             header
+            tripRow
             eventSections
             partSections
             mealSections
@@ -227,6 +228,52 @@ public struct ShoppingView: View {
             bottom: Metrics.stackSpacing,
             trailing: Metrics.screenPadding
         ))
+    }
+
+    /// "Going shopping" while nobody is, "Done shopping" for the person who
+    /// is, and a line naming whoever else is. In the content, not the bar: the
+    /// bar keeps its one left tool.
+    @ViewBuilder
+    private var tripRow: some View {
+        if store.myTrip != nil {
+            HStack(spacing: 12) {
+                Label { Text(L10n.shoppingTripMine).font(.subheadline.weight(.semibold)) } icon: {
+                    Image(systemName: "cart.fill").foregroundStyle(theme.accent)
+                }
+                Spacer(minLength: 8)
+                SecondaryButton(L10n.shoppingTripDone) { store.send(.doneShoppingTapped) }
+            }
+            .padding(Metrics.cardPadding)
+            .glassCard()
+            .glassListRow(insets: tripInsets)
+        } else if let other = store.otherTrip, let name = other.name {
+            Label { Text(L10n.shoppingTripOther(name)).font(.subheadline) } icon: {
+                Image(systemName: "cart").foregroundStyle(theme.accent)
+            }
+            .foregroundStyle(.secondaryText)
+            .glassListRow(insets: tripInsets)
+        } else {
+            Button { store.send(.startTripTapped) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: store.isStartingTrip ? "hourglass" : "cart")
+                        .foregroundStyle(theme.accent)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(L10n.shoppingTripStart).font(.subheadline.weight(.semibold))
+                        Text(L10n.shoppingTripHint).font(.caption).foregroundStyle(.secondaryText)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(Metrics.cardPadding)
+                .glassCard()
+            }
+            .buttonStyle(.plain)
+            .disabled(store.isStartingTrip)
+            .glassListRow(insets: tripInsets)
+        }
+    }
+
+    private var tripInsets: EdgeInsets {
+        .init(top: 0, leading: Metrics.screenPadding, bottom: Metrics.stackSpacing, trailing: Metrics.screenPadding)
     }
 
     /// Grouped by aisle, or one flat list. Remembered between visits.

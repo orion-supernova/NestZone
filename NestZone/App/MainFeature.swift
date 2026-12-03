@@ -939,6 +939,35 @@ public struct MainFeature: Sendable {
                 currentUserID: state.user?.id,
                 issueID: issueID
             ))
+        // An appliance or a recurring job. Not gated: a house that lapsed
+        // reads what it has, and the page's own controls ask for the paywall.
+        case let .asset(id):
+            screen = .assetDetail(AssetPageFeature.State(
+                homeID: state.homeID,
+                currentUserID: state.user?.id,
+                assetID: id
+            ))
+        case let .maintenance(id):
+            screen = .maintenanceDetail(MaintenancePageFeature.State(
+                homeID: state.homeID,
+                currentUserID: state.user?.id,
+                jobID: id
+            ))
+        case let .expense(id):
+            screen = .expenseDetail(ExpensePageFeature.State(
+                homeID: state.homeID,
+                currentUserID: state.user?.id,
+                expenseID: id
+            ))
+        // Money, with the request open over it.
+        case let .paymentRequest(id):
+            let effect = open(.module(.finance), from: tab, &state)
+            let house = Tab(HubModule.finance.group)
+            if case var .finance(finance)? = state[stack: house].segments[id: .finance]?.screen {
+                finance.requestToOpen = id
+                state[stack: house].segments[id: .finance]?.screen = .finance(finance)
+            }
+            return effect
         case let .recipe(recipe, duplicates):
             screen = .recipeDetail(RecipeDetailFeature.State(
                 recipe: recipe,
@@ -1015,7 +1044,7 @@ public struct MainFeature: Sendable {
         case let .module(module): Tab(module.group)
         case .taskArchive, .contributions: .lists
         case .event, .occurrence, .recipe, .movieNight, .decideDinner, .decideDinnerOn: .plans
-        case .issue, .stats: .house
+        case .issue, .stats, .expense, .paymentRequest, .asset, .maintenance: .house
         case .calendarSettings: .plans
         case .messages: .messages
         }
@@ -1057,6 +1086,14 @@ public struct MainFeature: Sendable {
             return route(&state, to: .calendar)
         case let .issue(issueID):
             return open(.issue(issueID), from: from, &state)
+        case let .asset(id):
+            return open(.asset(id), from: from, &state)
+        case let .maintenance(id):
+            return open(.maintenance(id), from: from, &state)
+        case let .expense(id):
+            return open(.expense(id), from: from, &state)
+        case let .paymentRequest(id):
+            return open(.paymentRequest(id), from: from, &state)
         case let .conversation(id):
             state.selectedTab = .messages
             return .send(.messages(.openRequested(id)))
@@ -1239,7 +1276,8 @@ extension RouteStack.Target {
     /// whole subject.
     var isSpecific: Bool {
         switch self {
-        case .event, .occurrence, .issue, .recipe: true
+        case .event, .occurrence, .issue, .recipe, .expense, .asset, .maintenance: true
+        case .paymentRequest: false
         case .module, .taskArchive, .contributions, .movieNight, .stats, .messages, .decideDinner, .decideDinnerOn, .calendarSettings: false
         }
     }

@@ -329,10 +329,20 @@ public struct Expense: Codable, Identifiable, Hashable, Sendable {
     public var createdBy: UserID?
     public var created: Timestamp?
     public var updated: Timestamp?
+    /// Several people paid: each part, summing to `amount`. Empty when
+    /// `paidBy` put it all down.
+    public var payers: [ExpensePayer] = []
+    /// The receipt's lines, when it was itemized.
+    public var items: [ExpenseItem] = []
+    /// A small copy of the first receipt photo, for the ledger row.
+    public var receiptThumbURL: String?
+    public var commentCount: Int = 0
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
-        case title, amount, currency, category, splits, note
+        case title, amount, currency, category, splits, note, payers, items
+        case receiptThumbURL = "receipt_thumb_url"
+        case commentCount = "comment_count"
         case paidBy = "paid_by"
         case splitMode = "split_mode"
         case weights
@@ -368,6 +378,12 @@ public struct Expense: Codable, Identifiable, Hashable, Sendable {
         createdBy = try c.decodeIfPresent(UserID.self, forKey: .createdBy)
         created = try c.decodeIfPresent(Timestamp.self, forKey: .created)
         updated = try c.decodeIfPresent(Timestamp.self, forKey: .updated)
+        // Wave 2's fields: each optional, and one that cannot be read degrades
+        // to "none" rather than blanking the whole ledger.
+        payers = (try? c.decodeIfPresent([ExpensePayer].self, forKey: .payers)) ?? []
+        items = (try? c.decodeIfPresent([ExpenseItem].self, forKey: .items)) ?? []
+        receiptThumbURL = try? c.decodeIfPresent(String.self, forKey: .receiptThumbURL)
+        commentCount = c.decodeNumber(forKey: .commentCount)
     }
 
     public init(
@@ -560,11 +576,14 @@ public struct Bill: Codable, Identifiable, Hashable, Sendable {
     public var splitMode: BillSplitMode?
     public var splitParticipants: [UserID]
     public var splitWeights: [ExpenseWeight]
+    /// Each payment is split by who was home in the cycle it covers (Plus).
+    public var splitByAway = false
     public var created: Timestamp?
     public var updated: Timestamp?
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
+        case splitByAway = "split_by_away"
         case title, amount, currency, category, cycle, responsible, reminders
         case anchorDay = "anchor_day"
         case splitMode = "split_mode"
@@ -598,6 +617,7 @@ public struct Bill: Codable, Identifiable, Hashable, Sendable {
         splitMode = c.decodeLenientIfPresent(BillSplitMode.self, forKey: .splitMode)
         splitParticipants = (try? c.decodeIfPresent([UserID].self, forKey: .splitParticipants)) ?? []
         splitWeights = (try? c.decodeIfPresent([ExpenseWeight].self, forKey: .splitWeights)) ?? []
+        splitByAway = (try? c.decodeIfPresent(Bool.self, forKey: .splitByAway)) ?? false
         created = try c.decodeIfPresent(Timestamp.self, forKey: .created)
         updated = try c.decodeIfPresent(Timestamp.self, forKey: .updated)
     }
@@ -1381,6 +1401,20 @@ public struct NewExpense: Equatable, Sendable {
     /// The problem this was spent fixing, when the composer was opened from
     /// one. Carried through on exactly the same terms as `eventID`.
     public var issueID: IssueID?
+    // Wave 2 (all optional on the wire, so an older server never sees them).
+    /// Several payers, parts summing to `amount`. Fewer than two means
+    /// `paidBy` paid it all.
+    public var payers: [ExpensePayer] = []
+    /// The receipt's lines. When any names people, the lines decide the split.
+    public var items: [ExpenseItem] = []
+    /// Receipt photos already uploaded: full and 320 px copy, in step.
+    public var receipts: [IssuePhotoIDs] = []
+    /// Split by who was home over these days (Plus). Sent as `mode: presence`.
+    public var presence: DayRange?
+    /// A saved split of the house (Plus); it wins over `mode`.
+    public var presetID: SplitPresetID?
+    /// The shopping items this paid for (Plus).
+    public var tripItemIDs: [ShoppingItemID] = []
 
     public init(
         homeID: HomeID,
@@ -1415,6 +1449,27 @@ public struct NewExpense: Equatable, Sendable {
     }
 }
 
+/// A run of the house's days, `YYYY-MM-DD`, both ends included.
+public struct DayRange: Equatable, Hashable, Sendable {
+    public var from: String
+    public var to: String
+
+    public init(from: String, to: String) {
+        self.from = from
+        self.to = to
+    }
+
+    public init(from: Date, to: Date) {
+        self.from = Self.text(from)
+        self.to = Self.text(to)
+    }
+
+    private static func text(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 1970, parts.month ?? 1, parts.day ?? 1)
+    }
+}
+
 public struct NewBill: Equatable, Sendable {
     public var homeID: HomeID
     public var title: String
@@ -1434,6 +1489,8 @@ public struct NewBill: Equatable, Sendable {
     public var splitMode: BillSplitMode?
     public var participants: [UserID]
     public var weights: [ExpenseWeight]
+    /// Split each payment by the days people were home (Plus).
+    public var splitByAway = false
 
     public init(
         homeID: HomeID,

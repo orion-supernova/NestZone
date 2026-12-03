@@ -57,6 +57,8 @@ public struct CalendarView: View {
                     upgrade: { store.send(.pollComposeTapped) }
                 )
 
+                billsDue
+
                 // Overlaid rather than stacked. In the lazy stack the face on its
                 // way out and the one on its way in sat one above the other for
                 // the length of the transition, so the new face arrived a whole
@@ -242,6 +244,14 @@ public struct CalendarView: View {
     /// scrubs *to*. Unlike the ledger's, this one steps forward without limit —
     /// a calendar is mostly about the future, and stopping at the current month
     /// would make it useless.
+    /// The bills read covers what is on show, at most the 92 days the server
+    /// answers for (the agenda asks four months, so it shows the first three).
+    private var billsDue: some View {
+        let window = CalendarFeature.State.window(for: store.month, mode: store.mode)
+        let limit = window.from.addingTimeInterval(91 * 86_400)
+        return BillsDueCard(homeID: store.homeID, from: window.from, to: min(window.to, limit))
+    }
+
     private var monthScrubber: some View {
         HStack(spacing: 4) {
             stepper(-1, symbol: "chevron.left", label: L10n.calendarPreviousMonth)

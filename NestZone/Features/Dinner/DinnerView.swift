@@ -15,13 +15,15 @@ struct DinnerSheet: View {
                 Backdrop(tint: theme.accent)
 
                 VStack(spacing: 0) {
-                    if let existing = store.existing {
+                    if let existing = store.existing, !showsDeck {
                         AlreadyDecidedBanner(plan: existing)
                             .padding(.horizontal, Metrics.screenPadding)
                             .padding(.bottom, Metrics.stackSpacing)
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
-                    if let eating = store.eating {
+                    // While cards are on the table the card says it, and the
+                    // deck's counter takes this strip.
+                    if let eating = store.eating, !showsDeck {
                         EatingAtHomePill(count: eating)
                             .padding(.bottom, Metrics.stackSpacing)
                             .transition(.move(edge: .top).combined(with: .opacity))
@@ -54,6 +56,9 @@ struct DinnerSheet: View {
             .animation(Motion.spring, value: store.route)
             .animation(Motion.spring, value: store.hasOpenRound)
             .animation(Motion.spring, value: store.eating)
+            // Swiping down is a gesture the deck owns as much as a sideways one;
+            // Cancel in the bar is the way out of a round.
+            .interactiveDismissDisabled(showsDeck)
             .navigationTitle(Text(navigationTitle))
             .navigationSubtitle(daySubtitle)
             .navigationBarTitleDisplayMode(.inline)
@@ -89,6 +94,11 @@ struct DinnerSheet: View {
         }
         .task { await store.send(.task).finish() }
         .alert($store.scope(state: \.alert, action: \.alert))
+    }
+
+    /// An open round with cards still to answer: the deck is the screen.
+    private var showsDeck: Bool {
+        store.hasOpenRound && !store.deck.isEmpty && store.matches.isEmpty
     }
 
     /// The day being decided, when it is not tonight.
@@ -987,114 +997,115 @@ private struct RouteCard: View {
     }
 }
 
-/// The round itself: one candidate at a time, yes or no, until the household
+/// The round itself: one dish at a time, yes or no, until the household
 /// agrees on something.
 private struct RoundView: View {
     @Bindable var store: StoreOf<DinnerFeature>
 
-    @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Bumped when the household agrees on something while you watch.
-    @State private var celebration = 0
     /// Bumped only when it was your own yes that made the match — see
     /// `matchLanded`.
     @State private var matchFeel = 0
+    /// Set once this screen has seen the round with nothing agreed. A match that
+    /// was already settled when the screen opened never sets it, so it is shown
+    /// calmly; one that lands in front of you does the whole moment.
+    @State private var armed = false
     @State private var lastYes: YesVote?
 
+    private static let deckStyle = DeckStyle(
+        yesStamp: L10n.dinnerStampYes,
+        noStamp: L10n.dinnerStampNo,
+        yesLabel: L10n.dinnerWouldEat,
+        noLabel: L10n.movienightPass,
+        yesSymbol: "heart.fill",
+        positionLabel: { L10n.dinnerPositionLabel($0, $1) }
+    )
+
     var body: some View {
-        VStack(spacing: Metrics.sectionSpacing) {
+        Group {
             if let match = store.matches.first {
-                matchCard(match)
+                matchView(match)
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
-            } else if let candidate = store.deck.first {
-                ballotCard(candidate)
-                    .id(candidate.id)
-                    .transition(.asymmetric(
-                        insertion: .scale(scale: 0.94).combined(with: .opacity),
-                        removal: .push(from: .trailing).combined(with: .opacity)
-                    ))
-                voteButtons(candidate)
+            } else if !store.deck.isEmpty {
+                deck
             } else {
                 waiting
             }
         }
-        .padding(Metrics.screenPadding)
-        .frame(maxHeight: .infinity)
-        .animation(Motion.spring, value: store.deck.first?.id)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(Motion.celebrate, value: store.matches.first?.id)
-        // On the round rather than the card, which arrives in the same breath
-        // as the burst and would otherwise have to catch it on its way in.
-        .overlay { ConfettiBurst(trigger: celebration) }
-        .sensoryFeedback(.success, trigger: matchFeel)
-        .onChange(of: MatchWatch(isLoaded: store.detail != nil, match: store.matches.first?.id)) {
+        // Not `.success`: the card that completed the match has just given one.
+        .sensoryFeedback(.impact(weight: .heavy), trigger: matchFeel)
+        .onChange(of: MatchWatch(isLoaded: store.detail != nil, match: store.matches.first?.id), initial: true) {
+            if $1.isLoaded, $1.match == nil { armed = true }
             matchLanded(from: $0, to: $1)
         }
     }
 
-    /// The moment the household agrees.
+    private var deck: some View {
+        SwipeDeck(
+            items: store.deck,
+            position: store.position,
+            total: store.roundSize,
+            canUndo: store.canUndo,
+            style: Self.deckStyle,
+            aspect: 1.3,
+            summary: { $0.displayTitle },
+            tint: { candidate, pixels in
+                await DinnerDeckLook.tint(for: candidate, recipe: recipe(for: candidate), pixels: pixels)
+            },
+            card: { candidate, size in
+                DinnerDeckCard(candidate: candidate, recipe: recipe(for: candidate), eating: store.eating, size: size)
+            },
+            onSwipe: { candidate, isYes in
+                if isYes { lastYes = YesVote(candidate: candidate.id, at: .now) }
+                store.send(.voted(candidate, isYes: isYes))
+            },
+            onUndo: { store.send(.undoTapped) }
+        )
+    }
+
+    /// The recipe behind a candidate, from the house's own or the bundled ones.
+    private func recipe(for candidate: DinnerCandidate) -> Recipe? {
+        guard candidate.kind == .recipe else { return nil }
+        let id = RecipeID(candidate.value)
+        return store.recipes[id: id] ?? store.samples[id: id]
+    }
+
+    /// The haptic of the moment the household agrees.
     ///
     /// Only a match that lands while the round is on screen: opening the sheet
     /// on one somebody else settled an hour ago is not the moment, and the
-    /// round's first delivery is not either. The burst is for everyone
-    /// watching; the haptic is only for the person whose yes did it — a match
-    /// is always someone's vote arriving over the wire, and a phone that buzzes
-    /// for somebody else's tap is a phone that buzzes in a pocket.
+    /// round's first delivery is not either (`armed` keeps the reveal's flight
+    /// and confetti for the same case). The haptic is only for the person whose
+    /// yes did it — a match is always someone's vote arriving over the wire,
+    /// and a phone that buzzes for somebody else's tap is a phone that buzzes
+    /// in a pocket.
     private func matchLanded(from old: MatchWatch, to new: MatchWatch) {
         guard old.isLoaded, old.match == nil, let match = new.match else { return }
-        celebration += 1
         // Your yes, echoed back within a breath, completed it.
         if let lastYes, lastYes.candidate == match, Date.now.timeIntervalSince(lastYes.at) < 2 {
             matchFeel += 1
         }
     }
 
-    private func ballotCard(_ candidate: DinnerCandidate) -> some View {
-        VStack(spacing: 14) {
-            Text(L10n.dinnerRoundTitle)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.accentText)
-            Text(candidate.label)
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .minimumScaleFactor(0.7)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(28)
-        .glassCard()
-    }
-
-    private func voteButtons(_ candidate: DinnerCandidate) -> some View {
-        HStack(spacing: 16) {
-            VoteButton(symbol: "hand.thumbsdown.fill", tint: Palette.textSecondary, nodsUp: false) {
-                store.send(.voted(candidate, isYes: false))
+    /// What the house is eating, landing in the middle, and the one way on: it
+    /// is set for the day, which is where cooking or ordering starts.
+    private func matchView(_ candidate: DinnerCandidate) -> some View {
+        let size = CGSize(width: 240, height: 240)
+        return MatchReveal(
+            art: DinnerDeckArt(candidate: candidate, recipe: recipe(for: candidate), size: size),
+            artSize: size,
+            title: candidate.displayTitle,
+            hint: L10n.deckMatchDinnerHint,
+            celebrates: armed,
+            actions: {
+                PrimaryButton(L10n.dinnerSetButton, symbol: "checkmark", isLoading: store.isSaving) {
+                    store.send(.matchAccepted(candidate))
+                }
             }
-            VoteButton(symbol: "hand.thumbsup.fill", tint: Palette.success, nodsUp: true) {
-                lastYes = YesVote(candidate: candidate.id, at: .now)
-                store.send(.voted(candidate, isYes: true))
-            }
-        }
-    }
-
-    private func matchCard(_ candidate: DinnerCandidate) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: "party.popper.fill")
-                .font(.system(size: 44))
-                .foregroundStyle(.accentText)
-                .bounces()
-
-            Text(candidate.label)
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .multilineTextAlignment(.center)
-
-            PrimaryButton(L10n.dinnerSetButton, symbol: "checkmark", isLoading: store.isSaving) {
-                store.send(.matchAccepted(candidate))
-            }
-        }
-        .padding(28)
-        .frame(maxWidth: .infinity)
-        .glassCard()
+        )
     }
 
     /// Everyone else is still voting.
@@ -1116,49 +1127,6 @@ private struct RoundView: View {
                 store.send(.endRoundTapped)
             }
             .padding(.top, 8)
-        }
-    }
-}
-
-private struct VoteButton: View {
-    let symbol: String
-    let tint: Color
-    /// Which way the thumb nods when it is pressed: up for yes, down for no.
-    let nodsUp: Bool
-    let action: () -> Void
-
-    /// Your own taps. The haptic used to key on `symbol`, which never changes,
-    /// so it never fired.
-    @State private var taps = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            glyph
-                .frame(width: 76, height: 56)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.pressableQuiet)
-        .glassCard(cornerRadius: Metrics.tightRadius)
-        .sensoryFeedback(.impact(weight: .light), trigger: taps)
-    }
-
-    /// Two branches rather than a stored effect: naming the effect's type would
-    /// mean importing `Symbols` for the sake of one parameter.
-    @ViewBuilder
-    private var glyph: some View {
-        let thumb = Image(systemName: symbol)
-            .font(.title2)
-            .foregroundStyle(tint)
-        // Silent under Reduce Motion: the counter it watches stops moving.
-        let nods = reduceMotion ? 0 : taps
-        if nodsUp {
-            thumb.symbolEffect(.bounce.up, options: .nonRepeating, value: nods)
-        } else {
-            thumb.symbolEffect(.bounce.down, options: .nonRepeating, value: nods)
         }
     }
 }

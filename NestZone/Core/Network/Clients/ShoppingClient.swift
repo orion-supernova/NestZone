@@ -23,6 +23,13 @@ public struct ShoppingClient: Sendable {
     /// had optimistically dropped the group watched it come back and then
     /// disappear a row at a time.
     public var removeMany: @Sendable ([ShoppingItemID]) async throws -> Void
+    /// Who is out shopping for the house right now. Live.
+    public var trips: @Sendable (HomeID) -> AsyncThrowingStream<[ShoppingTrip], any Error> = { _ in .never }
+    /// "I'm going shopping": the server tells the house and keeps the trip's
+    /// Live Activity up to date. Idempotent for the same person.
+    public var startTrip: @Sendable (HomeID) async throws -> ShoppingTripStart
+    /// Back home. Ends the trip and its Live Activity everywhere.
+    public var endTrip: @Sendable (_ tripID: String) async throws -> Void
 }
 
 public struct NewShoppingItem: Equatable, Sendable {
@@ -148,6 +155,19 @@ extension ShoppingClient: DependencyKey {
                 // element, the same way `createFromRecipe` widens its names.
                 args: ["ids": ids.map { $0 as ConvexEncodable? }]
             )
+        },
+        trips: { homeID in
+            ConvexConnection.shared.subscribe(
+                to: "shopping:trips", args: ["homeId": homeID], as: [ShoppingTrip].self
+            )
+        },
+        startTrip: { homeID in
+            try await ConvexConnection.shared.mutate(
+                "shopping:startTrip", args: ["homeId": homeID], as: ShoppingTripStart.self
+            )
+        },
+        endTrip: { tripID in
+            try await ConvexConnection.shared.mutate("shopping:endTrip", args: ["tripId": tripID])
         }
     )
 

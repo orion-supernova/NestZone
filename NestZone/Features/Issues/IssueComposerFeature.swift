@@ -48,6 +48,13 @@ public struct IssueComposerFeature: Sendable {
         @Shared(.householdCurrency) public var householdCurrency: String?
         public var currency: String = CurrencyDefaults.preferred
 
+        /// The appliance it is about and the contact who will fix it, both
+        /// optional, both from the Home records.
+        public var assetID: AssetID?
+        public var contactID: ContactID?
+        public var assets: [HomeAsset] = []
+        public var contacts: [HomeContact] = []
+
         public var vendorName = ""
         public var vendorPhone = ""
         public var vendorURL = ""
@@ -108,6 +115,8 @@ public struct IssueComposerFeature: Sendable {
                     estimateText = Money.editableText(estimate, currency: currency)
                 }
                 vendorName = editing.vendorName ?? ""
+                assetID = editing.assetID
+                contactID = editing.contactID
                 vendorPhone = editing.vendorPhone ?? ""
                 vendorURL = editing.vendorURL ?? ""
                 if let warranty = editing.warrantyUntil {
@@ -178,7 +187,9 @@ public struct IssueComposerFeature: Sendable {
                 vendorName: vendorName,
                 vendorPhone: vendorPhone,
                 vendorURL: vendorURL,
-                warrantyUntil: hasWarranty ? warrantyUntil : nil
+                warrantyUntil: hasWarranty ? warrantyUntil : nil,
+                assetID: assetID,
+                contactID: contactID
             )
         }
 
@@ -198,12 +209,19 @@ public struct IssueComposerFeature: Sendable {
                 vendorName: vendorName,
                 vendorPhone: vendorPhone,
                 vendorURL: vendorURL,
-                warrantyUntil: .some(hasWarranty ? warrantyUntil : nil)
+                warrantyUntil: .some(hasWarranty ? warrantyUntil : nil),
+                assetID: .some(assetID),
+                contactID: .some(contactID)
             )
         }
     }
 
     public enum Action: BindableAction {
+        case task
+        case assetsUpdated([HomeAsset])
+        case contactsUpdated([HomeContact])
+        case assetTapped(AssetID?)
+        case contactTapped(ContactID?)
         case submitTapped
         /// Images straight from the picker, before re-encoding.
         case photosPicked([Data])
@@ -226,8 +244,10 @@ public struct IssueComposerFeature: Sendable {
     }
 
     @Dependency(\.issues) var issuesClient
+    @Dependency(\.records) var records
     @Dependency(\.dismiss) var dismiss
     @Dependency(\.paywall) var paywall
+    private enum CancelID { case assets, contacts }
     /// Problems are Plus. A free house cannot reach this sheet from the
     /// screens; this is the net under them.
     @Shared(.pro) var pro: ProStatus
@@ -242,6 +262,35 @@ public struct IssueComposerFeature: Sendable {
                 return .run { _ in paywall.request(.issues) }
             }
             switch action {
+            case .task:
+                let homeID = state.homeID
+                return .merge(
+                    .run { send in
+                        for try await rows in records.assets(homeID) { await send(.assetsUpdated(rows)) }
+                    } catch: { _, _ in }
+                    .cancellable(id: CancelID.assets, cancelInFlight: true),
+                    .run { send in
+                        for try await rows in records.contacts(homeID) { await send(.contactsUpdated(rows)) }
+                    } catch: { _, _ in }
+                    .cancellable(id: CancelID.contacts, cancelInFlight: true)
+                )
+
+            case let .assetsUpdated(rows):
+                if rows != state.assets { state.assets = rows }
+                return .none
+
+            case let .contactsUpdated(rows):
+                if rows != state.contacts { state.contacts = rows }
+                return .none
+
+            case let .assetTapped(id):
+                state.assetID = state.assetID == id ? nil : id
+                return .none
+
+            case let .contactTapped(id):
+                state.contactID = state.contactID == id ? nil : id
+                return .none
+
             case .submitTapped:
                 guard state.canSubmit else {
                     state.shakes += 1

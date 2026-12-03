@@ -259,6 +259,31 @@ public enum L10n {
         r("shopping_item_deleted", "Deleted “\(a0)”")
     }
 
+    /// Going shopping
+    public static var shoppingTripStart: LocalizedStringResource {
+        r("shopping_trip_start", "Going shopping")
+    }
+
+    /// Done shopping
+    public static var shoppingTripDone: LocalizedStringResource {
+        r("shopping_trip_done", "Done shopping")
+    }
+
+    /// You're out shopping
+    public static var shoppingTripMine: LocalizedStringResource {
+        r("shopping_trip_mine", "You're out shopping")
+    }
+
+    /// Your Lock Screen follows the list
+    public static var shoppingTripHint: LocalizedStringResource {
+        r("shopping_trip_hint", "Your Lock Screen follows the list")
+    }
+
+    /// %@ is out shopping
+    public static func shoppingTripOther(_ a0: String) -> LocalizedStringResource {
+        r("shopping_trip_other", "\(a0) is out shopping")
+    }
+
     /// Back
     public static var commonBack: LocalizedStringResource {
         r("common_back", "Back")
@@ -13210,6 +13235,21 @@ extension L10n {
         r("notif_digest_footer", "Sunday evening: a short look at the week ahead. Part of Plus.")
     }
 
+    /// Someone's out shopping
+    public static var notifTopicShoppingTrip: LocalizedStringResource {
+        r("notif_topic_shopping_trip", "Someone's out shopping")
+    }
+
+    /// Tonight on your Lock Screen
+    public static var notifTopicTonightLive: LocalizedStringResource {
+        r("notif_topic_tonight_live", "Tonight on your Lock Screen")
+    }
+
+    /// Shopping trips, movie nights and tonight's plan can also show as Live Activities on your Lock Screen. You can switch them off in the Settings app.
+    public static var notifLiveFooter: LocalizedStringResource {
+        r("notif_live_footer", "Shopping trips, movie nights and tonight's plan can also show as Live Activities on your Lock Screen. You can switch them off in the Settings app.")
+    }
+
     /// Planning the week is part of Plus
     public static var paywallTitleMealPlanning: LocalizedStringResource {
         r("paywall_title_meal_planning", "Planning the week is part of Plus")
@@ -13515,5 +13555,62 @@ extension L10n {
     /// Browse recipe sites in the app and add a recipe to your cookbook with one tap.
     public static var plusFeatureRecipeImportText: LocalizedStringResource {
         r("plus_feature_recipe_import_text", "Browse recipe sites in the app and add a recipe to your cookbook with one tap.")
+    }
+
+    // MARK: Swipe deck (Movie night and dinner)
+
+    /// %1$lld of %2$lld
+    public static func deckPosition(_ a0: Int, _ a1: Int) -> LocalizedStringResource {
+        r("deck_position", "\(a0) of \(a1)")
+    }
+
+    /// YES
+    public static var movienightStampYes: LocalizedStringResource {
+        r("movienight_stamp_yes", "YES")
+    }
+
+    /// NOPE
+    public static var movienightStampNo: LocalizedStringResource {
+        r("movienight_stamp_no", "NOPE")
+    }
+
+    /// YUM
+    public static var dinnerStampYes: LocalizedStringResource {
+        r("dinner_stamp_yes", "YUM")
+    }
+
+    /// NAH
+    public static var dinnerStampNo: LocalizedStringResource {
+        r("dinner_stamp_no", "NAH")
+    }
+
+    /// Would eat
+    public static var dinnerWouldEat: LocalizedStringResource {
+        r("dinner_would_eat", "Would eat")
+    }
+
+    /// Dish %1$lld of %2$lld
+    public static func dinnerPositionLabel(_ a0: Int, _ a1: Int) -> LocalizedStringResource {
+        r("dinner_position_label", "Dish \(a0) of \(a1)")
+    }
+
+    /// It's a match!
+    public static var deckMatchTitle: LocalizedStringResource {
+        r("deck_match_title", "It's a match!")
+    }
+
+    /// Keep swiping
+    public static var deckMatchKeepSwiping: LocalizedStringResource {
+        r("deck_match_keep_swiping", "Keep swiping")
+    }
+
+    /// See the film
+    public static var deckMatchOpenFilm: LocalizedStringResource {
+        r("deck_match_open_film", "See the film")
+    }
+
+    /// Everyone's up for it.
+    public static var deckMatchDinnerHint: LocalizedStringResource {
+        r("deck_match_dinner_hint", "Everyone's up for it.")
     }
 }

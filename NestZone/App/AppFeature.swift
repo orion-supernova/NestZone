@@ -209,7 +209,7 @@ public struct AppFeature: Sendable {
     }
 
     private enum CancelID {
-        case authState, currentUser, deviceToken, deviceRegistration, foreground, restore, signOutWait, purchasesIdentity, pushTaps, joinDeadline, releaseCheck, inviteReturn
+        case authState, currentUser, deviceToken, deviceRegistration, liveActivity, foreground, restore, signOutWait, purchasesIdentity, pushTaps, joinDeadline, releaseCheck, inviteReturn
     }
 
     @Dependency(\.auth) var authClient
@@ -217,6 +217,7 @@ public struct AppFeature: Sendable {
     @Dependency(\.date.now) var now
     @Dependency(\.push) var push
     @Dependency(\.devices) var devices
+    @Dependency(\.liveActivity) var liveActivity
     @Dependency(\.purchases) var purchases
     @Dependency(\.pro) var proClient
     @Dependency(\.calendarMirror) var calendarMirror
@@ -378,6 +379,11 @@ public struct AppFeature: Sendable {
                         // agreed to notifications. Registering does not prompt,
                         // but there is no point holding a token we cannot use.
                         listenForDeviceToken(onlyIfAlreadyAuthorized: true),
+
+                        // The tokens the server's Live Activities (shopping
+                        // trip, movie night, Tonight) are pushed through.
+                        .run { _ in await liveActivity.observe() }
+                            .cancellable(id: CancelID.liveActivity, cancelInFlight: true),
 
                         // A sign-out was parked on this restore (see
                         // `provisionalSignOutExpired`) and goes now, with the
@@ -731,6 +737,8 @@ public struct AppFeature: Sendable {
                 )
 
             case let .inviteLinkOpened(url):
+                // A tap on a Live Activity goes where the same news would.
+                if let tap = PushTap(liveURL: url) { return .send(.pushTapped(tap)) }
                 guard let token = InviteLink.token(from: url) else { return .none }
                 let pending = PendingInvite(token: token, opened: now)
                 state.$pendingInviteRaw.withLock { $0 = pending.raw }
@@ -986,6 +994,10 @@ public struct AppFeature: Sendable {
             // authorise as nobody, and the token belongs to whoever
             // signs in next.
             .cancel(id: CancelID.deviceRegistration),
+            .cancel(id: CancelID.liveActivity),
+            // Cards and tokens go whichever way the session ended (sign-out,
+            // a refused refresh, a deleted account); best effort.
+            .run { _ in await liveActivity.signedOut() },
             .cancel(id: CancelID.purchasesIdentity),
             .cancel(id: CancelID.inviteReturn),
             // A tap waiting on a house, or on its way to the tabs, belonged to

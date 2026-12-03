@@ -10,6 +10,12 @@ public enum ReportKind: String, Codable, Sendable {
     case calendarItem
     /// A picture on a problem's comment; the report also names the comment.
     case issueCommentPhoto
+    /// A receipt photo on an expense; the report also names the expense.
+    case expenseReceipt
+    /// A comment on an expense; the report also names the expense.
+    case expenseComment
+    /// A photo on an appliance; the report also names the appliance.
+    case assetPhoto
 }
 
 /// The reasons the report sheet offers, in the order it lists them.
@@ -38,14 +44,20 @@ public struct ReportSubject: Equatable, Sendable {
     public var issueID: IssueID?
     public var homeID: HomeID?
     public var commentID: IssueEntryID?
+    public var expenseID: ExpenseID?
+    public var assetID: AssetID?
 
     public init(
         kind: ReportKind,
         targetID: String,
         issueID: IssueID? = nil,
         homeID: HomeID? = nil,
-        commentID: IssueEntryID? = nil
+        commentID: IssueEntryID? = nil,
+        expenseID: ExpenseID? = nil,
+        assetID: AssetID? = nil
     ) {
+        self.assetID = assetID
+        self.expenseID = expenseID
         self.kind = kind
         self.targetID = targetID
         self.issueID = issueID

@@ -73,14 +73,18 @@ public struct VisitBooking: Equatable, Sendable {
     public var location: String?
     /// Whole minutes before to nudge the household.
     public var reminders: [Int]
+    /// Who is coming, from the contacts book.
+    public var contactID: ContactID?
 
     public init(
         startsAt: Date,
         endsAt: Date,
         title: String? = nil,
         location: String? = nil,
-        reminders: [Int] = [60]
+        reminders: [Int] = [60],
+        contactID: ContactID? = nil
     ) {
+        self.contactID = contactID
         self.startsAt = startsAt
         self.endsAt = endsAt
         self.title = title
@@ -146,6 +150,8 @@ extension IssuesClient: DependencyKey {
                 args["vendorUrl"] = link
             }
             if let warranty = new.warrantyUntil { args["warrantyUntil"] = warranty.convexMillis }
+            if let asset = new.assetID { args["assetId"] = asset }
+            if let contact = new.contactID { args["contactId"] = contact }
             if !new.photos.isEmpty {
                 // `[String]` is not `ConvexEncodable` — only `[ConvexEncodable?]`
                 // is — so the array has to be widened element by element.
@@ -238,6 +244,7 @@ extension IssuesClient: DependencyKey {
                !place.isEmpty {
                 args["location"] = place
             }
+            if let contact = booking.contactID { args["contactId"] = contact }
             let result = try await ConvexConnection.shared.mutate(
                 "issues:scheduleVisit", args: args, as: ScheduledVisit.self
             )
@@ -324,6 +331,15 @@ extension IssueEdit {
         if let vendorPhone { args["vendorPhone"] = vendorPhone }
         if let vendorURL { args["vendorUrl"] = vendorURL }
         if let warrantyUntil { args["warrantyUntil"] = warrantyUntil?.convexMillis }
+        // `null` detaches; the inner optional is the value.
+        if let assetID {
+            let value: ConvexEncodable? = assetID
+            args.updateValue(value, forKey: "assetId")
+        }
+        if let contactID {
+            let value: ConvexEncodable? = contactID
+            args.updateValue(value, forKey: "contactId")
+        }
         return args
     }
 }

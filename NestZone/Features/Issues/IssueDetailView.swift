@@ -63,7 +63,12 @@ public struct IssueDetailView: View {
 
                 planCard.appear(4)
 
-                if issue.vendorName != nil || issue.vendorPhone != nil {
+                if let asset = store.detail?.asset {
+                    assetCard(asset).appear(5)
+                }
+                if let contact = store.detail?.contact?.asContact {
+                    contactCard(contact).appear(5)
+                } else if issue.vendorName != nil || issue.vendorPhone != nil {
                     vendorCard.appear(5)
                 }
                 if !store.previously.isEmpty {
@@ -170,6 +175,8 @@ public struct IssueDetailView: View {
         .hostedSheet(item: $store.visitDraft) { presented in
             VisitSheet(
                 draft: $store.visitDraft.holding(presented),
+                contacts: store.contacts,
+                onPickContact: { store.send(.visitContactTapped($0)) },
                 onConfirm: { store.send(.visitConfirmed) },
                 onCancel: { store.send(.binding(.set(\.visitDraft, nil))) }
             )
@@ -597,6 +604,70 @@ public struct IssueDetailView: View {
         .padding(.horizontal, Metrics.screenPadding)
     }
 
+    // MARK: - The appliance and the contact it names
+
+    private func assetCard(_ asset: IssueAssetLink) -> some View {
+        Button { store.send(.openAssetTapped) } label: {
+            GlassCard(padding: 16) {
+                HStack(spacing: 12) {
+                    Image(systemName: asset.kind.symbol)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.accentText)
+                        .frame(width: 38, height: 38)
+                        .background(theme.accent.opacity(0.14), in: .circle)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(asset.name).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                        HStack(spacing: 6) {
+                            Text(asset.kind.title).font(.caption).foregroundStyle(.secondaryText)
+                            WarrantyChip(until: asset.warrantyUntil)
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(Palette.accessory)
+                }
+            }
+        }
+        .buttonStyle(.pressable)
+        .padding(.horizontal, Metrics.screenPadding)
+    }
+
+    private func contactCard(_ contact: HomeContact) -> some View {
+        GlassCard(padding: 16) {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(L10n.issuesVendorTitle, symbol: contact.role.symbol)
+                HStack(spacing: 8) {
+                    Text(contact.name).font(.subheadline.weight(.medium))
+                    if contact.rating != nil { StarRating(rating: contact.rating) }
+                }
+                HStack(spacing: 10) {
+                    reachButton(L10n.recReachCall, "phone.fill", contact.callURL, prominent: true)
+                    reachButton(L10n.recReachMessage, "message.fill", contact.messageURL)
+                    reachButton(L10n.recReachEmail, "envelope.fill", contact.mailURL)
+                }
+            }
+        }
+        .padding(.horizontal, Metrics.screenPadding)
+    }
+
+    @ViewBuilder
+    private func reachButton(
+        _ title: LocalizedStringResource, _ symbol: String, _ url: URL?, prominent: Bool = false
+    ) -> some View {
+        if let url {
+            Button { openURL(url) } label: {
+                Label { Text(title) } icon: { Image(systemName: symbol) }
+                    .font(.subheadline.weight(.medium))
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 38)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.glass)
+        }
+    }
+
     // MARK: - Last time
 
     /// What happened the last time this exact thing went.
@@ -815,6 +886,12 @@ public struct IssueDetailView: View {
 
                 Divider()
             }
+            if issue.isOpen {
+                Button { store.send(.shareTapped) } label: {
+                    Label { Text(L10n.recShareWithLandlord) } icon: { Image(systemName: "link") }
+                }
+            }
+            Divider()
             Button(role: .destructive) { store.send(.deleteTapped) } label: {
                 Label { Text(L10n.commonDelete) } icon: { Image(systemName: "trash") }
             }

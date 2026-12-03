@@ -1078,7 +1078,14 @@ struct EventDetailSheet: View {
     @ViewBuilder
     private func planCard(_ section: PlanSection) -> some View {
         switch section {
-        case .budget: budgetCard
+        case .budget:
+            VStack(spacing: Metrics.stackSpacing) {
+                budgetCard
+                EventMoneyCard(
+                    eventID: store.occurrence.eventID, members: store.members,
+                    currentUserID: store.currentUserID
+                )
+            }
         case .shopping: shoppingCard
         case .menu: menuCard
         case .tickets:

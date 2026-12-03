@@ -15,6 +15,9 @@ struct SettleUpSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Dependency(\.moneyPlus) private var moneyPlus
+    /// The transfer a request for money is being written for.
+    @State private var requesting: Transfer?
 
     /// Cards arrive and leave by fading under Reduce Motion, with no scale.
     private var cardTransition: AnyTransition {
@@ -69,7 +72,8 @@ struct SettleUpSheet: View {
                                 payer: store.state.name(for: transfer.from),
                                 nudge: store.nudges[transfer.id],
                                 onNudge: { store.send(.nudgeTapped(transfer)) },
-                                onReceived: { store.send(.markReceivedTapped(transfer)) }
+                                onReceived: { store.send(.markReceivedTapped(transfer)) },
+                                onRequest: { requesting = transfer }
                             )
                             .transition(cardTransition)
                         }
@@ -111,6 +115,16 @@ struct SettleUpSheet: View {
                 }
             }
             .task { await store.send(.task).finish() }
+            .sheet(item: $requesting) { transfer in
+                AmountEntrySheet(
+                    title: L10n.mpRequestMoney, currency: store.currency,
+                    initialAmount: transfer.amount, askNote: true, confirm: L10n.mpSend
+                ) { amount, note in
+                    try await moneyPlus.requestPayment(
+                        store.homeID, transfer.from, amount, store.currency, note
+                    )
+                }
+            }
             // Felt on the person's own taps only: a payment somebody else
             // records arrives silently.
             .sensoryFeedback(.success, trigger: store.paidTaps)
@@ -298,6 +312,7 @@ private struct OwedCard: View {
     let nudge: SettleUpFeature.Nudge?
     let onNudge: () -> Void
     let onReceived: () -> Void
+    let onRequest: () -> Void
 
     var body: some View {
         GlassCard {
@@ -320,6 +335,14 @@ private struct OwedCard: View {
                     }
                     .buttonStyle(.glass)
                 }
+
+                Button(action: onRequest) {
+                    Label { Text(L10n.mpRequestMoney) } icon: { Image(systemName: "paperplane") }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.glass)
             }
         }
     }

@@ -64,6 +64,10 @@ public enum NotificationTopic: String, CaseIterable, Identifiable, Sendable {
     case tasksDone = "tasks.done"
     case shoppingAdded = "shopping.added"
     case shoppingBought = "shopping.bought"
+    /// "<name> is shopping", when a housemate starts a trip.
+    case shoppingTrip = "shopping.trip"
+    /// Tonight on the Lock Screen, started by the server at 16:00.
+    case tonightLive = "tonight.live"
     case notes
     case calendarEvents = "calendar.events"
     case calendarRSVP = "calendar.rsvp"
@@ -99,6 +103,8 @@ public enum NotificationTopic: String, CaseIterable, Identifiable, Sendable {
         // No push is sent for these two today; the keys stay so a stored
         // choice survives if the server starts.
         case .shoppingBought: L10n.notifTopicShoppingBought
+        case .shoppingTrip: L10n.notifTopicShoppingTrip
+        case .tonightLive: L10n.notifTopicTonightLive
         case .notes: L10n.tabBarNotes
         case .calendarEvents: L10n.notifTopicCalendarEvents
         case .calendarRSVP: L10n.notifTopicCalendarRSVP
@@ -128,6 +134,8 @@ public enum NotificationTopic: String, CaseIterable, Identifiable, Sendable {
     public var symbol: String {
         switch self {
         case .shoppingAdded: "cart.fill"
+        case .shoppingTrip: "cart"
+        case .tonightLive: "moon.stars.fill"
         case .notes: "note.text"
         case .meals: "fork.knife"
         case .movies: "film.fill"
@@ -152,7 +160,7 @@ public enum NotificationGroup: String, CaseIterable, Identifiable, Sendable {
         case .problems: [.issuesNew, .issuesUpdates, .issuesReminders]
         case .messages: [.messagesDirect, .messagesGroup, .messagesMentions, .polls]
         case .nestie: [.companionReady, .companionVote, .companionNew, .companionCare, .companionThirsty]
-        case .around: [.shoppingAdded, .notes, .meals, .movies, .homeMembers]
+        case .around: [.shoppingAdded, .shoppingTrip, .tonightLive, .notes, .meals, .movies, .homeMembers]
         }
     }
 

@@ -37,6 +37,9 @@ public struct FinanceClient: Sendable {
     public var search: @Sendable (HomeID, String, String?) async throws -> [Expense]
 
     public var createExpense: @Sendable (NewExpense) async throws -> Void
+    /// The same write, answering with the id it made, for the composer that
+    /// goes on to repeat it or link shopping to it.
+    public var createExpenseWithID: @Sendable (NewExpense) async throws -> ExpenseID
     /// Edits keep the id and re-resolve the split, because changing the total
     /// of an equal split has to move everybody's share with it.
     public var updateExpense: @Sendable (ExpenseID, NewExpense) async throws -> Void
@@ -125,9 +128,20 @@ extension FinanceClient: DependencyKey {
                 "finance:createExpense", args: try expenseArgs(new, homeID: new.homeID)
             )
         },
+        createExpenseWithID: { new in
+            try await ConvexConnection.shared.mutate(
+                "finance:createExpense",
+                args: try expenseArgs(new, homeID: new.homeID),
+                as: ExpenseID.self
+            )
+        },
         updateExpense: { id, new in
             var args = try expenseArgs(new, homeID: nil)
             args["id"] = id
+            // An edit says what it means by "one payer" and "no lines": the
+            // server reads absent as "keep", and null as "clear".
+            if new.payers.count < 2 { args.updateValue(nil, forKey: "payers") }
+            if new.items.isEmpty { args.updateValue(nil, forKey: "items") }
             try await ConvexConnection.shared.mutate("finance:updateExpense", args: args)
         },
         removeExpense: { id in
@@ -252,7 +266,7 @@ private func expenseArgs(
         "category": new.category.rawValue,
         "paidBy": new.paidBy,
         "spentAt": new.spentAt.convexMillis,
-        "mode": new.mode.rawValue,
+        "mode": new.presence == nil ? new.mode.rawValue : "presence",
         // Always sent: the server reads it for an equal split and uses it as
         // the membership check for the others.
         "participants": new.participants.map { $0 as ConvexEncodable? },
@@ -265,6 +279,34 @@ private func expenseArgs(
     if let eventID = new.eventID { args["eventId"] = eventID }
     // The same, for money spent fixing something.
     if let issueID = new.issueID { args["issueId"] = issueID }
+
+    // Several payers: `paidBy` stays the largest, for builds that only know one.
+    if new.payers.count > 1 {
+        guard new.payers.reduce(0, { $0 + $1.amount }) == new.amount else {
+            throw AppError.validation(String(localized: L10n.mpPayersMismatch))
+        }
+        args["payers"] = new.payers.map {
+            PayerArgs(userId: $0.userID, amount: $0.amount.convexNumber) as ConvexEncodable?
+        }
+    }
+    let lines = new.items.filter { !$0.name.isEmpty || $0.amount != 0 }
+    if !lines.isEmpty {
+        args["items"] = lines.map {
+            ItemArgs(name: $0.name, amount: $0.amount.convexNumber, assignedTo: $0.assignedTo.isEmpty ? nil : $0.assignedTo)
+                as ConvexEncodable?
+        }
+    }
+    if !new.receipts.isEmpty {
+        args["receipts"] = new.receipts.map { $0.full as ConvexEncodable? }
+        args["receiptThumbs"] = new.receipts.map { $0.thumbnail as ConvexEncodable? }
+    }
+    if let presence = new.presence {
+        args["presence"] = PresenceArgs(from: presence.from, to: presence.to)
+    }
+    if let presetID = new.presetID { args["presetId"] = presetID }
+    if homeID != nil, !new.tripItemIDs.isEmpty {
+        args["fromShoppingTrip"] = TripArgs(itemIds: new.tripItemIDs)
+    }
 
     switch new.mode {
     case .equal:
@@ -279,6 +321,10 @@ private func expenseArgs(
         args["weights"] = weights.map {
             ExpenseWeightArgs(userId: $0.userID, weight: $0.weight) as ConvexEncodable?
         }
+    case .exact where lines.contains(where: { !$0.assignedTo.isEmpty }):
+        // The assigned lines decide the split; sending the amounts they
+        // resolved to would be a second opinion the server has to ignore.
+        break
     case .exact:
         let exact = new.exact.filter { $0.amount > 0 }
         let sum = exact.reduce(0) { $0 + $1.amount }
@@ -338,6 +384,9 @@ private func billArgs(_ new: NewBill, editing: Bool) throws -> [String: ConvexEn
     // The phone's own zone, so a bill due at local midnight is rolled on the
     // house's calendar and not on the UTC one.
     args["timeZone"] = TimeZone.current.identifier
+    // Only said when on, or when an edit turns it off: an older server never
+    // sees the field, and a bill that never had it needs nothing.
+    if new.splitByAway || editing { args["splitByAway"] = new.splitByAway }
     if let anchorDay = new.anchorDay { args["anchorDay"] = anchorDay.convexNumber }
     switch new.splitMode {
     case .equal:
@@ -365,6 +414,26 @@ private func billArgs(_ new: NewBill, editing: Bool) throws -> [String: ConvexEn
 private struct ExpenseWeightArgs: Encodable, ConvexEncodable {
     let userId: UserID
     let weight: Double
+}
+
+private struct PayerArgs: Encodable, ConvexEncodable {
+    let userId: UserID
+    let amount: Double
+}
+
+private struct ItemArgs: Encodable, ConvexEncodable {
+    let name: String
+    let amount: Double
+    let assignedTo: [UserID]?
+}
+
+private struct PresenceArgs: Encodable, ConvexEncodable {
+    let from: String
+    let to: String
+}
+
+private struct TripArgs: Encodable, ConvexEncodable {
+    let itemIds: [ShoppingItemID]
 }
 
 private struct ExpenseShareArgs: Encodable, ConvexEncodable {

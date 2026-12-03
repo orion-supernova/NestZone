@@ -307,14 +307,20 @@ struct MessageBubble: View, Equatable {
                             .fill(isMine ? AnyShapeStyle(Self.quoteWell) : AnyShapeStyle(.quaternary))
                     }
             }
-            MessageText(
-                content: message.content,
-                mentionNames: mentionNames,
-                highlight: highlight,
-                isMine: isMine
-            )
-            .font(.subheadline)
-            .foregroundStyle(isMine ? theme.onAccent : Color.primary)
+            if let requestID = message.paymentRequestID {
+                PaymentRequestCard(
+                    requestID: requestID, fallbackText: message.content, me: me, isMine: isMine
+                )
+            } else {
+                MessageText(
+                    content: message.content,
+                    mentionNames: mentionNames,
+                    highlight: highlight,
+                    isMine: isMine
+                )
+                .font(.subheadline)
+                .foregroundStyle(isMine ? theme.onAccent : Color.primary)
+            }
         }
     }
 

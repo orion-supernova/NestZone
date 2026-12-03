@@ -66,19 +66,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "So you can take a profile photo or scan a house invite without leaving NestZone. The camera opens only when you ask it to."
+            "value" : "So you can take a profile photo, scan a house invite QR code or scan a receipt without leaving NestZone. The camera opens only when you ask it to."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "NestZone'dan çıkmadan profil fotoğrafı çekebilmen ya da ev davetini okutabilmen için. Kamera yalnızca sen istediğinde açılır."
+            "value" : "NestZone'dan çıkmadan profil fotoğrafı çekebilmen, davet QR kodunu okutabilmen ya da fişi tarayabilmen için. Kamera yalnızca sen istediğinde açılır."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Så att du kan ta en profilbild eller skanna en inbjudan utan att lämna NestZone. Kameran öppnas bara när du ber om det."
+            "value" : "Så att du kan ta en profilbild, skanna en QR-kod till ett hem eller skanna ett kvitto utan att lämna NestZone. Kameran öppnas bara när du ber om det."
           }
         }
       }

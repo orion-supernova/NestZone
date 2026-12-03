@@ -17,6 +17,13 @@ public struct PushTap: Equatable, Sendable {
         case recipe(RecipeID)
         /// "When suits everyone?": an older build falls back to the calendar.
         case timePoll(TimePollID)
+        /// An expense, from "added an expense" or a comment on it.
+        case expense(ExpenseID)
+        /// A request to be paid, from the person who asked.
+        case paymentRequest(PaymentRequestID)
+        /// An appliance (a warranty ending) or a recurring job (one is due).
+        case asset(AssetID)
+        case maintenance(MaintenanceID)
     }
 
     public var category: ActivityCategory
@@ -50,6 +57,10 @@ public struct PushTap: Equatable, Sendable {
         case "conversation": return .conversation(ConversationID(rawValue: parts[1]))
         case "recipe": return .recipe(RecipeID(rawValue: parts[1]))
         case "timePoll": return .timePoll(TimePollID(rawValue: parts[1]))
+        case "expense": return .expense(ExpenseID(rawValue: parts[1]))
+        case "paymentRequest": return .paymentRequest(PaymentRequestID(rawValue: parts[1]))
+        case "asset": return .asset(AssetID(rawValue: parts[1]))
+        case "maintenance": return .maintenance(MaintenanceID(rawValue: parts[1]))
         default: return nil
         }
     }
@@ -60,10 +71,11 @@ extension PushTap.Link {
     var category: ActivityCategory {
         switch self {
         case .event: .calendar
-        case .issue: .issues
+        case .issue, .asset, .maintenance: .issues
         case .conversation: .messages
         case .recipe: .recipes
         case .timePoll: .calendar
+        case .expense, .paymentRequest: .finance
         }
     }
 }

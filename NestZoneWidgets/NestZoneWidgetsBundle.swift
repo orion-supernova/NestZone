@@ -1,11 +1,15 @@
 import SwiftUI
 import WidgetKit
 
-/// NestZone's widgets. Phase 1 is the cooking Live Activity alone; the
-/// home-screen widgets join this bundle later and share the App Group.
+/// NestZone's widgets: the Live Activities (cooking, and the three the server
+/// keeps up to date: shopping trip, movie night, Tonight). The home-screen
+/// widgets join this bundle later and share the App Group.
 @main
 struct NestZoneWidgetsBundle: WidgetBundle {
     var body: some Widget {
         CookingLiveActivity()
+        ShoppingTripLiveActivity()
+        MovieNightLiveActivity()
+        TonightLiveActivity()
     }
 }

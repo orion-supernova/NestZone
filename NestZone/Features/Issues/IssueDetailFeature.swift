@@ -51,6 +51,8 @@ public struct IssueDetailFeature: Sendable {
         public var partsDraft: PartsDraft?
         /// A visit being booked.
         public var visitDraft: VisitDraft?
+        /// The house's contacts, for the visit sheet's "who is coming".
+        public var contacts: [HomeContact] = []
 
         @Presents public var expense: ExpenseComposerFeature.State?
         @Presents public var edit: IssueComposerFeature.State?
@@ -243,6 +245,8 @@ public struct IssueDetailFeature: Sendable {
         public var location: String
         /// Whole minutes before to nudge the household.
         public var reminder: Int
+        /// Who is coming, when they are in the contacts book.
+        public var contactID: ContactID?
 
         public var id: String { "visit" }
 
@@ -257,8 +261,10 @@ public struct IssueDetailFeature: Sendable {
             durationMinutes: Int = 60,
             title: String = "",
             location: String = "",
-            reminder: Int = 60
+            reminder: Int = 60,
+            contactID: ContactID? = nil
         ) {
+            self.contactID = contactID
             self.startsAt = startsAt
             self.durationMinutes = durationMinutes
             self.title = title
@@ -279,13 +285,18 @@ public struct IssueDetailFeature: Sendable {
                 // Zero means "no reminder", not "at the moment it starts": a
                 // notification that fires as the doorbell goes is not a
                 // reminder, and the picker says "None" for it.
-                reminders: reminder > 0 ? [reminder] : []
+                reminders: reminder > 0 ? [reminder] : [],
+                contactID: contactID
             )
         }
     }
 
     public enum Action: BindableAction {
         case task
+        case contactsUpdated([HomeContact])
+        case openAssetTapped
+        case shareTapped
+        case visitContactTapped(ContactID?)
         case detailUpdated(IssueDetail?)
         case loadFailed(AppError)
 
@@ -354,10 +365,13 @@ public struct IssueDetailFeature: Sendable {
             case deleteRequested(IssueID)
             case openEvent(EventID, CalendarDay)
             case openShoppingList
+            case openAsset(AssetID)
+            /// Hands "share with the landlord" to the list, which owns the sheet.
+            case shareRequested(IssueID)
         }
     }
 
-    private enum CancelID { case detail, notice }
+    private enum CancelID { case detail, notice, contacts }
 
     @Dependency(\.issues) var issuesClient
     @Dependency(\.uuid) var uuid
@@ -367,6 +381,7 @@ public struct IssueDetailFeature: Sendable {
     @Shared(.pro) var pro: ProStatus
     @Dependency(\.dismiss) var dismiss
     @Dependency(\.continuousClock) var clock
+    @Dependency(\.records) var records
 
     public init() {}
 
@@ -380,14 +395,49 @@ public struct IssueDetailFeature: Sendable {
             switch action {
             case .task:
                 let id = state.issue.id
-                return .run { send in
-                    for try await detail in issuesClient.detail(id) {
-                        await send(.detailUpdated(detail))
+                let homeID = state.homeID
+                return .merge(
+                    .run { send in
+                        for try await detail in issuesClient.detail(id) {
+                            await send(.detailUpdated(detail))
+                        }
+                    } catch: { error, send in
+                        await send(.loadFailed(AppError(error)))
                     }
-                } catch: { error, send in
-                    await send(.loadFailed(AppError(error)))
+                    .cancellable(id: CancelID.detail, cancelInFlight: true),
+                    .run { send in
+                        for try await contacts in records.contacts(homeID) {
+                            await send(.contactsUpdated(contacts))
+                        }
+                    } catch: { _, _ in }
+                    .cancellable(id: CancelID.contacts, cancelInFlight: true)
+                )
+
+            case let .contactsUpdated(contacts):
+                if contacts != state.contacts { state.contacts = contacts }
+                return .none
+
+            case .openAssetTapped:
+                guard let id = state.detail?.asset?.id ?? state.current.assetID else { return .none }
+                return .send(.delegate(.openAsset(id)))
+
+            case .shareTapped:
+                return .send(.delegate(.shareRequested(state.issue.id)))
+
+            case let .visitContactTapped(id):
+                guard var draft = state.visitDraft else { return .none }
+                if draft.contactID == id {
+                    draft.contactID = nil
+                } else {
+                    draft.contactID = id
+                    // Name the visit after them when nothing was typed.
+                    if draft.title.trimmingCharacters(in: .whitespaces).isEmpty,
+                       let name = state.contacts.first(where: { $0.id == id })?.name {
+                        draft.title = name
+                    }
                 }
-                .cancellable(id: CancelID.detail, cancelInFlight: true)
+                state.visitDraft = draft
+                return .none
 
             case let .detailUpdated(detail):
                 state.isLoading = false
@@ -647,7 +697,8 @@ public struct IssueDetailFeature: Sendable {
                 state.visitDraft = VisitDraft(
                     startsAt: start,
                     title: state.current.vendorName ?? "",
-                    location: ""
+                    location: "",
+                    contactID: state.current.contactID
                 )
                 return .none
 

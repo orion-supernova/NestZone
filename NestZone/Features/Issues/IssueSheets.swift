@@ -105,6 +105,7 @@ struct IssueComposerSheet: View {
                         photosCard.appear(4)
                     }
                     assigneeCard.appear(5)
+                    if !store.assets.isEmpty || !store.contacts.isEmpty { recordsCard.appear(5) }
                     moreCard.appear(6)
 
                     if let error = store.inlineError {
@@ -120,6 +121,7 @@ struct IssueComposerSheet: View {
                 ? L10n.issuesEditTitle
                 : L10n.issuesReportTitle))
             .navigationBarTitleDisplayMode(.inline)
+            .task { await store.send(.task).finish() }
             .toolbar {
                 IssueSheetToolbar(
                     isSubmitting: store.isSubmitting,
@@ -347,6 +349,45 @@ struct IssueComposerSheet: View {
             .scrollIndicators(.hidden)
         }
         .animation(Motion.spring, value: store.photos.count)
+    }
+
+    /// The appliance this is about and who is coming to fix it: both from the
+    /// house's records, both optional, and the card is absent while there are
+    /// none to pick from.
+    private var recordsCard: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 14) {
+                if !store.assets.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(L10n.recIssueAsset).font(.caption).foregroundStyle(.secondaryText)
+                        FlowLayout(spacing: 8, lineSpacing: 8) {
+                            ForEach(store.assets) { asset in
+                                Chip(
+                                    asset.name,
+                                    symbol: asset.kind.symbol,
+                                    isSelected: store.assetID == asset.id
+                                ) { store.send(.assetTapped(asset.id)) }
+                            }
+                        }
+                    }
+                }
+                if !store.assets.isEmpty && !store.contacts.isEmpty { Divider().opacity(0.4) }
+                if !store.contacts.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(L10n.recIssueContact).font(.caption).foregroundStyle(.secondaryText)
+                        FlowLayout(spacing: 8, lineSpacing: 8) {
+                            ForEach(store.contacts) { contact in
+                                Chip(
+                                    contact.name,
+                                    symbol: contact.role.symbol,
+                                    isSelected: store.contactID == contact.id
+                                ) { store.send(.contactTapped(contact.id)) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var assigneeCard: some View {
@@ -646,6 +687,8 @@ struct PartsSheet: View {
 /// appointment only this screen can see.
 struct VisitSheet: View {
     @Binding var draft: IssueDetailFeature.VisitDraft
+    var contacts: [HomeContact] = []
+    var onPickContact: (ContactID?) -> Void = { _ in }
     let onConfirm: () -> Void
     let onCancel: () -> Void
 
@@ -678,6 +721,21 @@ struct VisitSheet: View {
                                             isSelected: draft.durationMinutes == minutes
                                         ) { draft.durationMinutes = minutes }
                                     }
+                                }
+                            }
+                        }
+                    }
+
+                    if !contacts.isEmpty {
+                        VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
+                            SectionHeader(L10n.recVisitContactTitle, symbol: "person.crop.rectangle.stack")
+                            FlowLayout(spacing: 8, lineSpacing: 8) {
+                                ForEach(contacts) { contact in
+                                    Chip(
+                                        contact.name,
+                                        symbol: contact.role.symbol,
+                                        isSelected: draft.contactID == contact.id
+                                    ) { onPickContact(contact.id) }
                                 }
                             }
                         }

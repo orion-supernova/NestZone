@@ -315,6 +315,7 @@ struct ExpenseComposerSheet: View {
                     detailsCard.appear(1)
                     categoryPicker.appear(2)
                     splitCard.appear(3)
+                    ExpenseExtrasView(store: store).appear(4)
 
                     if let error = store.inlineError {
                         InlineError(message: error)
@@ -355,6 +356,7 @@ struct ExpenseComposerSheet: View {
             }
             .animation(Motion.spring, value: store.style)
             .animation(Motion.fade, value: store.inlineError)
+            .task { await store.send(.task).finish() }
         }
     }
 
@@ -929,6 +931,8 @@ private func mutating<Key: Hashable, Value>(
 
 struct BillComposerSheet: View {
     @Bindable var store: StoreOf<BillComposerFeature>
+    @Dependency(\.paywall) private var paywall
+    @Shared(.pro) private var pro: ProStatus
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
@@ -998,6 +1002,17 @@ struct BillComposerSheet: View {
 
                             if store.autoSplit, store.members.count > 1 {
                                 billShares
+                                Toggle(isOn: Binding(
+                                    get: { store.splitByAway },
+                                    set: { on in
+                                        if on, !pro.isPro { paywall.request(.finance) } else { store.splitByAway = on }
+                                    }
+                                )) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 6) { Text(L10n.mpSplitByAway); PlusMark(isLocked: !pro.isPro) }
+                                        Text(L10n.mpSplitByAwayHint).font(.caption).foregroundStyle(.secondaryText)
+                                    }
+                                }
                             }
 
                             if store.anchors {

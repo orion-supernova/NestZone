@@ -37,6 +37,7 @@ public struct IssuesView: View {
                         case .list: list
                         case .rooms: rooms
                         case .history: history
+                        case .home: HomeRecordsView(store: store.scope(state: \.records, action: \.records))
                         }
                     }
                     // Each face is its own view, not four states of one.
@@ -64,15 +65,43 @@ public struct IssuesView: View {
         .segmentToolbar {
             ToolbarItem(placement: .topBarLeading) { HouseStatsButton() }
             ToolbarItem(placement: .topBarTrailing) {
-                Button { store.send(.addTapped) } label: {
-                    Image(systemName: "plus")
+                if store.section == .home {
+                    // On the Home face the add is a choice of three.
+                    Menu {
+                        Button { store.send(.records(.addAssetTapped)) } label: {
+                            Label { Text(L10n.recAssetNewTitle) } icon: { Image(systemName: "washer") }
+                        }
+                        Button { store.send(.records(.addJobTapped)) } label: {
+                            Label { Text(L10n.recJobNewTitle) } icon: { Image(systemName: "calendar.badge.clock") }
+                        }
+                        Button { store.send(.records(.addContactTapped)) } label: {
+                            Label { Text(L10n.recContactNewTitle) } icon: { Image(systemName: "person.crop.circle.badge.plus") }
+                        }
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel(Text(L10n.recAddToHome))
+                    .proLocked(.issues, placement: .inset)
+                } else {
+                    Button { store.send(.addTapped) } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel(Text(L10n.issuesReport))
+                    .proLocked(.issues, placement: .inset)
                 }
-                .accessibilityLabel(Text(L10n.issuesReport))
-                .proLocked(.issues, placement: .inset)
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if let pending = store.pendingDeletion {
+            if store.isSelecting {
+                PrimaryButton(
+                    L10n.recShareSelected(store.selectedOpenCount),
+                    symbol: "link"
+                ) { store.send(.shareSelectedTapped) }
+                .disabled(store.selectedOpenCount == 0)
+                .padding(.horizontal, Metrics.screenPadding)
+                .padding(.bottom, 8)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if let pending = store.pendingDeletion {
                 UndoToast(L10n.issuesDeleted(pending.title)) {
                     store.send(.undoDeleteTapped)
                 }
@@ -96,6 +125,9 @@ public struct IssuesView: View {
         .alert($store.scope(state: \.alert, action: \.alert))
         .hostedSheet(item: $store.scope(state: \.compose, action: \.compose)) { store in
             IssueComposerSheet(store: store)
+        }
+        .hostedSheet(item: $store.scope(state: \.share, action: \.share)) { store in
+            IssueShareSheet(store: store)
         }
         .navigationDestination(item: $store.scope(state: \.detail, action: \.detail)) { store in
             IssueDetailView(store: store)
@@ -381,12 +413,39 @@ public struct IssuesView: View {
 
     // MARK: - List
 
+    /// The way into a landlord link: pick some open problems, then share. In
+    /// the content, not the bar, which already has its two items.
+    @ViewBuilder
+    private var shareRow: some View {
+        if !store.openIssues.isEmpty {
+            HStack {
+                Button {
+                    store.send(store.isSelecting ? .selectDoneTapped : .selectTapped)
+                } label: {
+                    Label {
+                        Text(store.isSelecting ? L10n.commonDone : L10n.recShareWithLandlord)
+                    } icon: {
+                        Image(systemName: store.isSelecting ? "checkmark" : "link")
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 34)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                Spacer()
+            }
+        }
+    }
+
     @ViewBuilder
     private var list: some View {
         VStack(spacing: Metrics.stackSpacing) {
             searchField
             filterRow
             listTotal
+            shareRow
         }
         .padding(.horizontal, Metrics.screenPadding)
 
@@ -775,7 +834,13 @@ public struct IssuesView: View {
                     isLead: issue.id == lead,
                     revealedID: $revealedID,
                     glass: glass,
-                    onTap: { store.send(.issueTapped(issue.id)) },
+                    onTap: {
+                        if store.isSelecting {
+                            if issue.isOpen { store.send(.selectToggled(issue.id)) }
+                        } else {
+                            store.send(.issueTapped(issue.id))
+                        }
+                    },
                     onMeToo: { store.send(.meTooTapped(issue.id)) },
                     onAdvance: {
                         // Counted here, so the haptic answers this person's
@@ -786,8 +851,21 @@ public struct IssuesView: View {
                     },
                     onDelete: { store.send(.deleteTapped(issue.id)) }
                 )
+                .overlay(alignment: .trailing) {
+                    if store.isSelecting && issue.isOpen {
+                        let isOn = store.selected.contains(issue.id)
+                        Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(isOn ? theme.accent : Palette.accessory)
+                            .padding(.trailing, 12)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .accessibilityAddTraits(store.isSelecting && store.selected.contains(issue.id) ? .isSelected : [])
             }
         }
+        .animation(Motion.fade, value: store.isSelecting)
     }
 
     /// The one urgent, open problem in a list allowed to keep breathing: the

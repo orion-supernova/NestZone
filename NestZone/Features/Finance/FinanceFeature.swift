@@ -82,6 +82,10 @@ public struct FinanceFeature: Sendable {
         /// A bill that changed under the person's thumb, said calmly.
         public var billNotice: BillNotice?
 
+        /// A payment request a push asked to show, presented over Money.
+        public var requestToOpen: PaymentRequestID?
+        /// Somebody to ask for money, from a balance row.
+        public var requesting: UserID?
         @Presents public var destination: Destination.State?
         @Presents public var history: PaymentHistoryFeature.State?
         @Presents public var alert: AlertState<Action.Alert>?
@@ -576,6 +580,8 @@ public struct FinanceFeature: Sendable {
             /// Same bargain for the house's problems: Finance says which one,
             /// and the Hub — which owns the stack — knows where problems live.
             case openIssue(IssueID)
+            /// An expense as its own page, from a ledger row or a search hit.
+            case openExpense(ExpenseID)
         }
     }
 
@@ -796,17 +802,10 @@ public struct FinanceFeature: Sendable {
                 ))
                 return .none
 
+            // A row opens the expense's own page; editing is on the page.
             case let .expenseTapped(id):
-                guard let expense = state.expense(id) else { return .none }
-                state.destination = .composeExpense(ExpenseComposerFeature.State(
-                    homeID: state.homeID,
-                    members: state.members,
-                    currentUserID: state.currentUserID,
-                    currency: expense.currency,
-                    knownCurrencies: state.currencies,
-                    editing: expense
-                ))
-                return .none
+                guard state.expense(id) != nil else { return .none }
+                return .send(.delegate(.openExpense(id)))
 
             case let .deleteExpenseTapped(id):
                 guard let expense = state.expense(id) else { return .none }

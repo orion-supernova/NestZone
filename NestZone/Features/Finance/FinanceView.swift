@@ -21,6 +21,17 @@ public struct FinanceView: View {
     @Shared(.pro) private var pro: ProStatus
     /// The settle-up moment, told on the balance hero. See `SquareUp`.
     @State private var squareUp = SquareUp()
+    @Dependency(\.paywall) private var paywall
+    @Environment(\.openHouseStats) private var openStats
+    /// The extra screens behind the bar's "more" menu and the overview cards.
+    @State private var sheet: MoneySheet?
+    /// A currency to look at the balances in (Plus), or `nil` for their own.
+    @State private var displayCurrency: String?
+
+    fileprivate enum MoneySheet: String, Identifiable {
+        case charts, export, recurring, presets
+        var id: String { rawValue }
+    }
 
     public init(store: StoreOf<FinanceFeature>) {
         self.store = store
@@ -79,7 +90,7 @@ public struct FinanceView: View {
         .navigationTitle(Text(L10n.managementModuleFinanceTitle))
         .navigationBarTitleDisplayMode(.inline)
         .segmentToolbar {
-            ToolbarItem(placement: .topBarLeading) { HouseStatsButton() }
+            ToolbarItem(placement: .topBarLeading) { moreMenu }
             ToolbarItem(placement: .topBarTrailing) { addMenu }
         }
         // After the toolbar: the bar lists outer modifiers first, and the
@@ -158,6 +169,51 @@ public struct FinanceView: View {
         .stagedBuild(2)
         .alert($store.scope(state: \.alert, action: \.alert))
         .modifier(FinanceDestinations(store: store))
+        .modifier(MoneyExtraSheets(store: store, sheet: $sheet))
+    }
+
+    /// The one secondary tool on the left: what used to be only "At a glance"
+    /// is now the first entry of a menu, so the bar keeps one item per side.
+    private var moreMenu: some View {
+        Menu {
+            Button(action: openStats) {
+                Label { Text(L10n.hubStatsTitle) } icon: { Image(systemName: "chart.bar.fill") }
+            }
+            Divider()
+            Button { show(.charts) } label: {
+                Label { Text(L10n.mpChartsTitle) } icon: { Image(systemName: pro.isPro ? "chart.bar.xaxis" : PlusStyle.lockedSymbol) }
+            }
+            Button { show(.recurring) } label: {
+                Label { Text(L10n.mpRecurringTitle) } icon: { Image(systemName: "arrow.triangle.2.circlepath") }
+            }
+            Button { show(.presets) } label: {
+                Label { Text(L10n.mpPresetsTitle) } icon: { Image(systemName: "person.2.crop.square.stack") }
+            }
+            Button { show(.export) } label: {
+                Label { Text(L10n.mpExportTitle) } icon: { Image(systemName: pro.isPro ? "square.and.arrow.up" : PlusStyle.lockedSymbol) }
+            }
+            Menu {
+                Button(String(localized: L10n.mpDisplayOwn)) { displayCurrency = nil }
+                ForEach(Money.pickerCodes(used: store.currencies), id: \.self) { code in
+                    Button(code) { chooseDisplay(code) }
+                }
+            } label: {
+                Label { Text(L10n.mpDisplayCurrency) } icon: { Image(systemName: pro.isPro ? "coloncurrencysign.circle" : PlusStyle.lockedSymbol) }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+        }
+        .tint(.primary)
+        .accessibilityLabel(Text(L10n.mpMore))
+    }
+
+    /// Charts and the export are Plus; their sheets say so and offer the way
+    /// in, so the menu only has to open them.
+    private func show(_ which: MoneySheet) { sheet = which }
+
+    private func chooseDisplay(_ code: String) {
+        guard pro.isPro else { paywall.request(.finance); return }
+        displayCurrency = code == store.currency ? nil : code
     }
 
     private var addMenu: some View {
@@ -318,12 +374,25 @@ public struct FinanceView: View {
 
                 balanceHero.appear(0)
 
+                if let displayCurrency {
+                    ConvertedBalanceCard(
+                        homeID: store.homeID, target: displayCurrency,
+                        currentUserID: store.currentUserID, members: store.members
+                    ) { self.displayCurrency = nil }
+                }
+
                 spendCard
                     .redacted(reason: store.isLoading ? .placeholder : [])
                     .appear(1)
                 categoriesCard
                     .redacted(reason: store.isLoading ? .placeholder : [])
                     .appear(2)
+
+                MonthReportCard(
+                    homeID: store.homeID, month: store.month,
+                    currency: store.currency, members: store.members
+                )
+                .appear(2)
 
                 if store.summary.members.count > 1 {
                     balancesCard.appear(3)
@@ -1264,6 +1333,18 @@ private struct ExpenseRow: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
+                    if expense.receiptThumbURL != nil {
+                        Image(systemName: "paperclip")
+                            .font(.caption2)
+                            .foregroundStyle(.secondaryText)
+                            .accessibilityLabel(Text(L10n.mpHasReceipt))
+                    }
+                    if expense.commentCount > 0 {
+                        Image(systemName: "bubble.left")
+                            .font(.caption2)
+                            .foregroundStyle(.secondaryText)
+                            .accessibilityLabel(Text(L10n.mpHasComments(expense.commentCount)))
+                    }
                     if expense.isFromBill {
                         Image(systemName: "arrow.triangle.2.circlepath")
                             .font(.caption2)
@@ -1947,5 +2028,34 @@ private struct PlusNotice: View {
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
+    }
+}
+
+
+/// The Money screen's extra sheets, kept out of the view's modifier chain so
+/// the type-checker does not have to take the whole chain in one go.
+private struct MoneyExtraSheets: ViewModifier {
+    @Bindable var store: StoreOf<FinanceFeature>
+    @Binding var sheet: FinanceView.MoneySheet?
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $sheet) { which in
+                switch which {
+                case .charts:
+                    MoneyChartsSheet(homeID: store.homeID, month: store.month, currency: store.currency, members: store.members)
+                case .export:
+                    MoneyExportSheet(homeID: store.homeID, currencies: store.currencies, currency: store.currency)
+                case .recurring:
+                    RecurringSheet(homeID: store.homeID)
+                case .presets:
+                    PresetsSheet(homeID: store.homeID, members: store.members)
+                }
+            }
+            .sheet(isPresented: $store.requestToOpen.isPresent()) {
+                if let id = store.requestToOpen {
+                    PaymentRequestSheet(requestID: id, me: store.currentUserID)
+                }
+            }
     }
 }
