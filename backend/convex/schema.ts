@@ -2158,4 +2158,43 @@ export default defineSchema({
   })
     .index("by_user_day", ["user_id", "day"])
     .index("by_day", ["day"]),
+
+  /**
+   * "I'm away" (convex/away.ts, Calendar Plus): one person, one home, a run
+   * of the house's own days, `from` to `to` inclusive (`YYYY-MM-DD`, like
+   * `meal_plans.date`), at most 60 days. Read by `presence:forRange` (away
+   * reads as out), `calendarShare:freeSlots` and `clashes` (busy all day),
+   * and the Sunday digest. Rows may overlap; readers take the union.
+   */
+  away: defineTable({
+    home_id: v.id("homes"),
+    user_id: v.id("users"),
+    from: v.string(),
+    to: v.string(),
+    note: v.optional(v.string()),
+    created: v.number(),
+    updated: v.number(),
+  })
+    // A home's away rows still running on or after a day (`to >= day`); also
+    // `homes:purgeHomeData`.
+    .index("by_home", ["home_id", "to"])
+    // One person's rows in one home: the per-person cap, departing, and
+    // account deletion (by `user_id` alone).
+    .index("by_user_home", ["user_id", "home_id", "to"])
+    // The sweep: ended more than 30 days ago.
+    .index("by_to", ["to"]),
+
+  /**
+   * Which Sunday digests a house has been sent (convex/digest.ts): one row
+   * per house per week, written before the push is scheduled, so a rerun of
+   * the hourly sweep never sends a second. `week` is the house's local
+   * Sunday. Dropped after eight weeks.
+   */
+  home_digests: defineTable({
+    home_id: v.id("homes"),
+    week: v.string(),
+    sent_at: v.number(),
+  })
+    .index("by_home", ["home_id", "week"])
+    .index("by_sent", ["sent_at"]),
 });

@@ -10686,26 +10686,6 @@ public enum L10n {
         r("plus_feature_event_text", "Turn a dinner into an occasion, or file an event from the + button, without opening the Calendar.")
     }
 
-    /// Your calendars, in the house
-    public static var plusFeatureCalendarShareTitle: LocalizedStringResource {
-        r("plus_feature_calendar_share_title", "Your calendars, in the house")
-    }
-
-    /// Show your own calendars to the house, as busy times or with the details, so everyone sees who's free.
-    public static var plusFeatureCalendarShareText: LocalizedStringResource {
-        r("plus_feature_calendar_share_text", "Show your own calendars to the house, as busy times or with the details, so everyone sees who's free.")
-    }
-
-    /// Housemates' calendars in yours
-    public static var plusFeatureCalendarCopyTitle: LocalizedStringResource {
-        r("plus_feature_calendar_copy_title", "Housemates' calendars in yours")
-    }
-
-    /// Copy a housemate's calendar into your own calendar app, when they say it's okay.
-    public static var plusFeatureCalendarCopyText: LocalizedStringResource {
-        r("plus_feature_calendar_copy_text", "Copy a housemate's calendar into your own calendar app, when they say it's okay.")
-    }
-
     /// Plan the whole party
     public static var plusFeatureCalendarPlanTitle: LocalizedStringResource {
         r("plus_feature_calendar_plan_title", "Plan the whole party")
@@ -10961,9 +10941,9 @@ public enum L10n {
         r("plus_free_notes", "Notes")
     }
 
-    /// The shared calendar and its events
+    /// The shared calendar, and sharing your own
     public static var plusFreeCalendar: LocalizedStringResource {
-        r("plus_free_calendar", "The shared calendar and its events")
+        r("plus_free_calendar", "The shared calendar, and sharing your own")
     }
 
     /// Recipes and Meals

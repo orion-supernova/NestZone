@@ -10,7 +10,8 @@
 // counts it, and it cannot be edited from anywhere but the owner's own
 // calendar.
 //
-// Plus: sharing is `calendarPlus`; the basic calendar (adding events) is free.
+// Free: sharing and copying calendars is what an iPhone already does between
+// two people. Calendar Plus is what it cannot (find a time, date polls, ...).
 // `setCalendars` with calendars and `replace` refuse for a free house; `mine`,
 // `inRange`, `stop` and `setCalendars([])` never do (Pro never gates reads or
 // removals). A house that loses Plus needs no code of its own here: `replace`
@@ -28,7 +29,6 @@ import { MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import { requireHomeMember, requireUser } from "./lib/auth";
-import { requirePro } from "./lib/pro";
 import { blockedBy } from "./lib/moderation";
 import {
   MAX_ITEM_SPAN_MS,
@@ -194,7 +194,6 @@ export const setCalendars = mutation({
     const user = await requireUser(ctx);
     const home = await requireHomeMember(ctx, args.homeId);
     const calendars = cleanCalendars(args.calendars);
-    if (calendars.length > 0) await requirePro(ctx, home, "calendarPlus");
 
     const now = Date.now();
     const windowDays = clampWindowDays(args.windowDays);
@@ -323,7 +322,6 @@ export const replace = mutation({
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     const home = await requireHomeMember(ctx, args.homeId);
-    await requirePro(ctx, home, "calendarPlus");
 
     const share = await shareOf(ctx, home._id, user._id);
     const calendar = share?.calendars.find((c) => c.key === args.calendarKey);

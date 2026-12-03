@@ -74,11 +74,10 @@ struct CalendarSettingsView: View {
                 get: { store.isShareOn },
                 set: { store.send(.shareToggled($0)) }
             )) {
-                Label { PlusTitle(L10n.calendarShareToggle) } icon: {
+                Label { Text(L10n.calendarShareToggle) } icon: {
                     Image(systemName: "person.2.badge.gearshape")
                 }
             }
-            .proLocked(.calendarPlus, placement: .inline)
 
             if store.isShareOn {
                 let count = store.sharedCalendarCount
@@ -108,9 +107,8 @@ struct CalendarSettingsView: View {
                     get: { store.allowCopy },
                     set: { store.send(.allowCopyToggled($0)) }
                 )) {
-                    PlusTitle(L10n.calendarShareAllowCopy)
+                    Text(L10n.calendarShareAllowCopy)
                 }
-                .proLocked(.calendarPlus, placement: .inline)
             }
         } header: {
             Text(L10n.calendarShareHeader)
@@ -314,7 +312,6 @@ struct CalendarSettingsView: View {
             }
             // A copy that is already on can always be turned off.
             .disabled(!canCopy && !store.state.isCopying(share.id))
-            .proLocked(.calendarPlus, placement: .inline)
         } else {
             Text(L10n.calendarCopyHousemateNotAllowed(name))
                 .font(.footnote)

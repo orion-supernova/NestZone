@@ -66,6 +66,13 @@ export async function departHome(
     .withIndex("by_user_home_day", (q) => q.eq("user_id", userId).eq("home_id", home._id))
     .take(200);
   await Promise.all(presence.map((r) => ctx.db.delete(r._id)));
+  // And their "I'm away" runs here: at most ten live ones, plus ended ones
+  // the sweep has not reached yet.
+  const away = await ctx.db
+    .query("away")
+    .withIndex("by_user_home", (q) => q.eq("user_id", userId).eq("home_id", home._id))
+    .take(200);
+  await Promise.all(away.map((r) => ctx.db.delete(r._id)));
   // Nestie's vote may have been waiting only on the one who just left: ask
   // "has everyone answered?" again of who is left. Scheduled, so leaving
   // never waits on it or fails for it; a house with no open vote is a no-op.

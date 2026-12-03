@@ -113,7 +113,7 @@ public struct SharedCopyFeature: Sendable {
                 .cancellable(id: CancelID.sync, cancelInFlight: true)
 
             case .syncNow:
-                guard state.pro.isLoaded, state.pro.isPro, state.following != nil else { return .none }
+                guard state.following != nil else { return .none }
                 state.$active.withLock { _ = $0.insert("copies") }
                 let wait: Effect<Action> = .run { send in
                     try await clock.sleep(for: .seconds(20))
@@ -127,7 +127,7 @@ public struct SharedCopyFeature: Sendable {
                 return .cancel(id: CancelID.manual)
 
             case .syncDue:
-                guard state.pro.isLoaded, state.pro.isPro, let window = state.window else { return .none }
+                guard let window = state.window else { return .none }
                 let request = SharedCopyRequest(
                     homeID: state.homeID,
                     owners: Dictionary(
@@ -173,11 +173,11 @@ public struct SharedCopyFeature: Sendable {
         return String(format: "#%02X%02X%02X", Int((red * 255).rounded()), Int((green * 255).rounded()), Int((blue * 255).rounded()))
     }
 
-    /// Opens the read while there is a switch on and Plus, closes it otherwise.
+    /// Opens the read while there is a switch on, closes it otherwise.
     /// A read already open for the same house and day is left alone.
     private func start(_ state: inout State, restart: Bool, resync: Bool = true) -> Effect<Action> {
         let homeID = state.homeID
-        guard state.pro.isLoaded, state.pro.isPro, !state.owners.isEmpty else {
+        guard !state.owners.isEmpty else {
             state.following = nil
             return .cancel(id: CancelID.items)
         }

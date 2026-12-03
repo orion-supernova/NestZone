@@ -230,10 +230,9 @@ public struct CalendarShareFeature: Sendable {
                 return .none
 
             case let .calendarsLoaded(calendars, trigger):
-                guard state.pro.isLoaded, state.pro.isPro, !state.isBlocked else {
-                    let plus = state.pro
+                guard !state.isBlocked else {
                     let blocked = state.isBlocked
-                    Self.log.info("nothing sent: Plus loaded \(plus.isLoaded, privacy: .public), Plus \(plus.isPro, privacy: .public), refused \(blocked, privacy: .public)")
+                    Self.log.info("nothing sent: refused \(blocked, privacy: .public)")
                     state.isSyncing = false
                     return finishedAgain(&state)
                 }

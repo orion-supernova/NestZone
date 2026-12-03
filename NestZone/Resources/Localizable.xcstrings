@@ -54398,102 +54398,6 @@
         }
       }
     },
-    "plus_feature_calendar_share_title": {
-      "comment": "Plus details row title: sharing your own calendars into the house.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your calendars, in the house"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Takvimin evde de görünsün"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dina kalendrar, hemma hos alla"
-          }
-        }
-      }
-    },
-    "plus_feature_calendar_share_text": {
-      "comment": "Plus details row text: sharing your own calendars into the house.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show your own calendars to the house, as busy times or with the details, so everyone sees who's free."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kendi takvimlerini eve göster; istersen sadece meşgul olduğun saatleri, istersen ayrıntılarıyla. Kim ne zaman müsait, herkes görsün."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Visa dina egna kalendrar för hemmet, som upptagen tid eller med detaljer, så att alla ser vem som är ledig."
-          }
-        }
-      }
-    },
-    "plus_feature_calendar_copy_title": {
-      "comment": "Plus details row title: copying a housemate's calendar into your own.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Housemates' calendars in yours"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ev arkadaşlarının takvimi seninkinde"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hemmets kalendrar i din egen"
-          }
-        }
-      }
-    },
-    "plus_feature_calendar_copy_text": {
-      "comment": "Plus details row text: copying a housemate's calendar into your own calendar app.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy a housemate's calendar into your own calendar app, when they say it's okay."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bir ev arkadaşının takvimini, o izin verirse kendi takvim uygulamana kopyalayabilirsin."
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopiera en hemmakamrats kalender till din egen kalenderapp, om hen säger ja."
-          }
-        }
-      }
-    },
     "plus_feature_calendar_plan_title": {
       "comment": "Plus details row title: budget, menu and shopping on an event.",
       "extractionState": "manual",
@@ -55125,19 +55029,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The shared calendar and its events"
+            "value": "The shared calendar, and sharing your own"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ortak takvim ve etkinlikler"
+            "value": "Ortak takvim, kendi takvimlerini paylaşmak da dahil"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delad kalender och händelser"
+            "value": "Delad kalender, och att dela din egen"
           }
         }
       }

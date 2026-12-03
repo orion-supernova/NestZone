@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decide together: Movie night, Dinner, Recipes, Calendar Plus</title>
+<style>
+:root{--bg:#f4f2f8;--card:#ffffffd9;--ink:#17121f;--muted:#5f596b;--line:#0000000f;--acc:#7B38ED;--accbg:#7C3AED1a}
+@media (prefers-color-scheme: dark){:root{--bg:#0f0c16;--card:#1b1724d9;--ink:#f3f0f8;--muted:#a39cb2;--line:#ffffff14;--acc:#B792F5;--accbg:#B792F522}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:980px;margin:0 auto;padding:48px 20px 80px}
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center}
+h1{font:800 44px/1.05 ui-rounded,"SF Pro Rounded",-apple-system,system-ui;letter-spacing:-.02em;margin:0 0 14px}
+.lead{color:var(--muted);font-size:18px;max-width:46ch;margin:0}
+.fan{position:relative;height:340px}
+.fan .c{position:absolute;top:20px;width:200px;height:280px;border-radius:26px;background-size:cover;background-position:center;box-shadow:0 24px 50px -18px #0000007a;transition:transform .5s cubic-bezier(.3,1.3,.5,1)}
+.fan .c1{left:12%;transform:rotate(-9deg)}
+.fan .c2{left:42%;transform:rotate(7deg) translateY(10px)}
+.fan:hover .c1{transform:rotate(-13deg) translateX(-14px)}
+.fan:hover .c2{transform:rotate(11deg) translate(14px,10px)}
+@media (prefers-reduced-motion: reduce){.fan .c{transition:none}}
+.fan .stamp{position:absolute;top:24px;padding:4px 10px;border:3px solid;border-radius:12px;font:800 20px ui-rounded,-apple-system,system-ui;background:#0000001f}
+.c1 .stamp{left:18px;color:#4ADE80;border-color:#4ADE80;transform:rotate(-12deg)}
+.c2 .stamp{left:18px;color:#4ADE80;border-color:#4ADE80;transform:rotate(-12deg)}
+.fan .lbl{position:absolute;left:0;right:0;bottom:0;padding:40px 16px 14px;border-radius:0 0 26px 26px;background:linear-gradient(transparent,#000000b8);color:#fff;font:700 18px ui-rounded,-apple-system,system-ui}
+h2{font:700 22px/1.25 ui-rounded,"SF Pro Rounded",-apple-system,system-ui;margin:56px 0 14px}
+.pages{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.pg{display:flex;gap:16px;align-items:flex-start;padding:16px;border-radius:22px;background:var(--card);border:1px solid var(--line);text-decoration:none;color:inherit;transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
+.pg:hover{transform:translateY(-2px)}
+.pg:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.pg .th{width:74px;height:96px;border-radius:16px;flex:none;background-size:cover;background-position:center}
+.pg b{display:block;font:700 18px/1.25 ui-rounded,-apple-system,system-ui;margin-bottom:4px}
+.pg span{color:var(--muted);font-size:14px;line-height:1.45}
+.rules{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 34px;margin:0;padding:0;list-style:none}
+.rules li{padding:12px 0;border-top:1px solid var(--line)}
+.rules b{display:block;font-weight:650}
+.rules span{color:var(--muted);font-size:15px}
+.foot{margin-top:48px;color:var(--muted);font-size:14px}
+.foot code{font:13px ui-monospace,Menlo,monospace;background:var(--line);padding:1px 5px;border-radius:5px}
+@media (max-width:760px){.hero,.pages,.rules{grid-template-columns:1fr}.fan{height:300px}h1{font-size:36px}}
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div>
+      <h1>Decide together</h1>
+      <p class="lead">Movie night and dinner become one game the house plays on the same deck: swipe, and the thing everyone wanted turns up on its own. Recipes and the calendar pick up from there.</p>
+    </div>
+    <div class="fan" aria-hidden="true"><div class="c c1" id="c1"><span class="stamp">WATCH</span><span class="lbl">Kites over Kadıköy</span></div><div class="c c2" id="c2"><span class="stamp">YUM</span><span class="lbl">Karnıyarık</span></div></div>
+  </section>
+
+  <h2>The prototypes</h2>
+  <div class="pages">
+    <a class="pg" href="movie-night.html"><span class="th" id="t1"></span><span><b>Movie night</b><span>The shared deck with real drag physics, stamps, a flick, undo, a long-press peek, who is still swiping, the match and the end of the deck.</span></span></a>
+    <a class="pg" href="dinner.html"><span class="th" id="t2"></span><span><b>What's for dinner</b><span>Cook, order in or go out as the first step, then the same deck dealt with dishes. "Home for dinner?" on top. A match leads to the recipe or the order.</span></span></a>
+    <a class="pg" href="recipes.html"><span class="th" id="t3"></span><span><b>Recipes</b><span>A photo-first Meals list, a recipe that opens on its picture with servings and check-off, and a full-screen cooking mode with timers in the text.</span></span></a>
+    <a class="pg" href="calendar-plus.html"><span class="th" id="t4" style="background:linear-gradient(160deg,#7C3AED,#4F46E5)"></span><span><b>Calendar Plus</b><span>Find a time, "When suits everyone?", and "Home for dinner?" across the week, with how a free house meets them.</span></span></a>
+  </div>
+
+  <h2>What these are built on</h2>
+  <ul class="rules">
+    <li><b>One deck, two decisions</b><span>Movie night and Dinner share the engine, the stamp grammar and the match. Learning one teaches the other.</span></li>
+    <li><b>The room takes the card's light</b><span>The background takes the top card's two colours. The one bold thing on these screens; everything around it stays the app's glass and type.</span></li>
+    <li><b>The finger is in charge</b><span>Cards follow 1:1, throw at the speed they were let go, and snap back carrying that speed. Nothing animates on its own while you hold it.</span></li>
+    <li><b>Celebrate the house, stamp the admin</b><span>Confetti only for a match, something the house did together. A picked date or a finished recipe gets a stamp or a seal.</span></li>
+    <li><b>Data doesn't bounce</b><span>Amounts, tallies, progress and counts move on <code>Motion.dataDraw</code>. Characters, stamps and presses may.</span></li>
+    <li><b>Felt once, only for you</b><span>Haptics for your own action: crossing the line, your vote, your answer. Others' progress arrives silently.</span></li>
+    <li><b>Reduce Motion keeps the meaning</b><span>No tilt, no throw, no confetti. The stamp, the glyph change and the haptic stay; cards fade where they were let go.</span></li>
+    <li><b>Plus is a row, not a banner</b><span>A free house sees one quiet row with the lock where the feature would be, and a sheet that shows what it would find. Once.</span></li>
+  </ul>
+
+  <p class="foot">Local files, nothing loaded from the network. Each page has light and dark, English and Turkish, a Reduce Motion switch, the motion numbers for SwiftUI and a short list of questions for the owner. Built from NestZone's Palette, Motion and Glass (<code>NestZone/Design</code>).</p>
+</main>
+<script>
+// ---------- food, drawn from above ----------
+function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function food(d) {
+  const r = rng(d.seed || 7), W = 690, H = 860, cx = 345, cy = 400; let g = '';
+  const table = d.table || ['#C9A27E', '#B88B63'];
+  // the table: wood boards, or linen
+  g += `<rect width="${W}" height="${H}" fill="${table[0]}"/>`;
+  if (d.linen) for (let i = 0; i < 30; i++) g += `<rect x="${i * 24}" y="0" width="10" height="${H}" fill="${table[1]}" opacity=".25"/><rect x="0" y="${i * 30}" width="${W}" height="10" fill="${table[1]}" opacity=".25"/>`;
+  else for (let i = 0; i < 6; i++) { g += `<rect x="0" y="${i * 150}" width="${W}" height="146" fill="${table[1]}" opacity="${.15 + r() * .25}"/><rect x="0" y="${i * 150 + 146}" width="${W}" height="4" fill="#000" opacity=".12"/>`; for (let k = 0; k < 4; k++) g += `<path d="M0 ${i * 150 + 20 + k * 30} q ${200 + r() * 200} ${r() * 20 - 10} ${W} ${r() * 10}" stroke="#000" stroke-width="2" opacity=".06" fill="none"/>`; }
+  // napkin and cutlery for a sit-down look
+  g += `<rect x="560" y="120" width="160" height="260" rx="10" fill="${d.napkin || '#F4EEE4'}" transform="rotate(8 640 250)" opacity=".95"/>`;
+  g += `<rect x="610" y="150" width="14" height="230" rx="7" fill="#d9d9de" transform="rotate(8 640 250)"/>`;
+  const dish = d.dish || 'plate', R = d.r || 220;
+  g += `<ellipse cx="${cx + 12}" cy="${cy + 22}" rx="${R + 14}" ry="${R + 10}" fill="#000" opacity=".22" filter="url(#soft)"/>`;
+  if (dish === 'plate') g += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#plate)"/><circle cx="${cx}" cy="${cy}" r="${R * .72}" fill="#fff" opacity=".6"/><circle cx="${cx}" cy="${cy}" r="${R * .72}" fill="none" stroke="#000" stroke-opacity=".05" stroke-width="4"/>`;
+  if (dish === 'bowl') g += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${d.bowl || '#F4F1EA'}"/><circle cx="${cx}" cy="${cy}" r="${R * .86}" fill="#000" opacity=".12"/>`;
+  if (dish === 'pan') g += `<rect x="${cx + R - 20}" y="${cy - 22}" width="230" height="44" rx="22" fill="#222"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="#2a2a2c"/><circle cx="${cx}" cy="${cy}" r="${R * .9}" fill="#1a1a1c"/>`;
+  if (dish === 'board') g += `<rect x="${cx - R - 40}" y="${cy - R * .7}" width="${2 * R + 80}" height="${R * 1.4}" rx="26" fill="#B07A45"/><rect x="${cx - R - 40}" y="${cy - R * .7}" width="${2 * R + 80}" height="${R * 1.4}" rx="26" fill="none" stroke="#000" stroke-opacity=".15" stroke-width="6"/>`;
+  g += d.top(cx, cy, R, r);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"><defs><radialGradient id="plate"><stop offset=".7" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E7E3DC"/></radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="14"/></filter><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2"/><feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .1 0"/></filter>
+    <radialGradient id="sheen" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>${g}<rect width="${W}" height="${H}" filter="url(#grain)"/></svg>`;
+  return `url('data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}')`;
+}
+const dots = (r, cx, cy, R, n, col, s1, s2) => Array.from({ length: n }, () => { const a = r() * 6.28, d = Math.sqrt(r()) * R; return `<circle cx="${cx + Math.cos(a) * d}" cy="${cy + Math.sin(a) * d}" r="${s1 + r() * (s2 - s1)}" fill="${col}"/>`; }).join('');
+const leaves = (r, cx, cy, R, n, col) => Array.from({ length: n }, () => { const a = r() * 6.28, d = Math.sqrt(r()) * R, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d; return `<ellipse cx="${x}" cy="${y}" rx="${8 + r() * 6}" ry="${4 + r() * 3}" fill="${col}" transform="rotate(${r() * 180} ${x} ${y})"/>`; }).join('');
+const lemon = (x, y) => `<path d="M${x} ${y} a50 50 0 0 1 100 0Z" fill="#FDE047"/><path d="M${x + 8} ${y} a42 42 0 0 1 84 0Z" fill="#FEF9C3"/>${[30, 60, 90, 120, 150].map(a => `<line x1="${x + 50}" y1="${y}" x2="${x + 50 + Math.cos(a * Math.PI / 180) * 40}" y2="${y - Math.sin(a * Math.PI / 180) * 40}" stroke="#FDE047" stroke-width="3"/>`).join('')}`;
+
+const DISHES = {
+  cook: [
+    { n: ['Mercimek çorbası', 'Mercimek çorbası'], m: 35, who: 'Elif', c: ['#F97316', '#FDBA74'], dish: 'bowl', seed: 3,
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R * .84}" fill="#E8742C"/><circle cx="${x}" cy="${y}" r="${R * .84}" fill="url(#sheen)"/><path d="M${x - 60} ${y - 10} q 40 -50 90 -10 q 40 30 0 60" stroke="#B91C1C" stroke-width="10" fill="none" opacity=".75" stroke-linecap="round"/>${dots(r, x, y, R * .7, 30, '#7F1D1D', 2, 5)}${leaves(r, x + 30, y + 30, 40, 9, '#3F6212')}` + lemon(x - 260, y + 210),
+      b: ['Red lentils, a lot of onion, butter with chilli on top. Twenty minutes of work.', 'Kırmızı mercimek, bol soğan, üstüne pul biberli tereyağı. Yirmi dakikalık iş.'] },
+    { n: ['Pasta al limone', 'Limonlu makarna'], m: 20, who: 'Ayşe', c: ['#FACC15', '#FEF08A'], dish: 'plate', seed: 11,
+      top: (x, y, R, r) => Array.from({ length: 60 }, () => { const a = r() * 6.28, d = r() * R * .5; const x1 = x + Math.cos(a) * d, y1 = y + Math.sin(a) * d; return `<path d="M${x1} ${y1} q ${r() * 120 - 60} ${r() * 120 - 60} ${r() * 160 - 80} ${r() * 160 - 80}" stroke="${r() < .5 ? '#F6D365' : '#EFC050'}" stroke-width="9" fill="none" stroke-linecap="round"/>`; }).join('') + dots(r, x, y, R * .45, 60, '#FFFBEB', 2, 4) + leaves(r, x, y, R * .4, 10, '#4D7C0F') + lemon(x + 120, y + 250),
+      b: ['Spaghetti, lemon zest, parmesan and black pepper. The one for a lazy Tuesday.', 'Spagetti, limon kabuğu, parmesan, karabiber. Tembel salı akşamlarının makarnası.'] },
+    { n: ['Karnıyarık', 'Karnıyarık'], m: 55, who: 'Ayşe', c: ['#6D28D9', '#DC2626'], dish: 'plate', seed: 5, match: true,
+      top: (x, y, R, r) => [-1, 0, 1].map(i => { const ex = x + i * 95, ey = y + i * 12; return `<g transform="rotate(${-18 + i * 4} ${ex} ${ey})"><ellipse cx="${ex}" cy="${ey}" rx="44" ry="150" fill="#3B0764"/><ellipse cx="${ex}" cy="${ey}" rx="34" ry="132" fill="#6B21A8"/><ellipse cx="${ex}" cy="${ey + 6}" rx="26" ry="110" fill="#9A3412"/>${dots(r, ex, ey, 26, 26, '#7C2D12', 3, 7)}${dots(r, ex, ey, 22, 8, '#DC2626', 5, 9)}<rect x="${ex - 6}" y="${ey - 170}" width="12" height="34" rx="6" fill="#4D7C0F"/></g>`; }).join('') + `<path d="M${x - 140} ${y + 150} q 60 30 120 0" stroke="#16A34A" stroke-width="12" fill="none" stroke-linecap="round"/>`,
+      b: ['Fried aubergines split and filled with minced meat, tomato and pepper, baked till soft.', 'Kızarmış patlıcanın içine kıymalı harç, üstüne domates biber, fırında yumuşayana kadar.'] },
+    { n: ['Menemen', 'Menemen'], m: 15, who: 'Can', c: ['#EF4444', '#FDE047'], dish: 'pan', seed: 9,
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R * .86}" fill="#DC4A1F"/>${Array.from({ length: 9 }, () => { const a = r() * 6.28, d = r() * R * .6; return `<path d="M${x + Math.cos(a) * d} ${y + Math.sin(a) * d} q 30 -20 60 0 q 20 30 -10 50 q -40 10 -50 -50Z" fill="#FCD34D" opacity=".95"/>`; }).join('')}${leaves(r, x, y, R * .7, 14, '#15803D')}${dots(r, x, y, R * .75, 30, '#991B1B', 3, 6)}`,
+      b: ['Tomatoes, green peppers, eggs. Onion or no onion is a whole other debate.', 'Domates, biber, yumurta. Soğanlı mı soğansız mı, o ayrı bir tartışma.'] },
+    { n: ['Thai green curry', 'Tay yeşil köri'], m: 30, who: null, c: ['#65A30D', '#BEF264'], dish: 'bowl', bowl: '#1F2937', seed: 13,
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R * .84}" fill="#84A43A"/><circle cx="${x}" cy="${y}" r="${R * .84}" fill="url(#sheen)"/>${dots(r, x, y, R * .7, 14, '#F5F0E1', 10, 18)}${dots(r, x, y, R * .7, 10, '#B45309', 9, 14)}${leaves(r, x, y, R * .7, 14, '#14532D')}${Array.from({ length: 5 }, () => { const a = r() * 6.28, d = r() * R * .5, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; return `<rect x="${px}" y="${py}" width="46" height="9" rx="4.5" fill="#DC2626" transform="rotate(${r() * 180} ${px} ${py})"/>`; }).join('')}`,
+      b: ['Chicken, aubergine and basil in coconut milk. Rice on the side, lime to finish.', 'Hindistancevizi sütünde tavuk, patlıcan, fesleğen. Yanında pilav, üstüne misket limonu.'] },
+    { n: ['Mantı', 'Mantı'], m: 70, who: 'Elif', c: ['#F5F5F4', '#DC2626'], dish: 'plate', seed: 21, match: true,
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R * .66}" fill="#F8F6F1"/>${Array.from({ length: 40 }, () => { const a = r() * 6.28, d = Math.sqrt(r()) * R * .55, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; return `<rect x="${px - 12}" y="${py - 12}" width="24" height="24" rx="8" fill="#EADBC0" stroke="#C9B48F" stroke-width="2" transform="rotate(${r() * 90 + 45} ${px} ${py})"/>`; }).join('')}<path d="M${x - 110} ${y - 30} q 60 -40 120 0 q 60 40 100 -10" stroke="#C2410C" stroke-width="16" fill="none" opacity=".85" stroke-linecap="round"/>${dots(r, x, y, R * .5, 40, '#9A3412', 2, 4)}${leaves(r, x, y, R * .5, 8, '#166534')}`,
+      b: ['Tiny dumplings, garlic yoghurt, butter with red pepper. Worth every fold.', 'Minicik mantılar, sarımsaklı yoğurt, biberli tereyağı. Her kıvrımına değer.'] },
+  ],
+  order: [
+    { n: ['Pizza', 'Pizza'], m: [30, 40], c: ['#DC2626', '#FCD34D'], dish: 'board', r: 210, seed: 4, price: '₺₺',
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R}" fill="#E8B36A"/><circle cx="${x}" cy="${y}" r="${R * .86}" fill="#C2361B"/>${dots(r, x, y, R * .75, 16, '#FFF7E6', 16, 30)}${leaves(r, x, y, R * .75, 10, '#166534')}${[0, 60, 120].map(a => `<line x1="${x - Math.cos(a * Math.PI / 180) * R}" y1="${y - Math.sin(a * Math.PI / 180) * R}" x2="${x + Math.cos(a * Math.PI / 180) * R}" y2="${y + Math.sin(a * Math.PI / 180) * R}" stroke="#7C2D12" stroke-width="3" opacity=".5"/>`).join('')}`,
+      b: ['Thin crust, wood oven, the place on the corner or the one that delivers till 2.', 'İnce hamur, odun fırını. Köşedeki mi, yoksa gece ikiye kadar getiren mi?'] },
+    { n: ['Sushi', 'Suşi'], m: [40, 55], c: ['#F97316', '#0F172A'], dish: 'board', r: 200, seed: 8, price: '₺₺₺', table: ['#1F2937', '#111827'],
+      top: (x, y, R, r) => Array.from({ length: 8 }, (_, i) => { const px = x - 165 + (i % 4) * 110, py = y - 60 + Math.floor(i / 4) * 120; return `<circle cx="${px}" cy="${py}" r="44" fill="#111"/><circle cx="${px}" cy="${py}" r="36" fill="#FAFAF9"/><circle cx="${px}" cy="${py}" r="14" fill="${i % 2 ? '#F97316' : '#16A34A'}"/>`; }).join('') + `<ellipse cx="${x + 170}" cy="${y + 150}" rx="40" ry="22" fill="#84CC16"/>`,
+      b: ['Maki, nigiri, a bit too much wasabi. Someone always wants the salmon one.', 'Maki, nigiri, biraz fazla vasabi. Somonluyu kapan kazanır.'] },
+    { n: ['Lahmacun', 'Lahmacun'], m: [25, 35], c: ['#B91C1C', '#84CC16'], dish: 'board', r: 220, seed: 12, price: '₺', match: true,
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R}" fill="#E8C089"/><circle cx="${x}" cy="${y}" r="${R * .92}" fill="#B4472B"/>${dots(r, x, y, R * .88, 120, '#7F1D1D', 2, 5)}${leaves(r, x - 40, y - 30, 90, 30, '#4D7C0F')}${dots(r, x + 60, y + 50, 50, 10, '#FCE7F3', 6, 10)}` + lemon(x + 110, y + 260),
+      b: ['Thin, crisp, with parsley and lemon. Rolled up, two each, minimum.', 'İnce, çıtır, maydanoz ve limonla. Dürüm yapılır, kişi başı en az iki.'] },
+    { n: ['Burgers', 'Burger'], m: [30, 45], c: ['#D97706', '#FDE68A'], dish: 'board', r: 200, seed: 15, price: '₺₺',
+      top: (x, y, R, r) => `<circle cx="${x - 40}" cy="${y}" r="130" fill="#B45309"/><circle cx="${x - 40}" cy="${y}" r="118" fill="#D98B2B"/><circle cx="${x - 40}" cy="${y}" r="118" fill="url(#sheen)"/>${dots(r, x - 40, y, 95, 26, '#FEF3C7', 3, 5)}` + Array.from({ length: 14 }, (_, i) => `<rect x="${x + 110 + (i % 4) * 18}" y="${y - 90 + i * 10}" width="14" height="${90 + r() * 30}" rx="5" fill="#FBBF24" transform="rotate(${r() * 30 - 15} ${x + 120} ${y})"/>`).join(''),
+      b: ['Smash patties, cheese, pickles, the extra fries nobody ordered and everybody eats.', 'İnce köfte, peynir, turşu. Kimsenin istemediği ama herkesin yediği ekstra patates.'] },
+    { n: ['Pho', 'Pho'], m: [35, 50], c: ['#B45309', '#FCD34D'], dish: 'bowl', seed: 17, price: '₺₺',
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R * .84}" fill="#C88A3D"/><circle cx="${x}" cy="${y}" r="${R * .84}" fill="url(#sheen)"/>${Array.from({ length: 24 }, () => `<path d="M${x - 120 + r() * 80} ${y - 40 + r() * 80} q 60 ${r() * 60 - 30} 160 ${r() * 40 - 20}" stroke="#FFFBEB" stroke-width="7" fill="none" opacity=".85"/>`).join('')}${dots(r, x + 40, y - 50, 60, 5, '#9F4A3A', 22, 30)}${leaves(r, x - 60, y + 60, 50, 14, '#15803D')}`,
+      b: ['Beef broth that cooked all day, rice noodles, a fistful of herbs.', 'Bütün gün kaynamış et suyu, pirinç eriştesi, bir avuç yeşillik.'] },
+  ],
+  out: [
+    { n: ['Meyhane', 'Meyhane'], m: 12, c: ['#0EA5E9', '#F8FAFC'], dish: 'none', seed: 30, match: true, linen: true, table: ['#F1F5F9', '#0EA5E9'],
+      top: (x, y, R, r) => [[-150, -170, '#F8F6F1', '#9F1239'], [40, -190, '#fff', '#65A30D'], [190, -40, '#fff', '#F59E0B'], [-180, 40, '#fff', '#DC2626'], [-10, 30, '#F8F6F1', '#E7E5E4'], [160, 170, '#fff', '#7C2D12'], [-80, 220, '#fff', '#16A34A']].map(([dx, dy, p, f]) => `<circle cx="${x + dx + 6}" cy="${y + dy + 8}" r="78" fill="#000" opacity=".14"/><circle cx="${x + dx}" cy="${y + dy}" r="78" fill="${p}"/><circle cx="${x + dx}" cy="${y + dy}" r="52" fill="${f}"/>${dots(r, x + dx, y + dy, 46, 10, '#fff', 2, 5)}`).join('') + `<circle cx="${x + 250}" cy="${y + 260}" r="40" fill="#E0F2FE" opacity=".8"/><circle cx="${x + 250}" cy="${y + 260}" r="30" fill="#fff"/>`,
+      b: ['Twelve minutes away. Cold meze, hot ones later, nobody in a hurry.', 'On iki dakika ötede. Soğuklar, sonra aralar; kimsenin acelesi yok.'] },
+    { n: ['Ramen bar', 'Ramen'], m: 20, c: ['#F59E0B', '#1C1917'], dish: 'bowl', bowl: '#1C1917', seed: 33, table: ['#3F2A1E', '#2A1B12'],
+      top: (x, y, R, r) => `<circle cx="${x}" cy="${y}" r="${R * .84}" fill="#D9A05B"/>${Array.from({ length: 20 }, () => `<path d="M${x - 140 + r() * 60} ${y + 20 + r() * 70} q 70 ${r() * 40 - 20} 180 ${r() * 30 - 15}" stroke="#FDE68A" stroke-width="8" fill="none"/>`).join('')}${[[-70, -60], [10, -80]].map(([dx, dy]) => `<ellipse cx="${x + dx}" cy="${y + dy}" rx="44" ry="34" fill="#FFF"/><circle cx="${x + dx}" cy="${y + dy}" r="20" fill="#F59E0B"/>`).join('')}<rect x="${x + 70}" y="${y - 150}" width="70" height="140" fill="#14532D" transform="rotate(14 ${x + 100} ${y - 80})"/>${dots(r, x, y + 40, 60, 16, '#4ADE80', 3, 6)}`,
+      b: ['Twenty minutes on the tram. Loud, steamy, quick.', 'Tramvayla yirmi dakika. Gürültülü, buharlı, hızlı.'] },
+    { n: ['Ocakbaşı', 'Ocakbaşı'], m: 8, c: ['#B91C1C', '#F97316'], dish: 'plate', r: 230, seed: 36,
+      top: (x, y, R, r) => `<rect x="${x - 180}" y="${y - 26}" width="360" height="52" rx="26" fill="#7C2D12"/>${dots(r, x, y, 20, 0, '#000', 1, 1)}${Array.from({ length: 12 }, (_, i) => `<rect x="${x - 170 + i * 28}" y="${y - 26}" width="4" height="52" fill="#451A03" opacity=".6"/>`).join('')}<circle cx="${x - 90}" cy="${y + 110}" r="40" fill="#DC2626"/><circle cx="${x - 90}" cy="${y + 110}" r="40" fill="url(#sheen)"/><path d="M${x + 30} ${y + 90} q 60 -10 110 30 q -50 20 -110 -30Z" fill="#16A34A"/>${dots(r, x + 20, y - 110, 70, 50, '#F5DEB3', 3, 5)}`,
+      b: ['Eight minutes’ walk. Adana, grilled peppers, bread that soaks it all up.', 'Sekiz dakika yürüme. Adana, közlenmiş biber, hepsini toplayan lavaş.'] },
+    { n: ['Tapas', 'Tapas'], m: 15, c: ['#C2410C', '#FDE68A'], dish: 'none', seed: 39, table: ['#7C2D12', '#5B1F0C'],
+      top: (x, y, R, r) => [[-130, -120, '#B45309'], [100, -140, '#DC2626'], [-60, 100, '#65A30D'], [150, 90, '#FBBF24']].map(([dx, dy, f]) => `<circle cx="${x + dx}" cy="${y + dy}" r="96" fill="#C2410C"/><circle cx="${x + dx}" cy="${y + dy}" r="80" fill="#9A3412"/><circle cx="${x + dx}" cy="${y + dy}" r="66" fill="${f}"/>${dots(r, x + dx, y + dy, 56, 12, '#FEF3C7', 3, 8)}`).join(''),
+      b: ['Small plates to share, a quarter of an hour away.', 'Paylaşmalık küçük tabaklar, çeyrek saat ötede.'] },
+  ],
+};
+for (const k in DISHES) DISHES[k].forEach((d, i) => { d.kind = k; d.i = i; if (d.dish === 'none') d.dish = 'x'; d.art = food(d); });
+
+const sun = `url('data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 280"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7FC8F8"/><stop offset="1" stop-color="#FFE3B3"/></linearGradient></defs><rect width="200" height="280" fill="url(#g)"/><path d="M60 60l14 18-14 22-14-22z" fill="#F25C54"/><path d="M130 40l12 16-12 20-12-20z" fill="#FFC145"/><path d="M110 100l12 16-12 20-12-20z" fill="#5BC0BE"/><path d="M0 215h20v-20h16v28h18v-36l8-12 8 12v30h22v-14h16v-30l6-14 6 14v34h22v-16h20v24h18v-12h20v80H0z" fill="#1E3A5F"/></svg>`)}')`;
+const d = DISHES.cook.find(x => x.n[0] === 'Karnıyarık'), m = DISHES.cook.find(x => x.n[0] === 'Mantı'), o = DISHES.order.find(x => x.n[0] === 'Lahmacun');
+document.getElementById('c1').style.backgroundImage = sun;
+document.getElementById('c2').style.backgroundImage = d.art; document.getElementById('c2').style.backgroundSize = '150%';
+document.getElementById('t1').style.backgroundImage = sun;
+document.getElementById('t2').style.backgroundImage = o.art; document.getElementById('t2').style.backgroundSize = '180%';
+document.getElementById('t3').style.backgroundImage = m.art; document.getElementById('t3').style.backgroundSize = '180%';
+</script>
+</body>
+</html>

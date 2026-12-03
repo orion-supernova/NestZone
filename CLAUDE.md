@@ -1131,10 +1131,11 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   `recipeImport` (`calendar` and `eventFromElsewhere` still decode, nothing
   refuses with them any more).
   **The basic calendar is free** (owner, 2026-12-03: Apple gives a shared
-  calendar away): events, repeats, RSVP, reminders and copies of the house's
-  events in your own calendar. **Calendar Plus** (`calendarPlus`) is what no
-  other calendar does: sharing your own calendars into the house and copying a
-  housemate's (`calendarShare` writes), money, recipes and shopping on an event
+  calendar away): events, repeats, RSVP, reminders, copies of the house's
+  events in your own calendar, sharing your own calendars with the house and
+  copying a housemate's (`calendarShare` writes never refuse: two people can
+  already do all of it with an iPhone's shared calendar). **Calendar Plus**
+  (`calendarPlus`) is what no other calendar does: money, recipes and shopping on an event
   (`events:create/update` refuse only with a budget or recipes; `stockUp`,
   `addItems`), "Find a time" (`calendarShare:freeSlots`, a read), date polls
   (`timePolls`: create is Plus; voting, closing and removing never are, and

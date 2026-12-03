@@ -32,10 +32,6 @@ extension PlusDetail {
     static let groups: [PlusDetailGroup] = {
         let groups = [
             PlusDetailGroup(title: L10n.plusGroupPlan, details: [
-                PlusDetail(feature: .calendarPlus, symbol: "person.2.badge.gearshape", tint: Palette.hotPink,
-                           title: L10n.plusFeatureCalendarShareTitle, text: L10n.plusFeatureCalendarShareText),
-                PlusDetail(feature: .calendarPlus, symbol: "square.on.square", tint: Palette.indigo,
-                           title: L10n.plusFeatureCalendarCopyTitle, text: L10n.plusFeatureCalendarCopyText),
                 PlusDetail(feature: .calendarPlus, symbol: "calendar.badge.plus", tint: Palette.eventParty,
                            title: L10n.plusFeatureCalendarPlanTitle, text: L10n.plusFeatureCalendarPlanText),
             ]),

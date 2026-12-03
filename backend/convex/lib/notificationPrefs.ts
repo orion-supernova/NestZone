@@ -46,6 +46,8 @@ export const TOPICS = [
   "companion.care",
   "companion.thirsty",
   "home.members",
+  // The Sunday digest (convex/digest.ts), sent under category `calendar`.
+  "home.digest",
   // Never switchable (`UNFILTERED`); listed so every push's topic is here.
   "home.removed",
 ] as const;

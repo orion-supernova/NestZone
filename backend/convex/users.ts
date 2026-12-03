@@ -275,7 +275,7 @@ export const deleteAccountStep = internalMutation({
     // (leaving each home above already ended those shares; this catches a
     // row whose home went another way). Reports they filed or were named in stay: a
     // moderator's record outlives the account.
-    const [reads, updateReads, pro, blocking, blockedBy, hidden, shares, shared, notificationPrefs, presence, importCounts] = await Promise.all([
+    const [reads, updateReads, pro, blocking, blockedBy, hidden, shares, shared, notificationPrefs, presence, importCounts, away] = await Promise.all([
       ctx.db
         .query("activity_reads")
         .withIndex("by_user_home", (q) => q.eq("user_id", userId))
@@ -322,6 +322,10 @@ export const deleteAccountStep = internalMutation({
         .query("recipe_import_counts")
         .withIndex("by_user_day", (q) => q.eq("user_id", userId))
         .take(DELETE_BATCH),
+      ctx.db
+        .query("away")
+        .withIndex("by_user_home", (q) => q.eq("user_id", userId))
+        .take(DELETE_BATCH),
     ]);
     const own = [
       ...reads,
@@ -335,6 +339,7 @@ export const deleteAccountStep = internalMutation({
       ...notificationPrefs,
       ...presence,
       ...importCounts,
+      ...away,
     ];
     await Promise.all(own.map((r) => ctx.db.delete(r._id)));
     if (own.length > 0) return await continueLater();
