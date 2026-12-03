@@ -2,10 +2,10 @@ import Foundation
 
 /// What of Money is free and what is Plus, in one place.
 ///
-/// Owner's default (2026-12-03): the basics are free, because a debt is data
-/// and Splitwise's cap on free entries is the thing people leave it for.
-/// Plus is what saves time: bills and their reminders, budgets, the six-month
-/// trend, export later, and the NestZone-only perks.
+/// Owner's decision (2026-12-03): all of Money is Plus. Settle up, the payment
+/// history, how to pay me, the nudge and the confirm stay free whatever the
+/// plan says, because a debt is data: a house that lapses can still read what
+/// it owes and square it up, it just cannot add to the ledger.
 ///
 /// To flip it, change `basicsAreFree` and nothing else: every gate in
 /// Finance asks `feature(for:)`. The server's gates are a separate matter
@@ -13,8 +13,8 @@ import Foundation
 /// to agree before enforcement is turned on.
 enum MoneyPlan {
 
-    /// `false` brings back "all of Money is Plus".
-    static let basicsAreFree = true
+    /// `true` would make expenses, splits, balances and search free again.
+    static let basicsAreFree = false
 
     /// A thing Money does, as far as the plan is concerned.
     enum Part: Sendable {

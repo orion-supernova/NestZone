@@ -224,8 +224,8 @@
       "version": "2.1.0",
       "kind": "feature",
       "draft": true,
-      "title": "Splitting money, free and much nicer",
-      "body": "Adding expenses and settling up are free now. Pay each other in a tap, snap the receipt, and Plus adds charts, repeats and the house's monthly report.",
+      "title": "Money, rebuilt from the ground up",
+      "body": "Pay each other in a tap, snap the receipt, split it line by line, and see who's up and who's down. Money is part of Plus; settling up and paying back always work, Plus or not.",
       "highlights": [
         "Add expenses and split them any way: equal, shares, percent or a little more for one person",
         "Settle up with each person's IBAN, bank QR, Revolut, PayPal or Swish, right there",
@@ -236,14 +236,14 @@
         "Snap or scan a receipt and split it line by line",
         "Comment on an expense, and log one paid by two of you",
         "Ask someone for money right in your chat, and they can pay part of it",
-        "Charts, repeating expenses, saved splits, export and your house's month on the 1st (Plus)",
-        "Split the groceries by who was home for dinner, and bills by days away (Plus)"
+        "Charts, repeating expenses, saved splits, export and your house's month on the 1st",
+        "Split the groceries by who was home for dinner, and bills by days away"
       ],
       "translations": [
         {
           "language": "tr",
-          "title": "Para işleri artık ücretsiz, hem de çok daha güzel",
-          "body": "Harcama eklemek ve hesaplaşmak artık ücretsiz. Tek dokunuşla öde, fişin fotoğrafını çek; Plus'la grafikler, tekrarlayan harcamalar ve evin aylık özeti de geliyor.",
+          "title": "Para kısmını baştan yaptık",
+          "body": "Tek dokunuşla öde, fişin fotoğrafını çek, satır satır böl, kim alacaklı kim borçlu bir bakışta gör. Para, Plus'ın bir parçası; hesaplaşmak ve borcunu ödemek ise Plus olsun olmasın hep çalışır.",
           "highlights": [
             "Harcamayı istediğin gibi böl: eşit, pay, yüzde ya da birine biraz fazla",
             "Hesaplaşırken herkesin IBAN'ı, banka QR'ı, Revolut'u, PayPal'ı ya da Swish'i hemen orada",
@@ -254,14 +254,14 @@
             "Fişin fotoğrafını çek ya da tara, kalem kalem böl",
             "Harcamaya yorum yaz; ikinizin birlikte ödediği bir harcamayı da gir",
             "Sohbetten direkt para iste, karşı taraf bir kısmını da ödeyebilir",
-            "Grafikler, tekrarlayan harcamalar, kayıtlı bölüşümler, dışa aktarma ve her ayın 1'inde evin özeti (Plus)",
-            "Market alışverişini kim akşam evdeydi ona göre, faturaları da kimin kaç gün yok olduğuna göre böl (Plus)"
+            "Grafikler, tekrarlayan harcamalar, kayıtlı bölüşümler, dışa aktarma ve her ayın 1'inde evin özeti",
+            "Market alışverişini kim akşam evdeydi ona göre, faturaları da kimin kaç gün yok olduğuna göre böl"
           ]
         },
         {
           "language": "sv",
-          "title": "Dela pengar, gratis och mycket smidigare",
-          "body": "Att lägga till utgifter och göra upp är gratis nu. Betala varandra med ett tryck, fota kvittot, och med Plus får ni diagram, återkommande utgifter och hemmets månad.",
+          "title": "Pengar, helt omgjort",
+          "body": "Betala varandra med ett tryck, fota kvittot, dela det rad för rad och se vem som ligger på plus och minus. Pengar ingår i Plus; att göra upp och betala tillbaka funkar alltid, med eller utan Plus.",
           "highlights": [
             "Lägg till utgifter och dela hur ni vill: lika, andelar, procent eller lite mer för en person",
             "Gör upp med var och ens IBAN, bank-QR, Revolut, PayPal eller Swish, direkt där",
@@ -272,8 +272,8 @@
             "Fota eller skanna ett kvitto och dela upp det rad för rad",
             "Kommentera en utgift, och lägg in en som två av er betalade",
             "Be om pengar direkt i chatten, och den andra kan betala en del",
-            "Diagram, återkommande utgifter, sparade fördelningar, export och hemmets månad den 1:a (Plus)",
-            "Dela maten efter vem som åt hemma och räkningar efter dagar borta (Plus)"
+            "Diagram, återkommande utgifter, sparade fördelningar, export och hemmets månad den 1:a",
+            "Dela maten efter vem som åt hemma och räkningar efter dagar borta"
           ]
         }
       ]

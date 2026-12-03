@@ -183,7 +183,7 @@ struct MainView: View {
         #if DEBUG || MEASURE
         .onAppear { FrameMeter.shared.todayAppeared() }
         #endif
-        .dock(isEnabled: showsDock) {
+        .dock(isEnabled: store.dockVisible) {
             NowDock(store: store.scope(state: \.now, action: \.now))
         }
         // One panel and one Settings sheet for the whole tab bar, whichever
@@ -320,28 +320,6 @@ struct MainView: View {
         // Keyed on the house and the person, so a change of either restarts it.
         .task(id: PurchaseWatch(home: store.companion.homeID, user: store.companion.userID)) {
             if CompanionFlag.isEnabled { await store.send(.companion(.watchPurchases)).finish() }
-        }
-    }
-
-    /// Whether the dock is drawn. It steps aside where the screen has a field
-    /// of its own at the bottom — the shopping list's composer, and a chat —
-    /// so there are never two text fields stacked over the tab bar. (Only on
-    /// iOS 26.1 and later; 26.0 cannot hide an accessory once it is shown.)
-    private var showsDock: Bool {
-        // Switched off in Customize: no bar anywhere, and Add anything is the
-        // `+` in each tab's top bar instead (`sessionToolbar`).
-        if !store.now.showsDock { return false }
-        // The movie game lays its swipe buttons out over the whole screen, so
-        // the accessory would sit on top of them.
-        let top = store.state[stack: store.selectedTab].path.last
-        if case .movieNight = top { return false }
-        switch store.selectedTab {
-        case .lists:
-            return !(store.lists.path.isEmpty && store.lists.selected == .shopping)
-        case .messages:
-            return store.messages.path.isEmpty
-        case .today, .plans, .house:
-            return true
         }
     }
 
@@ -710,9 +688,11 @@ extension View {
 
     /// The dock, as the tab bar's accessory.
     ///
-    /// `isEnabled` is iOS 26.1: on 26.0 an accessory, once given, is always
-    /// drawn, so the dock simply stays — the app's floor is still 26.0 and a
-    /// phone on it loses nothing but the step aside.
+    /// `isEnabled` is iOS 26.1: it removes the accessory without tearing down
+    /// the content's state, so the dock's store stays subscribed. On 26.0 an
+    /// accessory, once given, is always drawn, so the dock simply stays — the
+    /// app's floor is still 26.0 and a phone on it loses nothing but the step
+    /// aside.
     @ViewBuilder
     func dock(isEnabled: Bool, @ViewBuilder content: () -> some View) -> some View {
         if #available(iOS 26.1, *) {

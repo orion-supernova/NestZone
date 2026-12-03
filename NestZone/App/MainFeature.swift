@@ -1229,6 +1229,26 @@ public struct MainFeature: Sendable {
 }
 
 extension MainFeature.State {
+    /// Whether the dock is drawn. Only at a tab's root: a pushed screen (a
+    /// recipe, an event, the movie game) has its own bottom button, and the
+    /// dock plus the tab bar plus that button ate the screen. At the Lists
+    /// root the shopping list's composer and in Messages the chat's own field
+    /// keep it away too, so there are never two fields over the tab bar.
+    /// Presentation only: `NowFeature` and its subscriptions run either way.
+    public var dockVisible: Bool {
+        // Switched off in Customize: no bar anywhere, and Add anything is the
+        // `+` in each tab's top bar instead (`sessionToolbar`).
+        guard now.showsDock else { return false }
+        switch selectedTab {
+        case .today, .plans, .house:
+            return self[stack: selectedTab].path.isEmpty
+        case .lists:
+            return lists.path.isEmpty && lists.selected != .shopping
+        case .messages:
+            return messages.path.isEmpty
+        }
+    }
+
     /// The stack behind a tab. Chat keeps its own and is never asked for one.
     subscript(stack tab: MainFeature.Tab) -> RouteStack.State {
         get {

@@ -472,7 +472,13 @@ struct PlusFootnote: View {
             Button { isShowingDetails = true } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                     if pro.isPro {
-                        Text(pro.carriedByLine ?? L10n.plusCoverDoneTitle)
+                        // Always says what the line is, then whose Plus it is.
+                        if let line = pro.carriedByLine {
+                            Text(L10n.plusFootnote) + Text(verbatim: " · ") + Text(line)
+                        } else {
+                            Text(L10n.plusFootnote)
+                        }
+                        PlusMark(isLocked: false, style: .caption)
                     } else {
                         Text(L10n.plusFootnote)
                         PlusMark(isLocked: true, style: .caption)

@@ -27,6 +27,9 @@ public struct FinanceView: View {
     @State private var sheet: MoneySheet?
     /// A currency to look at the balances in (Plus), or `nil` for their own.
     @State private var displayCurrency: String?
+    #if DEBUG || MEASURE
+    @State private var demoPosition = ScrollPosition()
+    #endif
 
     fileprivate enum MoneySheet: String, Identifiable {
         case charts, export, recurring, presets
@@ -84,9 +87,13 @@ public struct FinanceView: View {
             .padding(.bottom, Metrics.scrollBottomInset)
             .animation(Motion.spring, value: store.section)
         }
+        #if DEBUG || MEASURE
+        .scrollPosition($demoPosition)
+        .task(id: store.hasSummary) { await scrollForDemo() }
+        #endif
         .background(Backdrop(tint: theme.accent))
         .scrollDismissesKeyboard(.interactively)
-        .scrollEdgeEffectStyle(.soft, for: .top)
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .navigationTitle(Text(L10n.managementModuleFinanceTitle))
         .navigationBarTitleDisplayMode(.inline)
         .segmentToolbar {
@@ -172,6 +179,23 @@ public struct FinanceView: View {
         .modifier(MoneyExtraSheets(store: store, sheet: $sheet))
     }
 
+    #if DEBUG || MEASURE
+    /// `-moneyScrollTo balances|bills|budgets|bottom` scrolls the overview
+    /// there two seconds after the summary has loaded, so a screen below the
+    /// fold can be photographed on a simulator nobody touches.
+    private func scrollForDemo() async {
+        guard store.hasSummary,
+              let anchor = UserDefaults.standard.string(forKey: "moneyScrollTo") else { return }
+        try? await Task.sleep(for: .seconds(2))
+        switch anchor {
+        case "balances": demoPosition.scrollTo(id: "moneyBalances", anchor: .top)
+        case "bills": demoPosition.scrollTo(id: "moneyBills", anchor: .top)
+        case "budgets": demoPosition.scrollTo(id: "moneyBudgets", anchor: .top)
+        default: demoPosition.scrollTo(edge: .bottom)
+        }
+    }
+    #endif
+
     /// The one secondary tool on the left: what used to be only "At a glance"
     /// is now the first entry of a menu, so the bar keeps one item per side.
     private var moreMenu: some View {
@@ -220,7 +244,7 @@ public struct FinanceView: View {
         Menu {
             Button { store.send(.addExpenseTapped) } label: {
                 Label { Text(L10n.financeAddExpense) } icon: {
-                    Image(systemName: "creditcard")
+                    Image(systemName: pro.isPro ? "creditcard" : PlusStyle.lockedSymbol)
                 }
             }
             Button { store.send(.addBillTapped) } label: {
@@ -395,14 +419,14 @@ public struct FinanceView: View {
                 .appear(2)
 
                 if store.summary.members.count > 1 {
-                    balancesCard.appear(3)
+                    balancesCard.id("moneyBalances").appear(3)
                 }
                 historyLink.appear(3)
                 if !store.billsNeedingAttention.isEmpty {
-                    billsPreview.appear(4)
+                    billsPreview.id("moneyBills").appear(4)
                 }
                 if !store.budgetRows.isEmpty {
-                    budgetsPreview.appear(5)
+                    budgetsPreview.id("moneyBudgets").appear(5)
                 }
                 if store.hasEventSpend {
                     eventsPreview.appear(6)
@@ -867,7 +891,6 @@ public struct FinanceView: View {
             .glassCard(cornerRadius: Metrics.tightRadius)
         }
         .buttonStyle(.pressable)
-        .padding(.horizontal, Metrics.screenPadding)
     }
 
     /// "Ayşe says she paid you": the answer is one tap away from the overview,
@@ -892,7 +915,6 @@ public struct FinanceView: View {
                 }
             }
         }
-        .padding(.horizontal, Metrics.screenPadding)
         .animation(Motion.spring, value: store.paymentsToConfirm)
     }
 
@@ -1395,15 +1417,20 @@ private struct ExpenseRow: View {
                 Text(Money.text(expense.amount, currency: expense.currency))
                     .font(.system(.subheadline, design: .rounded, weight: .semibold))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 if let yourShare, yourShare != 0 {
                     Text(yourShare > 0
                         ? L10n.financeYouLent(Money.text(yourShare, currency: expense.currency))
                         : L10n.financeYouBorrowed(Money.text(-yourShare, currency: expense.currency)))
                         .font(.caption.weight(.medium))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                         .foregroundStyle(yourShare > 0 ? Palette.successText : Palette.warningText)
                 }
             }
+            .layoutPriority(1)
         }
         // No lean on this row: interactive glass tracks the finger from
         // touch-down, and this row's finger belongs to `SwipeToDelete`. The two
@@ -1594,45 +1621,21 @@ private struct BillRow: View {
                     // move, and only the first of them keeps moving.
                     .pulse(urgency.demandsAttention && isLead)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(bill.title)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                        HStack(spacing: 5) {
-                            Text(countdown)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(.primary)
-                            Text("·").font(.caption).foregroundStyle(.secondaryText)
-                            Text(bill.cycle.title)
-                                .font(.caption)
-                                .foregroundStyle(.secondaryText)
-                            if bill.responsible != nil {
-                                Text("·").font(.caption).foregroundStyle(.secondaryText)
-                                Text(payerName)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondaryText)
-                                    .lineLimit(1)
-                            }
-                            // Whether anybody will actually be told. A bill with
-                            // no reminder is the one that gets missed, and the
-                            // row is where that is worth knowing.
-                            if !bill.reminders.isEmpty {
-                                Image(systemName: "bell.fill")
-                                    .font(.system(size: 8))
-                                    .foregroundStyle(.secondaryText)
-                                    .accessibilityLabel(Text(
-                                        L10n.financeReminderCount(bill.reminders.count)
-                                    ))
-                            }
+                    // Beside the amount when both fit on their lines, and
+                    // above it when the type is large, so neither is ever
+                    // cut short or wrapped inside a word.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            details
+                            Spacer(minLength: 4)
+                            amount
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            details
+                            amount
                         }
                     }
-
-                    Spacer(minLength: 4)
-
-                    Text(Money.text(bill.amount, currency: bill.currency))
-                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                        .monospacedDigit()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .contentShape(.rect)
             }
@@ -1673,6 +1676,45 @@ private struct BillRow: View {
         .glassEffectID(bill.id.rawValue, in: glass)
         .animation(Motion.fade, value: isPaying)
         .accessibilityElement(children: .contain)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(bill.title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Text(countdown)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            subtitle
+                .font(.caption)
+                .foregroundStyle(.secondaryText)
+                .lineLimit(1)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var amount: some View {
+        Text(Money.text(bill.amount, currency: bill.currency))
+            .font(.system(.subheadline, design: .rounded, weight: .semibold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    /// "Monthly · Oskar", with a bell when somebody will be told.
+    /// A bill with no reminder is the one that gets missed, and the row is
+    /// where that is worth knowing.
+    private var subtitle: Text {
+        var parts = [String(localized: bill.cycle.title)]
+        if bill.responsible != nil { parts.append(payerName) }
+        var text = Text(parts.joined(separator: " \u{00B7} "))
+        if !bill.reminders.isEmpty {
+            text = text + Text(" ") + Text(Image(systemName: "bell.fill"))
+        }
+        return text
     }
 
     /// Days, not hours: "due today" is what a person calls a bill due in nine
