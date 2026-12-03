@@ -66,6 +66,7 @@
         "Going shopping? Your list follows you on the lock screen, and the house sees you're out",
         "Movie night shows the votes coming in and the winner the moment you match",
         "From four in the afternoon, Tonight shows what's for dinner and who's home",
+        "Buttons for Control Center, the Lock Screen and the Action button: add anything, add to shopping, go shopping, what's for dinner",
         "Turn any of them off in Settings, Notifications"
       ],
       "translations": [
@@ -77,6 +78,7 @@
             "Markete mi çıktın? Liste kilit ekranında seninle geliyor, evdekiler de alışverişte olduğunu görüyor",
             "Film gecesinde oylar geldikçe görünüyor, eşleşince kazanan film hemen çıkıyor",
             "Öğleden sonra dörtten itibaren Bu akşam: ne yeniyor, kim evde",
+            "Denetim Merkezi, kilit ekranı ve Eylem düğmesi için kısayollar: bir şey ekle, alışverişe ekle, alışverişe çık, akşam ne yiyoruz",
             "İstemediğini Ayarlar > Bildirimler'den kapat"
           ]
         },
@@ -88,6 +90,7 @@
             "Ska du handla? Listan följer med på låsskärmen, och hemmet ser att du är ute",
             "Filmkväll visar rösterna som kommer in och vinnaren så fort ni matchar",
             "Från klockan fyra visar I kväll vad det blir till middag och vem som är hemma",
+            "Knappar för Kontrollcenter, låsskärmen och Åtgärdsknappen: lägg till, lägg till i inköpslistan, ut och handla, vad blir det till middag",
             "Stäng av det du inte vill ha i Inställningar, Notiser"
           ]
         }
@@ -183,6 +186,7 @@
         "Our cookbook and Explore, every recipe with a photo or its own icon",
         "Cook step by step, with timers you can tap right in the text and on the lock screen",
         "Find a recipe on a cooking site and add it to your cookbook in a tap (Plus)",
+        "Snap a cookbook page and the recipe fills itself in for you to check (Plus)",
         "Plan the week and get one list, scaled to who's eating and minus what's at home (Plus)",
         "Prep a few dishes at once: the long oven steps go first, the rest fits in between (Plus)"
       ],
@@ -195,6 +199,7 @@
             "Yemek defterimiz ve Keşfet: her tarifin bir fotoğrafı ya da kendi simgesi var",
             "Adım adım pişir; yazıdaki süreye dokun, zamanlayıcı kilit ekranında da görünsün",
             "Bir yemek sitesinde tarif bul, tek dokunuşla defterine ekle (Plus)",
+            "Yemek kitabından bir sayfanın fotoğrafını çek, tarif kendiliğinden dolsun; sen sadece kontrol et (Plus)",
             "Haftayı planla, kaç kişi yiyecekse ona göre tek liste çıksın, evde olanlar düşülsün (Plus)",
             "Birkaç yemeği birden hazırla: fırında uzun sürenler önce başlar, gerisi araya sığar (Plus)"
           ]
@@ -207,6 +212,7 @@
             "Vår kokbok och Utforska, varje recept med ett foto eller en egen ikon",
             "Laga steg för steg, med timer du trycker fram direkt i texten och på låsskärmen",
             "Hitta ett recept på en matsajt och lägg det i kokboken med ett tryck (Plus)",
+            "Fota en sida ur kokboken så fylls receptet i åt dig, du kollar bara att det stämmer (Plus)",
             "Planera veckan och få en lista, efter hur många som äter och minus det ni har hemma (Plus)",
             "Förbered flera rätter på en gång: de långa ugnsstegen först, resten passar in emellan (Plus)"
           ]

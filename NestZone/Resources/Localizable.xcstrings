@@ -65839,6 +65839,342 @@
         }
       }
     },
+    "recipes_scan_header": {
+      "comment": "From a cookbook page",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From a cookbook page"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir yemek kitabı sayfasından"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Från en kokboksida"
+          }
+        }
+      }
+    },
+    "recipes_scan_button": {
+      "comment": "Scan a cookbook page",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan a cookbook page"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yemek kitabından sayfa tara"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skanna en kokboksida"
+          }
+        }
+      }
+    },
+    "recipes_scan_camera": {
+      "comment": "Scan with the camera",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan with the camera"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamerayla tara"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skanna med kameran"
+          }
+        }
+      }
+    },
+    "recipes_scan_library": {
+      "comment": "Choose photos",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose photos"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotoğraf seç"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Välj foton"
+          }
+        }
+      }
+    },
+    "recipes_scan_reading": {
+      "comment": "Reading the page…",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the page…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sayfa okunuyor…"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Läser sidan …"
+          }
+        }
+      }
+    },
+    "recipes_scan_footer": {
+      "comment": "The page is read on your phone. Check every line before you save.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The page is read on your phone. Check every line before you save."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sayfa telefonunda okunur. Kaydetmeden önce her satıra bak."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidan läses på din telefon. Kolla varje rad innan du sparar."
+          }
+        }
+      }
+    },
+    "recipes_scan_from_page": {
+      "comment": "Read from a scanned page. Check it over before you save.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read from a scanned page. Check it over before you save."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taranan sayfadan okundu. Kaydetmeden önce bir göz at."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inläst från en skannad sida. Kolla igenom den innan du sparar."
+          }
+        }
+      }
+    },
+    "recipes_scan_use_photo": {
+      "comment": "Use the page as the recipe photo",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the page as the recipe photo"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sayfayı tarifin fotoğrafı yap"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Använd sidan som receptets foto"
+          }
+        }
+      }
+    },
+    "recipes_scan_use_photo_hint": {
+      "comment": "Off by default. A page is not a picture of the dish.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off by default. A page is not a picture of the dish."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Varsayılan olarak kapalı. Sayfa, yemeğin fotoğrafı değil."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Av som standard. En sida är ingen bild på rätten."
+          }
+        }
+      }
+    },
+    "recipes_scan_nothing": {
+      "comment": "Couldn't find a recipe on that page. Try again in good light, flat and straight on.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't find a recipe on that page. Try again in good light, flat and straight on."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O sayfada tarif bulamadım. İyi ışıkta, düz ve tam karşıdan tekrar dene."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hittade inget recept på sidan. Försök igen i bra ljus, rakt ovanifrån."
+          }
+        }
+      }
+    },
+    "recipes_scan_done": {
+      "comment": "Page read: %lld ingredients and %lld steps. Check them before you save.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page read: %lld ingredients and %lld steps. Check them before you save."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sayfa okundu: %lld malzeme ve %lld adım. Kaydetmeden önce kontrol et."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidan är inläst: %lld ingredienser och %lld steg. Kolla dem innan du sparar."
+          }
+        }
+      }
+    },
+    "recipes_scan_replace_title": {
+      "comment": "Replace what you've written?",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace what you've written?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yazdıklarının yerine geçsin mi?"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersätta det du har skrivit?"
+          }
+        }
+      }
+    },
+    "recipes_scan_replace_message": {
+      "comment": "The scanned page replaces the title, ingredients and steps in this form.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The scanned page replaces the title, ingredients and steps in this form."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taranan sayfa, bu formdaki başlığın, malzemelerin ve adımların yerine geçer."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den skannade sidan ersätter titeln, ingredienserna och stegen i formuläret."
+          }
+        }
+      }
+    },
+    "recipes_scan_replace_confirm": {
+      "comment": "Replace",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değiştir"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersätt"
+          }
+        }
+      }
+    },
     "recipes_compose_link_header": {
       "comment": "From a link",
       "extractionState": "manual",

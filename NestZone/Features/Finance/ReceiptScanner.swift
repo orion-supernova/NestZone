@@ -8,6 +8,10 @@ import VisionKit
 struct ReceiptCamera: UIViewControllerRepresentable {
     let onScan: ([UIImage]) -> Void
     let onCancel: () -> Void
+    /// A caller that reads small type (a cookbook page) caps how many pages it
+    /// takes and how big each is, as it is produced; receipts take them all.
+    var maxPages = Int.max
+    var maxEdge: CGFloat?
 
     static var isAvailable: Bool { VNDocumentCameraViewController.isSupported }
 
@@ -26,9 +30,26 @@ struct ReceiptCamera: UIViewControllerRepresentable {
         init(_ parent: ReceiptCamera) { self.parent = parent }
 
         func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
-            let pages = (0..<scan.pageCount).map { scan.imageOfPage(at: $0) }
+            let count = min(scan.pageCount, parent.maxPages)
+            let pages = (0..<count).map { index -> UIImage in
+                let page = scan.imageOfPage(at: index)
+                guard let edge = parent.maxEdge else { return page }
+                return Self.downscaled(page, maxEdge: edge)
+            }
             parent.onScan(pages)
         }
+        private static func downscaled(_ image: UIImage, maxEdge: CGFloat) -> UIImage {
+            let longest = max(image.size.width, image.size.height) * image.scale
+            guard longest > maxEdge, longest > 0 else { return image }
+            let ratio = maxEdge / longest
+            let size = CGSize(width: image.size.width * image.scale * ratio, height: image.size.height * image.scale * ratio)
+            let format = UIGraphicsImageRendererFormat.default()
+            format.scale = 1
+            return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+        }
+
         func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) { parent.onCancel() }
         func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: any Error) { parent.onCancel() }
     }

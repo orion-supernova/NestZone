@@ -38,6 +38,22 @@ public struct ComposeRecipeFeature: Sendable {
         /// "Paste a link": the address, and whether the server is reading it.
         public var linkText = ""
         public var isImporting = false
+
+        /// "Scan a cookbook page": the page is being read, the first page as a
+        /// cover photo (ready once read), and whether the person wants it as
+        /// the cover. Off unless they tick it: a page is not a picture of
+        /// the dish. `scanReads` and `scanFailed` are what the screen
+        /// announces and ticks on.
+        var isReadingPage = false
+        var pageUpload: PhotoUpload?
+        var attachPage = false
+        var fromScan = false
+        var scanFailed = false
+        var scanReads = 0
+        /// A scan that waits for the person to say it may replace what they
+        /// have written.
+        var pendingScan: PendingScan?
+        var isConfirmingReplace = false
         @Shared(.pro) public var pro: ProStatus
 
         public init(homeID: HomeID) { self.homeID = homeID }
@@ -119,6 +135,36 @@ public struct ComposeRecipeFeature: Sendable {
             sourceName = draft.sourceName
         }
 
+        /// What a scanned page found goes into the form for checking. A field
+        /// the page did not say is left as it is; the lines it did say replace
+        /// what was there, and the recipe is the house's own, not a web one.
+        mutating func apply(_ scan: ScannedRecipe) {
+            if let found = scan.title, !found.isEmpty { title = found }
+            if let found = scan.summary, !found.isEmpty { summary = found }
+            if !scan.ingredients.isEmpty { ingredients = scan.ingredients }
+            if !scan.steps.isEmpty { steps = scan.steps }
+            if let found = scan.servings { servings = min(max(found, 1), 100) }
+            if let found = scan.prepMinutes { prepTime = min(max(found, 0), 10080) }
+            if let found = scan.cookMinutes { cookTime = min(max(found, 0), 10080) }
+            origin = .own
+            sourceURL = nil
+            sourceName = nil
+            fromScan = true
+        }
+
+        /// Anything the person has already put in the form.
+        var hasWriting: Bool {
+            !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || !cleanedIngredients.isEmpty || !cleanedSteps.isEmpty
+        }
+
+        mutating func commit(_ pending: PendingScan) {
+            apply(pending.scan)
+            pageUpload = pending.upload
+            attachPage = false
+            scanReads += 1
+        }
+
         public var canSubmit: Bool {
             !isSubmitting && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
@@ -160,6 +206,12 @@ public struct ComposeRecipeFeature: Sendable {
         case tagToggled(String)
         case importLinkTapped
         case linkImported(RecipeDraft)
+        /// A free house tapped "Scan a cookbook page".
+        case scanLocked
+        case scanStarted
+        case scanRead(ScannedRecipe, PhotoUpload?)
+        case replaceConfirmed
+        case replaceDeclined
         case submitTapped
         case linesParsed([String], [ParsedIngredient])
         case failed(AppError)
@@ -259,6 +311,39 @@ public struct ComposeRecipeFeature: Sendable {
                 state.apply(draft)
                 return .none
 
+            case .scanLocked:
+                return .run { _ in paywall.request(.recipeImport) }
+
+            case .scanStarted:
+                state.isReadingPage = true
+                state.scanFailed = false
+                state.inlineError = nil
+                return .none
+
+            case let .scanRead(scan, upload):
+                state.isReadingPage = false
+                guard !scan.isEmpty else {
+                    state.scanFailed = true
+                    return .none
+                }
+                let pending = PendingScan(scan: scan, upload: upload)
+                if state.hasWriting {
+                    state.pendingScan = pending
+                    state.isConfirmingReplace = true
+                } else {
+                    state.commit(pending)
+                }
+                return .none
+
+            case .replaceConfirmed:
+                if let pending = state.pendingScan { state.commit(pending) }
+                state.pendingScan = nil
+                return .none
+
+            case .replaceDeclined:
+                state.pendingScan = nil
+                return .none
+
             case let .linesParsed(lines, parsed):
                 guard lines.count == parsed.count else { return .none }
                 state.parsedByLine = Dictionary(zip(lines, parsed), uniquingKeysWith: { first, _ in first })
@@ -292,8 +377,13 @@ public struct ComposeRecipeFeature: Sendable {
                     sourceName: state.sourceName,
                     structuredIngredients: state.structured
                 )
-                return .run { send in
-                    _ = try await recipes.create(new)
+                let cover = state.attachPage ? state.pageUpload : nil
+                return .run { [homeID = state.homeID] send in
+                    let created = try await recipes.create(new)
+                    // The recipe is saved by now; a cover that does not go up
+                    // is one the person can add from the recipe, so it is not
+                    // an error here.
+                    if let cover { _ = try? await recipes.setPhoto(homeID, created.id, cover) }
                     await send(.finished)
                 } catch: { error, send in
                     await send(.failed(AppError(error)))
@@ -316,6 +406,12 @@ public struct ComposeRecipeFeature: Sendable {
             Reduce { state, _ in parse(lines, &state) }
         }
     }
+}
+
+/// A scan read while the form already holds the person's own words.
+struct PendingScan: Equatable {
+    var scan: ScannedRecipe
+    var upload: PhotoUpload?
 }
 
 /// A site's name as a person would say it: the host, without `www.`.

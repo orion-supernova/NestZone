@@ -738,7 +738,7 @@ public struct AppFeature: Sendable {
 
             case let .inviteLinkOpened(url):
                 // A tap on a Live Activity goes where the same news would.
-                if let tap = PushTap(liveURL: url) { return .send(.pushTapped(tap)) }
+                if let tap = PushTap(liveURL: url) ?? PushTap(controlURL: url) { return .send(.pushTapped(tap)) }
                 guard let token = InviteLink.token(from: url) else { return .none }
                 let pending = PendingInvite(token: token, opened: now)
                 state.$pendingInviteRaw.withLock { $0 = pending.raw }

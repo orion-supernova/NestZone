@@ -24,6 +24,9 @@ public struct PushTap: Equatable, Sendable {
         /// An appliance (a warranty ending) or a recurring job (one is due).
         case asset(AssetID)
         case maintenance(MaintenanceID)
+        /// A control (Control Center, Lock Screen, Action button): opens the
+        /// app on an action, not on a thing.
+        case control(ControlLink.Kind)
     }
 
     public var category: ActivityCategory
@@ -76,6 +79,7 @@ extension PushTap.Link {
         case .recipe: .recipes
         case .timePoll: .calendar
         case .expense, .paymentRequest: .finance
+        case .control: .other
         }
     }
 }

@@ -19,3 +19,12 @@ extension PushTap {
         self.init(category: category, home: home)
     }
 }
+
+extension PushTap {
+    /// `nestzone://control/<kind>`: a control pressed outside the app. No
+    /// house is named, so it lands in the one that is open.
+    init?(controlURL url: URL) {
+        guard let kind = ControlLink.kind(from: url) else { return nil }
+        self.init(category: .other, link: .control(kind))
+    }
+}

@@ -13447,6 +13447,76 @@ extension L10n {
         r("recipes_compose_link_button", "Import")
     }
 
+    /// From a cookbook page
+    public static var recipesScanHeader: LocalizedStringResource {
+        r("recipes_scan_header", "From a cookbook page")
+    }
+
+    /// Scan a cookbook page
+    public static var recipesScanButton: LocalizedStringResource {
+        r("recipes_scan_button", "Scan a cookbook page")
+    }
+
+    /// Scan with the camera
+    public static var recipesScanCamera: LocalizedStringResource {
+        r("recipes_scan_camera", "Scan with the camera")
+    }
+
+    /// Choose photos
+    public static var recipesScanLibrary: LocalizedStringResource {
+        r("recipes_scan_library", "Choose photos")
+    }
+
+    /// Reading the page…
+    public static var recipesScanReading: LocalizedStringResource {
+        r("recipes_scan_reading", "Reading the page…")
+    }
+
+    /// The page is read on your phone. Check every line before you save.
+    public static var recipesScanFooter: LocalizedStringResource {
+        r("recipes_scan_footer", "The page is read on your phone. Check every line before you save.")
+    }
+
+    /// Read from a scanned page. Check it over before you save.
+    public static var recipesScanFromPage: LocalizedStringResource {
+        r("recipes_scan_from_page", "Read from a scanned page. Check it over before you save.")
+    }
+
+    /// Use the page as the recipe photo
+    public static var recipesScanUsePhoto: LocalizedStringResource {
+        r("recipes_scan_use_photo", "Use the page as the recipe photo")
+    }
+
+    /// Off by default. A page is not a picture of the dish.
+    public static var recipesScanUsePhotoHint: LocalizedStringResource {
+        r("recipes_scan_use_photo_hint", "Off by default. A page is not a picture of the dish.")
+    }
+
+    /// Couldn't find a recipe on that page. Try again in good light, flat and straight on.
+    public static var recipesScanNothing: LocalizedStringResource {
+        r("recipes_scan_nothing", "Couldn't find a recipe on that page. Try again in good light, flat and straight on.")
+    }
+
+    /// Page read: %lld ingredients and %lld steps. Check them before you save.
+    public static func recipesScanDone(_ a0: Int, _ a1: Int) -> LocalizedStringResource {
+        r("recipes_scan_done", "Page read: \(a0) ingredients and \(a1) steps. Check them before you save.")
+    }
+
+    /// Replace what you've written?
+    public static var recipesScanReplaceTitle: LocalizedStringResource {
+        r("recipes_scan_replace_title", "Replace what you've written?")
+    }
+
+    /// The scanned page replaces the title, ingredients and steps in this form.
+    public static var recipesScanReplaceMessage: LocalizedStringResource {
+        r("recipes_scan_replace_message", "The scanned page replaces the title, ingredients and steps in this form.")
+    }
+
+    /// Replace
+    public static var recipesScanReplaceConfirm: LocalizedStringResource {
+        r("recipes_scan_replace_confirm", "Replace")
+    }
+
     /// From %@. Check it over before you save.
     public static func recipesComposeFromSource(_ a0: String) -> LocalizedStringResource {
         r("recipes_compose_from_source", "From \(a0). Check it over before you save.")

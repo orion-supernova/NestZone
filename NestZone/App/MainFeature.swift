@@ -1082,6 +1082,8 @@ public struct MainFeature: Sendable {
     private func routePush(_ state: inout State, _ tap: PushTap) -> Effect<Action> {
         let from = state.selectedTab
         switch tap.link {
+        case let .control(kind):
+            return routeControl(&state, kind)
         case let .event(eventID, startMs?):
             let day = CalendarDay(Date(timeIntervalSince1970: Double(startMs) / 1000))
             return open(.event(eventID, day), from: from, &state)
@@ -1130,6 +1132,39 @@ public struct MainFeature: Sendable {
                 await send(.pushRecipeFound(found))
             }
             .cancellable(id: PushTapCancel.routing, cancelInFlight: true)
+        }
+    }
+
+    /// A control pressed outside the app. Each one is an action the app
+    /// already has, so this only picks which.
+    private func routeControl(_ state: inout State, _ kind: ControlLink.Kind) -> Effect<Action> {
+        switch kind {
+        case .add:
+            state.selectedTab = .today
+            state.presentCapture()
+            return .none
+        case .shoppingAdd:
+            state.presentCapture(kind: .shopping)
+            return .none
+        case .shoppingTrip:
+            let tab = Tab(HubModule.shopping.group)
+            let opened = open(.module(.shopping), from: state.selectedTab, &state)
+            // The trip starts once the list has said whether one is running.
+            return .merge(
+                opened,
+                .send(Self.shoppingAction(tab, .goingShoppingRequested))
+            )
+        case .dinner:
+            return open(.decideDinner, from: state.selectedTab, &state)
+        }
+    }
+
+    private static func shoppingAction(_ tab: Tab, _ action: ShoppingFeature.Action) -> Action {
+        let screen = RouteStack.Action.segments(.element(id: .shopping, action: .screen(.shopping(action))))
+        switch tab {
+        case .plans: return .plans(screen)
+        case .house: return .house(screen)
+        default: return .lists(screen)
         }
     }
 
