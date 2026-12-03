@@ -29,9 +29,9 @@ struct PaywallView: View {
     private var isOnboarding: Bool { store.context == .onboarding }
 
     /// Whether there is a button to buy with: plans loaded and the house not
-    /// already covered.
+    /// already covered, and the person not already paying.
     private var showsPurchaseBar: Bool {
-        !store.isCovered && !store.isLoading && !store.isUnavailable && store.selected != nil
+        !store.isCovered && !store.showsCoverage && !store.isLoading && !store.isUnavailable && store.selected != nil
     }
 
     var body: some View {
@@ -44,6 +44,10 @@ struct PaywallView: View {
                     coverage.appear(2)
                     if store.isCovered {
                         covered
+                    } else if store.showsCoverage {
+                        // Someone who already pays is not sold Plus again.
+                        PlusCoverageView(store: store.scope(state: \.coverage, action: \.coverage))
+                            .appear(3)
                     } else {
                         plans.appear(3)
                         if let trial = store.selected?.trialDays, let package = store.selected {
@@ -74,7 +78,7 @@ struct PaywallView: View {
                     .accessibilityLabel(Text(L10n.paywallClose))
                     .accessibilityIdentifier("PaywallClose")
                     // Closing would cancel the settling of a payment.
-                    .disabled(store.isPurchasing || store.isRestoring)
+                    .disabled(store.isPurchasing || store.isRestoring || store.coverage.isMoving)
                 }
             }
             .overlay { if store.didSucceed { successStamp } }
@@ -82,7 +86,7 @@ struct PaywallView: View {
             .sensoryFeedback(.success, trigger: store.stamps)
             .task { await store.send(.task).finish() }
             // Not swipe-dismissable while a payment is in flight.
-            .interactiveDismissDisabled(store.isPurchasing || store.isRestoring)
+            .interactiveDismissDisabled(store.isPurchasing || store.isRestoring || store.coverage.isMoving)
         }
     }
 
@@ -212,10 +216,8 @@ struct PaywallView: View {
             Text(L10n.paywallCoversTwoHomes)
                 .font(.footnote)
                 .foregroundStyle(.secondaryText)
-            if let carrier = store.status.carrier, store.status.isPro {
-                Text(store.status.mine
-                    ? L10n.paywallCarriedByYou
-                    : L10n.paywallCarriedBy(carrier.name ?? User.displayName(name: nil, email: nil)))
+            if let line = store.status.carriedByLine {
+                Text(line)
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
             }
@@ -277,7 +279,11 @@ struct PaywallView: View {
             }
             .buttonStyle(.depth)
             .overlay { sheenOverlay }
-            .disabled(store.isPurchasing || store.isRestoring || store.selected == nil)
+            // Until the server has said whether this person already pays,
+            // the button is shown and waits: a second purchase is never made
+            // on a guess. The first-run preview has no status to wait for.
+            .disabled(store.isPurchasing || store.isRestoring || store.selected == nil
+                || (!store.isPreview && !store.status.isLoaded))
             .accessibilityIdentifier("PaywallSubscribe")
             .task(id: store.packages.isEmpty) { await runSheen() }
 

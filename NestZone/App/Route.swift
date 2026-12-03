@@ -275,6 +275,9 @@ public struct RouteStack: Sendable {
         case .calendar(.delegate(.openSettings)):
             return .send(.delegate(.open(.calendarSettings)))
 
+        case .calendar(.delegate(.syncRequested)):
+            return .send(.delegate(.calendarSyncRequested))
+
         case .calendarSettings(.delegate(.changed)):
             return .send(.delegate(.calendarSettingsChanged))
 

@@ -64,6 +64,13 @@ struct PlusDetailsView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)
                 .multilineTextAlignment(.center)
+            // Whose Plus covers this house, when it is on.
+            if status.isLoaded, let line = status.carriedByLine {
+                Text(line)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.secondaryText)
+                    .multilineTextAlignment(.center)
+            }
         }
         .frame(maxWidth: .infinity)
     }

@@ -2,9 +2,10 @@
 //
 // A house is Pro while any current member holds an unexpired `pro`
 // entitlement (a `pro_entitlements` row, written from RevenueCat's answer by
-// convex/pro.ts) — and the house is among the first `PLUS_HOMES_PER_PERSON`
-// homes that member joined, so one subscription cannot carry every house its
-// owner walks into. Read per member: a house is a handful of people, so this
+// convex/pro.ts) — and the house is one of the `PLUS_HOMES_PER_PERSON`
+// homes that member's Plus covers (the ones they chose, then join order,
+// `coveredHomes`), so one subscription cannot carry every house its owner
+// walks into. Read per member: a house is a handful of people, so this
 // is a handful of indexed point reads, never a scan.
 //
 // Three switches, all deployment env vars:
@@ -97,18 +98,41 @@ export async function entitlementOf(
 export const PLUS_HOMES_PER_PERSON = 2;
 
 /**
- * The homes a person's own Plus covers, in join order: the first
- * `PLUS_HOMES_PER_PERSON` homes in their `home_id` mirror that they are still
- * a member of.
+ * How many times one person may move their Plus off a home within
+ * `PLUS_MOVE_WINDOW_MS`. Moving is how a person picks which homes their Plus
+ * covers; without a limit one subscription could rotate through every house
+ * its owner belongs to. Filling a free slot is not a move and is never
+ * limited.
+ */
+export const PLUS_MOVE_LIMIT = 3;
+export const PLUS_MOVE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** The moves that still count against the limit at `now`, oldest first. */
+export function recentMoves(user: Doc<"users">, now: number): number[] {
+  return (user.plus_moves ?? []).filter((t) => t > now - PLUS_MOVE_WINDOW_MS).sort((a, b) => a - b);
+}
+
+/** When the next move is allowed: `null` when one is allowed now. */
+export function nextMoveAt(user: Doc<"users">, now: number): number | null {
+  const moves = recentMoves(user, now);
+  if (moves.length < PLUS_MOVE_LIMIT) return null;
+  return moves[moves.length - PLUS_MOVE_LIMIT] + PLUS_MOVE_WINDOW_MS;
+}
+
+/**
+ * The homes a person's own Plus covers, in order: first the homes they chose
+ * (`users.plus_homes`), then, for any slot left, the homes in their
+ * `home_id` mirror in join order; at most `PLUS_HOMES_PER_PERSON`, and only
+ * homes that still exist and still list them.
  *
  * Join order is the order of `users.home_id`. Every writer appends on join
  * (`homes.create`, `homes.join`, `demo.seedHousehold`: a `Set` of the old
  * array plus the new id, which keeps the order and puts the new one last) and
  * every remover filters (`departHome`, `cascadeDeleteHome`), which keeps the
  * order of what is left; leaving and coming back is a new join, at the end.
- * There is no join timestamp to prefer. A mirror entry for a home that is
- * gone or no longer lists the person is skipped, so a stale entry can never
- * take a slot.
+ * A person who never chose has no `plus_homes` and is covered in join order,
+ * as everybody was before choosing existed. A chosen home they left frees its
+ * slot, which the next home in join order takes.
  *
  * Says nothing about whether the person carries Plus; ask `userHasPro`.
  */
@@ -117,9 +141,11 @@ export async function coveredHomes(
   user: Doc<"users">,
 ): Promise<Id<"homes">[]> {
   const covered: Id<"homes">[] = [];
-  for (const id of user.home_id ?? []) {
+  const seen = new Set<Id<"homes">>();
+  for (const id of [...(user.plus_homes ?? []), ...(user.home_id ?? [])]) {
     if (covered.length >= PLUS_HOMES_PER_PERSON) break;
-    if (covered.includes(id)) continue;
+    if (seen.has(id)) continue;
+    seen.add(id);
     const home = await ctx.db.get(id);
     if (home && (home.members ?? []).includes(user._id)) covered.push(id);
   }
@@ -128,12 +154,11 @@ export async function coveredHomes(
 
 /**
  * Whether this member's Plus, if they carry it, reaches `home`: whether
- * `home` is among the first `PLUS_HOMES_PER_PERSON` homes they are a member
- * of. Walks their mirror only up to `home` or the cap, whichever comes
- * first, so a person in one or two homes costs one or two reads.
+ * `home` is among the homes `coveredHomes` gives them.
  *
  * A member whose mirror lacks `home` (it should never, but the two are
- * separate documents) is treated as having joined it last.
+ * separate documents) is treated as having joined it last: covered only
+ * while a slot is free.
  */
 async function coversHome(
   ctx: QueryCtx | MutationCtx,
@@ -143,94 +168,91 @@ async function coversHome(
   if (!(home.members ?? []).includes(userId)) return false;
   const user = await ctx.db.get(userId);
   if (!user) return false;
-  const seen = new Set<Id<"homes">>();
-  let before = 0;
-  for (const id of user.home_id ?? []) {
-    if (id === home._id) return true; // reached it with a slot still free
-    if (seen.has(id)) continue;
-    seen.add(id);
-    const other = await ctx.db.get(id);
-    if (other && (other.members ?? []).includes(userId)) {
-      before += 1;
-      if (before >= PLUS_HOMES_PER_PERSON) return false;
-    }
-  }
-  // Not in the mirror at all: it counts after every home that is.
-  return before < PLUS_HOMES_PER_PERSON;
+  const covered = await coveredHomes(ctx, user);
+  if (covered.includes(home._id)) return true;
+  const listed = (user.home_id ?? []).includes(home._id) || (user.plus_homes ?? []).includes(home._id);
+  return !listed && covered.length < PLUS_HOMES_PER_PERSON;
 }
 
+/** One member whose Plus covers a house, and how long for. */
+export type Carrier = {
+  userId: Id<"users">;
+  expiresAt: number | null;
+  willRenew: boolean;
+};
+
 /**
- * Whether `home` is Pro, and who carries it.
+ * Who carries Plus for `home`, best first, at most `limit` of them.
  *
  * A member carries it for this home only when they hold Plus (an active
  * entitlement, or the comp list) *and* this home is one their Plus covers
- * (`PLUS_HOMES_PER_PERSON`, in join order). Coverage is checked only for
- * members who hold Plus, and only until one is found, so a house nobody pays
- * for costs what it always did: one indexed read per member.
+ * (`coveredHomes`). Coverage is checked only for members who hold Plus, and
+ * only until `limit` are found, so a house nobody pays for costs what it
+ * always did: one indexed read per member.
  *
- * `prefer` names the member to credit when several carry it — the caller,
- * so "your Pro covers this house" is said to the person who pays rather than
- * to whoever sorts first. Otherwise lifetime beats a date, and the latest
- * date wins; a comped member comes after every paying one.
+ * `prefer` comes first when they carry it — the caller, so "your Plus covers
+ * this house" is said to the person who pays rather than to whoever sorts
+ * first. Then lifetime beats a date, and the latest date wins; a comped member
+ * comes after every paying one. `exclude` is left out entirely, to ask "would
+ * this house still be Plus without them?".
  */
-export async function homeProStatus(
+export async function homeCarriers(
   ctx: QueryCtx | MutationCtx,
   home: Doc<"homes">,
-  prefer?: Id<"users">,
-): Promise<ProStatus> {
-  const members = home.members ?? [];
-  if (members.length === 0) return { pro: false };
+  opts: { prefer?: Id<"users">; exclude?: Id<"users">; limit?: number } = {},
+): Promise<Carrier[]> {
+  const limit = opts.limit ?? Number.POSITIVE_INFINITY;
+  const members = (home.members ?? []).filter((m) => m !== opts.exclude);
+  if (members.length === 0 || limit <= 0) return [];
 
   const comped = compedUsers();
-  const compedStatus = (userId: Id<"users">): ProStatus => ({
-    pro: true,
-    carriedBy: userId,
-    expiresAt: null,
-    willRenew: true,
-  });
-
   const now = Date.now();
   const rows = await Promise.all(members.map((m) => entitlementOf(ctx, m)));
   const active = rows.filter(
     (r): r is Doc<"pro_entitlements"> => r !== null && entitlementActive(r, now),
   );
-  const compedMembers = members.filter((m) => comped.has(m));
-  if (active.length === 0 && compedMembers.length === 0) return { pro: false };
+  // A comped member with a paid row is judged by the row: same answer, and
+  // the row has a real end date to show.
+  const compedOnly = members.filter((m) => comped.has(m) && !active.some((r) => r.user_id === m));
+  if (active.length === 0 && compedOnly.length === 0) return [];
 
-  // The caller first, paid or comped, when their Plus reaches this home.
-  const isMember = prefer !== undefined && members.includes(prefer);
-  if (isMember) {
-    const own = active.find((r) => r.user_id === prefer);
-    if ((own || comped.has(prefer!)) && (await coversHome(ctx, prefer!, home))) {
-      return own ? describe(own) : compedStatus(prefer!);
-    }
-  }
+  const candidates: Carrier[] = [
+    ...[...active]
+      .sort((a, b) => {
+        if (a.expires_at === null) return b.expires_at === null ? 0 : -1;
+        if (b.expires_at === null) return 1;
+        return b.expires_at - a.expires_at;
+      })
+      .map((r) => ({ userId: r.user_id, expiresAt: r.expires_at, willRenew: r.will_renew })),
+    ...compedOnly.map((m) => ({ userId: m, expiresAt: null, willRenew: true })),
+  ];
+  const preferred = candidates.findIndex((c) => c.userId === opts.prefer);
+  if (preferred > 0) candidates.unshift(...candidates.splice(preferred, 1));
 
-  // Then whoever else carries it with room for this home: lifetime first,
-  // then the latest end.
-  const ranked = [...active].sort((a, b) => {
-    if (a.expires_at === null) return b.expires_at === null ? 0 : -1;
-    if (b.expires_at === null) return 1;
-    return b.expires_at - a.expires_at;
-  });
-  for (const row of ranked) {
-    if (isMember && row.user_id === prefer) continue;
-    if (await coversHome(ctx, row.user_id, home)) return describe(row);
+  const carriers: Carrier[] = [];
+  for (const candidate of candidates) {
+    if (carriers.length >= limit) break;
+    if (await coversHome(ctx, candidate.userId, home)) carriers.push(candidate);
   }
-  for (const m of compedMembers) {
-    if (isMember && m === prefer) continue;
-    if (active.some((r) => r.user_id === m)) continue; // already judged above
-    if (await coversHome(ctx, m, home)) return compedStatus(m);
-  }
-  return { pro: false };
+  return carriers;
 }
 
-function describe(row: Doc<"pro_entitlements">): ProStatus {
+/**
+ * Whether `home` is Pro, and who carries it: the first of `homeCarriers`.
+ */
+export async function homeProStatus(
+  ctx: QueryCtx | MutationCtx,
+  home: Doc<"homes">,
+  prefer?: Id<"users">,
+  exclude?: Id<"users">,
+): Promise<ProStatus> {
+  const [first] = await homeCarriers(ctx, home, { prefer, exclude, limit: 1 });
+  if (!first) return { pro: false };
   return {
     pro: true,
-    carriedBy: row.user_id,
-    expiresAt: row.expires_at,
-    willRenew: row.will_renew,
+    carriedBy: first.userId,
+    expiresAt: first.expiresAt,
+    willRenew: first.willRenew,
   };
 }
 

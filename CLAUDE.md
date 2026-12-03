@@ -472,15 +472,26 @@ before changing anything here.
 ./deploy.sh              # backend, changelog, version, merge dev -> stage, push
 ./deploy.sh --backend    # backend + changelog only, no release
 ./deploy.sh --bump patch # 1.9.0 -> 1.9.1 first
+./deploy.sh --stack      # another TestFlight build of the version being built up
 ./deploy.sh --dry-run    # say what would happen, touch nothing
 ./deploy.sh --local      # archive and upload from this Mac instead
 ```
 
-**Every build is its own version (owner's rule, 2026-11-23).** Never two
-builds of one version: each release is `./deploy.sh --bump patch` (or minor)
-with its own changelog entry, and the script refuses a version `stage`
-already carries. The build number still increments, but nobody reasons in
-build numbers any more.
+**Versions stack until there is something to send to Apple (owner's decision,
+2026-12-01, replacing "every build is its own version").** Eight tiny
+versions in a fortnight filled the update sheet, and the App Store takes
+a release every week at best. So work collects under the next minor (2.1.0,
+`MARKETING_VERSION` on `dev`), with one changelog entry for it that stays
+`draft: true` until it ships. Another TestFlight build of the same version is
+`./deploy.sh --stack` (same version, next build number, a draft entry is
+enough, never submitted for review as it is). When the owner says GO, the
+release is the plain `./deploy.sh`, with the draft turned on in the same
+commit. A fix that cannot wait (a crash, as 2.0.6) is still its own patch
+version, and its notes fold into the version that follows it. The script still
+refuses to release a version `stage` already carries unless `--stack` is used.
+Keep what App Store people will see in one group: an update sheet group is a
+version, so fold the notes of every version they skipped into the one they
+install.
 
 **What each part means (from 2.0.0, owner's decision 2026-11-28).** Major
 (`--bump major`) only when the app changes what it is or how people start
@@ -1086,12 +1097,20 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   any current member has an unexpired `pro_entitlements` row (lib/pro.ts);
   there is no plan field on the home, so a payer who leaves takes Pro with
   them. **One person's Plus covers at most two homes** (`PLUS_HOMES_PER_PERSON`):
-  the first two they are still a member of, in the order of their `home_id`
-  mirror, which every join appends to and every departure filters, so it is
-  join order. A third home is allowed and gets nothing from them (it is Plus
-  only if another member there has room), so one subscription cannot carry
-  every house its owner walks into; comped people follow the same cap, and
-  `pro:status` says which homes the caller's own Plus covers (`coverage`).
+  the ones they chose (`users.plus_homes`), then join order (their `home_id`
+  mirror) for any slot left; leaving a home frees its slot. A third home is
+  allowed and gets nothing from them (it is Plus only if another member there
+  has room), so one subscription cannot carry every house its owner walks
+  into; comped people follow the same cap. `pro:status` says which homes the
+  caller's own Plus covers (`coverage`) and everyone whose Plus covers the
+  house (`carriers`). **Plus is never sold to someone who already carries
+  it**: in a house their Plus does not reach, the app offers "Add your Plus
+  here" (a free slot) or "Move Plus here" (`pro:moveCoverage`, which home it
+  comes off, `pro:coverage` saying whether that house stays Plus through
+  someone else; 3 moves per 30 days). A purchase is a success only when the
+  *house* is Plus (`pro:refresh`'s `homePro`), and a buyer who never chose
+  gets their Plus on the house they bought from (`placeHere`). A future
+  "more homes" product is offered only on the move sheet.
   Rows are written only from RevenueCat's answer (`pro:refresh`, the
   6-hourly `pro:sweep`), never from what a phone says; the RevenueCat app
   user id is the Convex user id. `pro:status` is the app's live read.
@@ -1216,8 +1235,9 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   `calendar_shares` is one row per person and home (which calendars, by an
   opaque key the phone hashes, each `busy` or `details`); `shared_busy` holds
   the uploaded window. `replace` swaps one calendar's window in one
-  transaction and the server strips title and location for `busy`, whatever
-  the phone sent. Uploads are Plus (`calendar`); `stop`, `mine` and `inRange`
+  transaction (an item that ended earlier today is kept, one that ended more
+  than a day ago is not) and the server strips title and location for `busy`,
+  whatever the phone sent. Uploads are Plus (`calendar`); `stop`, `mine` and `inRange`
   never refuse. `inRange` joins on the owner's live share row, so turning a
   calendar off or to busy hides it at once while the scheduled cleanup
   catches up. Departure, account deletion and the house purge delete them; a

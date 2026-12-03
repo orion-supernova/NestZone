@@ -62854,6 +62854,486 @@
           }
         }
       }
+    },
+    "plus_carrier_you": {
+      "comment": "In a list of who carries Plus for the house: the person reading it, first (\"Plus from you and Ayşe\").",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "you"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sen"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dig"
+          }
+        }
+      }
+    },
+    "paywall_plus_from_you_and": {
+      "comment": "Paywall and Plus page: the person looking and others both cover the house; %@ is the others, a localized list of names.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus from you and %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sen ve %@ sayesinde bu evde Plus açık."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus från dig och %@"
+          }
+        }
+      }
+    },
+    "plus_from_you_and": {
+      "comment": "Settings Plus summary: the person looking and others both cover the house; %@ is the others, a localized list of names.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From you and %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sen ve %@ sayesinde"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Från dig och %@"
+          }
+        }
+      }
+    },
+    "paywall_plus_from": {
+      "comment": "Paywall and Plus page: whose Plus covers the house; a localized list of one or more names.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus from %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sağ olsun, bu evde Plus açık."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus från %@"
+          }
+        }
+      }
+    },
+    "plus_cover_add_title": {
+      "comment": "Heading for someone who already pays for Plus and has a free slot; the house name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your Plus to %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ için Plus'ını aç"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lägg till ditt Plus i %@"
+          }
+        }
+      }
+    },
+    "plus_cover_add_message": {
+      "comment": "Under the add heading: homes covered now, then the most it covers.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You already have Plus. It covers %lld of %lld homes, so there's room for this one."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaten Plus'ın var, %2$lld evden %1$lld tanesinde açık. Bu ev için de yerin var."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du har redan Plus. Det gäller %lld av %lld hem, så det finns plats för det här."
+          }
+        }
+      }
+    },
+    "plus_cover_add_button": {
+      "comment": "Button that puts the person's Plus on this house.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Plus to this house"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus'ı bu eve de aç"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lägg till Plus här"
+          }
+        }
+      }
+    },
+    "plus_cover_move_title": {
+      "comment": "Heading when every slot of the person's Plus is taken.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move Plus here"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus'ı buraya taşı"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flytta Plus hit"
+          }
+        }
+      }
+    },
+    "plus_cover_move_message": {
+      "comment": "Under the move heading; the house that gets Plus.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Plus already covers as many homes as it can. Pick one to take it off, and %@ gets it instead."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus'ın şu an dolu. Plus'ın kalkacağı evi seç, yerine %@ için açılsın."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ditt Plus gäller redan så många hem det kan. Välj ett att ta bort det från, så får %@ det i stället."
+          }
+        }
+      }
+    },
+    "plus_cover_move_button": {
+      "comment": "Button that takes Plus off the chosen home and puts it here.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move Plus"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus'ı taşı"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flytta Plus"
+          }
+        }
+      }
+    },
+    "plus_cover_stays": {
+      "comment": "Row under a covered home: another member's Plus keeps it on Plus; the member's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays on Plus through %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sayesinde Plus'ta kalır"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behåller Plus via %@"
+          }
+        }
+      }
+    },
+    "plus_cover_loses": {
+      "comment": "Row under a covered home that nobody else covers.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loses Plus"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus'sız kalır"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Förlorar Plus"
+          }
+        }
+      }
+    },
+    "plus_cover_moves_left": {
+      "comment": "Quiet line: moves left, then the most allowed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld moves left in 30 days"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 günde %1$lld taşıma hakkın kaldı (en çok %2$lld)"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld av %lld flyttar kvar på 30 dagar"
+          }
+        }
+      }
+    },
+    "plus_cover_limit": {
+      "comment": "The move limit is spent; a short date.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can move Plus again on %@."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ günü Plus'ı yine taşıyabilirsin."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kan flytta Plus igen den %@."
+          }
+        }
+      }
+    },
+    "plus_cover_retry": {
+      "comment": "The server answered with something that is not a move.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus wasn't moved. Please try again."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus taşınamadı, bir daha dene."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus flyttades inte. Försök igen."
+          }
+        }
+      }
+    },
+    "plus_cover_housemate": {
+      "comment": "Quiet line under the move choice.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or ask a housemate to get Plus for this house."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya da ev arkadaşlarından biri Plus alsın, ev de Plus'a geçsin."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eller be någon i hemmet skaffa Plus till det här hemmet."
+          }
+        }
+      }
+    },
+    "plus_cover_done_title": {
+      "comment": "Stamp after Plus was put on a house from Settings.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus is on"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus açıldı"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus är på"
+          }
+        }
+      }
+    },
+    "plus_cover_done_message": {
+      "comment": "Stamp message; the house name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is on Plus now."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ artık Plus'ta."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ har Plus nu."
+          }
+        }
+      }
+    },
+    "plus_cover_change": {
+      "comment": "Settings, Plus card: menu for a person who pays, listing their homes Plus does not cover.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cover another home"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başka bir eve Plus ver"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Täck ett annat hem"
+          }
+        }
+      }
+    },
+    "plus_cover_unnamed_home": {
+      "comment": "Plus coverage picker: a home the server and the app have no name for.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your other home"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diğer evin"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ditt andra hem"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

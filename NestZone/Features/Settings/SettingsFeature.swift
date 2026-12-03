@@ -183,6 +183,8 @@ public struct SettingsFeature: Sendable {
         case calendar(CalendarSettingsFeature)
         case notifications(NotificationSettingsFeature)
         case invite(InviteFeature)
+        /// Putting this person's Plus on another of their homes.
+        case plusCoverage(PlusCoverageFeature)
     }
 
     public enum Action: BindableAction {
@@ -227,6 +229,8 @@ public struct SettingsFeature: Sendable {
         /// "Delete" was chosen in the dialog and Apple's sheet is on its way.
         /// Nothing else about the deletion can start until it answers.
         case deleteAccountConfirmed
+        /// A home Plus does not cover yet, chosen under "Cover another home".
+        case plusCoverageHomeTapped(HomeID)
         case plusRestoreTapped
         case plusRestoreFinished(Result<Bool, AppError>)
         /// Apple answered the fresh sign-in the deletion asks for. The code is
@@ -607,6 +611,21 @@ public struct SettingsFeature: Sendable {
             case .sessionReady:
                 guard state.isSigningOut, !state.isAwaitingSession else { return .none }
                 return signOut(&state)
+
+            case let .plusCoverageHomeTapped(id):
+                guard let home = state.homes[id: id] else { return .none }
+                state.destination = .plusCoverage(PlusCoverageFeature.State(
+                    homeID: id,
+                    houseName: home.name,
+                    homeNames: Dictionary(state.homes.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+                ))
+                return .none
+
+            case .destination(.presented(.plusCoverage(.delegate(.finished)))):
+                // The child's own timer, which dies with the sheet, so this
+                // only ever closes the coverage sheet.
+                if case .plusCoverage? = state.destination { state.destination = nil }
+                return .none
 
             case .plusRestoreTapped:
                 guard !state.isRestoringPlus else { return .none }

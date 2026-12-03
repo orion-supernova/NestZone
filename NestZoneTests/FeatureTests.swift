@@ -4785,6 +4785,13 @@ struct CalendarFeatureTests {
         } withDependencies: { configure(&$0) }
     }
 
+    @Test("Pulling the calendar down asks for the same pass as Sync now")
+    func pullToRefreshAsksForASync() async {
+        let store = Self.store()
+        await store.send(.refreshPulled)
+        await store.receive(\.delegate.syncRequested)
+    }
+
     @Test("A multi-day event is indexed on every day it covers, not just its first")
     func multiDayIndexing() async {
         let store = Self.store()

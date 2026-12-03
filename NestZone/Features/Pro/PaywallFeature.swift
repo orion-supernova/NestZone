@@ -19,6 +19,10 @@ public struct PaywallFeature: Sendable {
         /// run ends in.
         public var context: Context
         public var houseName: String
+        /// The house the sheet was opened from: what a purchase is settled
+        /// against, and what the person's own Plus is put on when they
+        /// already pay. Nil for the first-run preview, which has no house.
+        public var homeID: HomeID?
         /// The owner's preview of the first run: the plans are shown even for
         /// a house that already has Plus.
         public var isPreview: Bool
@@ -42,6 +46,14 @@ public struct PaywallFeature: Sendable {
         public var stamps = 0
         public var didSucceed = false
         public var message: Message?
+        /// A purchase or a restore found Plus on the person's account that
+        /// does not reach this house (theirs is full), so the plans give way
+        /// to the choice of which home it covers. Kept even before the live
+        /// status says so.
+        public var needsCoverage = false
+        /// Putting the person's own Plus on this house, for someone who
+        /// already pays.
+        public var coverage: PlusCoverageFeature.State
         @Shared(.pro) public var status: ProStatus
 
         public enum Context: Equatable, Sendable { case sheet, onboarding }
@@ -51,13 +63,16 @@ public struct PaywallFeature: Sendable {
             context: Context = .sheet,
             isPreview: Bool = false,
             houseName: String = "",
-            homeNames: [HomeID: String] = [:]
+            homeNames: [HomeID: String] = [:],
+            homeID: HomeID? = nil
         ) {
             self.feature = feature
             self.context = context
             self.isPreview = isPreview
             self.houseName = houseName
             self.homeNames = homeNames
+            self.homeID = homeID
+            self.coverage = PlusCoverageFeature.State(homeID: homeID, houseName: houseName, homeNames: homeNames)
         }
 
         /// A line under the plans: not an alert, because nothing here is an
@@ -87,6 +102,17 @@ public struct PaywallFeature: Sendable {
         /// Whether the house is already covered, which turns the sheet from a
         /// sale into a receipt.
         public var isCovered: Bool { status.isLoaded && status.isPro && !isPreview }
+
+        /// Whether the person already carries Plus themselves. They are never
+        /// sold it again: the house is covered by moving theirs, not by a
+        /// second purchase.
+        public var carriesPlus: Bool {
+            !isPreview && ((status.isLoaded && status.coverage != nil) || needsCoverage)
+        }
+
+        /// The face for a person who pays already and whose Plus does not
+        /// reach this house: add it, or move it, instead of the plans.
+        public var showsCoverage: Bool { !isCovered && !isPreview && homeID != nil && carriesPlus }
     }
 
     public enum Action: Equatable {
@@ -101,6 +127,10 @@ public struct PaywallFeature: Sendable {
         case purchaseFinished(Result<PlusPurchaseOutcome, AppError>)
         case restoreTapped
         case restoreFinished(Result<Bool, AppError>)
+        /// A purchase or a restore left the person with Plus that does not
+        /// reach this house.
+        case activeButUncovered
+        case coverage(PlusCoverageFeature.Action)
         case closeTapped
         case delegate(Delegate)
 
@@ -120,6 +150,7 @@ public struct PaywallFeature: Sendable {
     public init() {}
 
     public var body: some ReducerOf<Self> {
+        Scope(state: \.coverage, action: \.coverage) { PlusCoverageFeature() }
         Reduce { state, action in
             switch action {
             case .task:
@@ -161,14 +192,30 @@ public struct PaywallFeature: Sendable {
             case .purchaseTapped:
                 // `-storeDemo 1`: a paywall for screenshots buys nothing.
                 if StoreDemo.isOn { return .none }
+                // Someone who already pays is never sold Plus again; this is
+                // the guard that holds even if a view forgets to hide the button.
+                guard !state.carriesPlus else { return .none }
                 guard let package = state.selected, !state.isPurchasing, !state.isRestoring,
                       !state.didSucceed else { return .none }
                 state.isPurchasing = true
                 state.message = nil
+                let homeID = state.homeID
+                // What the settling found out about the house, for after the
+                // store's sheet has closed.
+                let houseCovered = LockIsolated<Bool?>(nil)
                 return .run { send in
                     do {
                         let outcome = try await purchases.purchase(package.id) {
-                            try await Self.settle(proClient: proClient, clock: clock)
+                            let covered = try await Self.settle(
+                                proClient: proClient, clock: clock, homeID: homeID, placeHere: homeID != nil
+                            )
+                            houseCovered.setValue(covered)
+                        }
+                        // Paid, and the account has Plus, but this house does
+                        // not: it is not a success, it is a choice.
+                        if outcome == .purchased, houseCovered.value == false {
+                            await send(.activeButUncovered)
+                            return
                         }
                         await send(.purchaseFinished(.success(outcome)))
                     } catch PurchasesError.notYetCredited {
@@ -205,15 +252,25 @@ public struct PaywallFeature: Sendable {
                 guard !state.isPurchasing, !state.isRestoring else { return .none }
                 state.isRestoring = true
                 state.message = nil
+                let homeID = state.homeID
                 return .run { send in
-                    await send(.restoreFinished(Result {
+                    do {
                         try await purchases.restore()
-                        if try await proClient.refresh().active { return true }
-                        // RevenueCat saw nothing on this phone: ask the App
-                        // Store itself, then the server once more.
-                        try await purchases.syncAppStore()
-                        return try await proClient.refresh().active
-                    }.mapError(AppError.init)))
+                        var answer = try await Self.refresh(proClient, homeID: homeID)
+                        if answer.outcome == .inactive {
+                            // RevenueCat saw nothing on this phone: ask the App
+                            // Store itself, then the server once more.
+                            try await purchases.syncAppStore()
+                            answer = try await Self.refresh(proClient, homeID: homeID)
+                        }
+                        switch answer.outcome {
+                        case .covered: await send(.restoreFinished(.success(true)))
+                        case .inactive: await send(.restoreFinished(.success(false)))
+                        case .activeButUncovered: await send(.activeButUncovered)
+                        }
+                    } catch {
+                        await send(.restoreFinished(.failure(AppError(error))))
+                    }
                 }
 
             case .restoreFinished(.success(true)):
@@ -230,11 +287,30 @@ public struct PaywallFeature: Sendable {
                 if !error.isSilent { state.message = .failed(error) }
                 return .none
 
+            case .activeButUncovered:
+                state.isPurchasing = false
+                state.isRestoring = false
+                state.needsCoverage = true
+                state.message = nil
+                return .none
+
+            case .coverage(.delegate(.moved)):
+                // The stamp is the paywall's, one for every way in.
+                return succeed(&state)
+
+            case .coverage(.delegate(.noLongerPlus)):
+                // Nothing of their own to move after all: back to the plans.
+                state.needsCoverage = false
+                return .none
+
+            case .coverage:
+                return .none
+
             case .closeTapped:
                 // Closing cancels the effect that is settling a payment, and a
                 // payment half settled is the one thing this sheet must not
-                // leave behind.
-                guard !state.isPurchasing, !state.isRestoring else { return .none }
+                // leave behind. A move of Plus is the same: let it answer.
+                guard !state.isPurchasing, !state.isRestoring, !state.coverage.isMoving else { return .none }
                 return .send(.delegate(.dismiss))
 
             case .delegate:
@@ -269,11 +345,28 @@ public struct PaywallFeature: Sendable {
         return percent >= 5 ? percent : nil
     }
 
+    /// The server's look, from a house when there is one.
+    static func refresh(_ proClient: ProClient, homeID: HomeID?, placeHere: Bool = false) async throws -> ProRefreshResult {
+        guard let homeID else { return try await proClient.refresh() }
+        return try await proClient.refreshHome(homeID, placeHere)
+    }
+
     /// Asks the server to look until it sees the subscription, a few times: it
     /// asks RevenueCat, which can be a beat behind the App Store.
-    static func settle(proClient: ProClient, clock: any Clock<Duration>) async throws {
+    ///
+    /// Answers whether the house asked about is Plus: `false` is a person who
+    /// has Plus whose Plus does not reach it. With no house, or from a server
+    /// that does not say, an active subscription is enough.
+    @discardableResult
+    static func settle(
+        proClient: ProClient,
+        clock: any Clock<Duration>,
+        homeID: HomeID? = nil,
+        placeHere: Bool = false
+    ) async throws -> Bool {
         for attempt in 0..<4 {
-            if try await proClient.refresh().active { return }
+            let answer = try await refresh(proClient, homeID: homeID, placeHere: placeHere)
+            if answer.active { return answer.homePro != false }
             if attempt < 3 { try await clock.sleep(for: .milliseconds(1500)) }
         }
         throw PurchasesError.notYetCredited

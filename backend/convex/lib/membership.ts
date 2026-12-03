@@ -47,6 +47,11 @@ export async function departHome(
   if (user) {
     await ctx.db.patch(userId, {
       home_id: (user.home_id ?? []).filter((h) => h !== home._id),
+      // A home left is no longer chosen for their Plus: coming back is a new
+      // join and takes a slot only if one is free.
+      ...(user.plus_homes
+        ? { plus_homes: user.plus_homes.filter((h) => h !== home._id) }
+        : {}),
     });
   }
   // The calendars they shared with this house stop showing at once; their

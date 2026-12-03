@@ -56,6 +56,76 @@
   ],
   "entries": [
     {
+      "slug": "2.1.0-plus-homes",
+      "version": "2.1.0",
+      "kind": "feature",
+      "draft": true,
+      "title": "Pick which homes your Plus covers",
+      "body": "Your Plus covers two homes. Now you choose which two, and every house shows whose Plus it's running on.",
+      "highlights": [
+        "Move your Plus to another house whenever you want",
+        "See which houses stay on Plus through someone else before you move it",
+        "Each house shows who gives it Plus, even when it's more than one of you",
+        "Already have Plus? The app adds it to the house instead of asking you to buy it again"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Plus'ın hangi evlerde olacağını sen seç",
+          "body": "Plus'ın iki evde geçerli. Artık hangi iki ev olacağını sen seçiyorsun, her ev de Plus'ın kimden geldiğini gösteriyor.",
+          "highlights": [
+            "Plus'ını istediğin zaman başka bir eve taşı",
+            "Taşımadan önce hangi evin başkası sayesinde Plus'ta kalacağını gör",
+            "Her ev Plus'ı kimin verdiğini gösteriyor, birden fazla kişi olsa bile",
+            "Zaten Plus'ın varsa uygulama tekrar satın aldırmıyor, eve ekliyor"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Välj vilka hem din Plus gäller",
+          "body": "Din Plus gäller två hem. Nu väljer du vilka två, och varje hem visar vems Plus det går på.",
+          "highlights": [
+            "Flytta din Plus till ett annat hem när du vill",
+            "Se vilka hem som behåller Plus via någon annan innan du flyttar den",
+            "Varje hem visar vem som ger det Plus, även när ni är flera",
+            "Har du redan Plus? Appen lägger till den i hemmet i stället för att be dig köpa igen"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "2.1.0-fixes",
+      "version": "2.1.0",
+      "kind": "improvement",
+      "draft": true,
+      "title": "Fixes and improvements",
+      "body": "Pull down on the Calendar to bring it up to date.",
+      "highlights": [
+        "Added pull down to refresh on the Calendar: it sends your calendars and reads the house's again",
+        "Fixed buying Plus from your third house saying it worked while the house stayed free"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Düzeltmeler ve iyileştirmeler",
+          "body": "Takvimi aşağı çekince güncelleniyor.",
+          "highlights": [
+            "Takvimde aşağı çekerek yenileme eklendi: takvimlerin gönderiliyor, evinkiler de yeniden okunuyor",
+            "Üçüncü ev için Plus alınca \"oldu\" deyip evin ücretsiz kalması düzeldi"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Fixar och förbättringar",
+          "body": "Dra ner i Kalendern för att uppdatera den.",
+          "highlights": [
+            "Dra för att uppdatera i Kalendern: dina kalendrar skickas och husets läses om",
+            "Fixat att köp av Plus från ditt tredje hem sa att det gick bra medan hemmet förblev gratis"
+          ]
+        }
+      ]
+    },
+    {
       "slug": "2.0.6-fixes",
       "version": "2.0.6",
       "kind": "fix",
@@ -63,8 +133,12 @@
       "body": "No more crashes when you come back to NestZone, and your shared calendar keeps up again.",
       "highlights": [
         "Fixed NestZone crashing after it had been in the background for a bit",
+        "Fixed screens that stopped updating after your phone was locked or the app sat open for a while",
         "Fixed your shared calendar getting stuck on old plans after signing in again",
-        "Improved how quickly changes from Google and work calendars show up"
+        "Fixed meetings that had already finished disappearing from your shared calendar",
+        "Improved invite links: much shorter now, and they show up nicely in chats",
+        "Improved how quickly changes from Google and work calendars show up",
+        "Improved the wording in the tour and the Plus screens"
       ],
       "translations": [
         {
@@ -73,8 +147,12 @@
           "body": "NestZone'a dönünce çökmesi bitti, paylaştığın takvim de yine güncel.",
           "highlights": [
             "Biraz arka planda kalınca uygulamanın çökmesi düzeldi",
+            "Telefon kilitlenince ya da uygulama uzun açık kalınca ekranların güncellenmemesi düzeldi",
             "Tekrar giriş yapınca paylaşılan takvimin eski planlarda takılı kalması düzeldi",
-            "Google ve iş takvimindeki değişiklikler artık daha çabuk geliyor"
+            "Bitmiş toplantıların paylaşılan takvimden kaybolması düzeldi",
+            "Davet linkleri artık kısacık, sohbette de daha düzgün görünüyor",
+            "Google ve iş takvimindeki değişiklikler artık daha çabuk geliyor",
+            "Tur ve Plus ekranlarındaki yazılar daha iyi oldu"
           ]
         },
         {
@@ -83,8 +161,12 @@
           "body": "Inga fler krascher när du kommer tillbaka till NestZone, och din delade kalender hänger med igen.",
           "highlights": [
             "Fixat att NestZone kraschade efter en stund i bakgrunden",
+            "Fixat att skärmar slutade uppdateras när mobilen varit låst eller appen stått öppen länge",
             "Fixat att den delade kalendern fastnade på gamla planer efter ny inloggning",
-            "Ändringar från Google- och jobbkalendrar dyker upp snabbare"
+            "Fixat att möten som redan var slut försvann ur den delade kalendern",
+            "Inbjudningslänkarna är mycket kortare nu och ser snyggare ut i chattar",
+            "Ändringar från Google- och jobbkalendrar dyker upp snabbare",
+            "Bättre ord i rundturen och Plus-skärmarna"
           ]
         }
       ]
@@ -121,7 +203,8 @@
             "Inbjudningslänkarna är mycket kortare nu och ser snyggare ut i chattar"
           ]
         }
-      ]
+      ],
+      "draft": true
     },
     {
       "slug": "2.0.4-fixes",
@@ -155,11 +238,12 @@
             "Bättre texter i rundturen och på Plus-skärmarna"
           ]
         }
-      ]
+      ],
+      "draft": true
     },
     {
       "slug": "2.0.3-polish",
-      "version": "2.0.3",
+      "version": "2.0.6",
       "kind": "improvement",
       "title": "Smoother home switching and Nestie front and center",
       "body": "Switching between homes now loads Today right away, Nestie stays full-size on busy days, and Add anything shows examples for whichever type you pick.",
@@ -199,7 +283,7 @@
     },
     {
       "slug": "2.0.0-invites",
-      "version": "2.0.2",
+      "version": "2.0.6",
       "kind": "feature",
       "title": "Invite people with a link or a QR code",
       "body": "No more copying codes around. Send a link, or let them scan a QR code right off your phone, and they're in your home with one tap.",
