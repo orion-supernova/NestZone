@@ -109,6 +109,8 @@ public struct CalendarFeature: Sendable {
         public var rsvpInFlight: Set<EventID> = []
 
         @Presents public var destination: Destination.State?
+        /// "When suits everyone?" polls still open, live.
+        public var polls: [TimePoll] = []
         @Presents public var alert: AlertState<Action.Alert>?
 
         /// An event to open as soon as the window delivers it.
@@ -495,6 +497,11 @@ public struct CalendarFeature: Sendable {
         case history(EventHistoryFeature)
         /// A housemate's own calendar item: read-only, and reportable.
         case sharedItem(SharedItemDetailFeature)
+        /// Calendar Plus: the free stretches in everyone's calendars.
+        case findTime(FindTimeFeature)
+        case pollComposer(PollComposerFeature)
+        case poll(TimePollFeature)
+        case away(AwayFeature)
     }
 
     public enum Action: BindableAction {
@@ -542,6 +549,12 @@ public struct CalendarFeature: Sendable {
         case filtersCleared
 
         case addTapped
+        /// The + menu's Plus tools. A free house is sent to the paywall.
+        case findTimeTapped
+        case pollComposeTapped
+        case awayTapped
+        case pollsUpdated([TimePoll])
+        case pollTapped(TimePollID)
         case historyTapped
         /// The ⋯ menu's "Calendar settings".
         case settingsTapped
@@ -573,7 +586,7 @@ public struct CalendarFeature: Sendable {
         public enum Alert: Equatable {}
     }
 
-    private enum CancelID: Hashable { case events, shared, sharers, ownShare, members, undo }
+    private enum CancelID: Hashable { case events, shared, sharers, ownShare, members, undo, polls }
 
     /// How long a delete stays undoable. The same window the ledger and the
     /// shopping list use, so the gesture means one thing app-wide.
@@ -583,6 +596,9 @@ public struct CalendarFeature: Sendable {
     @Dependency(\.calendarShare) var calendarShare
     @Dependency(\.deviceCalendar) var deviceCalendar
     @Dependency(\.homes) var homes
+    @Dependency(\.calendarPlus) var calendarPlus
+    @Dependency(\.paywall) var paywall
+    @Shared(.pro) var pro: ProStatus
     @Dependency(\.continuousClock) var clock
     public init() {}
 
@@ -621,8 +637,76 @@ public struct CalendarFeature: Sendable {
                             await send(.membersUpdated(members))
                         }
                     } catch: { _, _ in }
-                        .cancellable(id: CancelID.members, cancelInFlight: true)
+                        .cancellable(id: CancelID.members, cancelInFlight: true),
+                    // Open polls are read whatever the house has: a house that
+                    // lapses still sees what it started.
+                    .run { send in
+                        await Backoff.retrying(clock: clock) { delivered in
+                            for try await polls in calendarPlus.polls(homeID) {
+                                delivered()
+                                await send(.pollsUpdated(polls.open))
+                            }
+                        }
+                    }
+                    .cancellable(id: CancelID.polls, cancelInFlight: true)
                 )
+
+            case let .pollsUpdated(polls):
+                state.polls = polls
+                return .none
+
+            case .findTimeTapped:
+                guard pro.isPro else { return .run { _ in paywall.request(.calendarPlus) } }
+                state.destination = .findTime(FindTimeFeature.State(
+                    homeID: state.homeID,
+                    members: state.members,
+                    currentUserID: state.currentUserID
+                ))
+                return .none
+
+            case .pollComposeTapped:
+                guard pro.isPro else { return .run { _ in paywall.request(.calendarPlus) } }
+                state.destination = .pollComposer(PollComposerFeature.State(homeID: state.homeID))
+                return .none
+
+            case .awayTapped:
+                guard pro.isPro else { return .run { _ in paywall.request(.calendarPlus) } }
+                state.destination = .away(AwayFeature.State(
+                    homeID: state.homeID,
+                    currentUserID: state.currentUserID,
+                    members: state.members
+                ))
+                return .none
+
+            case let .pollTapped(id):
+                state.destination = .poll(TimePollFeature.State(
+                    homeID: state.homeID,
+                    pollID: id,
+                    currentUserID: state.currentUserID,
+                    poll: state.polls.first { $0.id == id }
+                ))
+                return .none
+
+            case let .destination(.presented(.findTime(.delegate(.picked(slot, people))))):
+                state.destination = .compose(EventComposerFeature.State(
+                    homeID: state.homeID,
+                    members: state.members,
+                    currentUserID: state.currentUserID,
+                    day: CalendarDay(slot.start.date),
+                    seed: EventComposerFeature.State.Seed(
+                        kind: .general,
+                        title: "",
+                        startsAt: slot.start.date,
+                        endsAt: slot.end.date,
+                        attendees: people
+                    )
+                ))
+                return .none
+
+            case .destination(.presented(.pollComposer(.delegate(.saved)))),
+                 .destination(.presented(.poll(.delegate(.finished)))):
+                state.destination = nil
+                return .none
 
             // MARK: Live pushes
 
@@ -728,7 +812,7 @@ public struct CalendarFeature: Sendable {
                         history.detail = detail
                     }
                     state.destination = .history(history)
-                case .sharedItem, .none:
+                case .sharedItem, .findTime, .pollComposer, .poll, .away, .none:
                     break
                 }
                 return .none

@@ -85,6 +85,8 @@ public enum NotificationTopic: String, CaseIterable, Identifiable, Sendable {
     case companionCare = "companion.care"
     case companionThirsty = "companion.thirsty"
     case homeMembers = "home.members"
+    /// Sunday evening's look at the week ahead (Calendar Plus, sent by the server).
+    case homeDigest = "home.digest"
 
     public var id: String { rawValue }
 
@@ -117,6 +119,7 @@ public enum NotificationTopic: String, CaseIterable, Identifiable, Sendable {
         case .companionCare: L10n.notifTopicCompanionCare
         case .companionThirsty: L10n.notifTopicCompanionThirsty
         case .homeMembers: L10n.notifTopicHomeMembers
+        case .homeDigest: L10n.notifTopicHomeDigest
         }
     }
 
@@ -144,7 +147,7 @@ public enum NotificationGroup: String, CaseIterable, Identifiable, Sendable {
     public var topics: [NotificationTopic] {
         switch self {
         case .tasks: [.tasksAssigned, .tasksNew, .tasksDone]
-        case .calendar: [.calendarEvents, .calendarReminders]
+        case .calendar: [.calendarEvents, .calendarReminders, .homeDigest]
         case .money: [.financeExpenses, .financeReminders]
         case .problems: [.issuesNew, .issuesUpdates, .issuesReminders]
         case .messages: [.messagesDirect, .messagesGroup, .messagesMentions, .polls]

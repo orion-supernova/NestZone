@@ -15,6 +15,10 @@ public enum ProFeature: String, CaseIterable, Identifiable, Sendable {
     /// house and a housemate's copied into yours, and money, a menu and
     /// shopping on an event.
     case calendarPlus
+    /// Planning dinners past tomorrow, and the week's shopping from them.
+    case mealPlanning
+    /// Filling a recipe from a link.
+    case recipeImport
     case finance
     case shoppingCategories
     case customMovieLists
@@ -52,6 +56,8 @@ public enum ProFeature: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .calendar, .eventFromElsewhere: "calendar.badge.clock"
         case .calendarPlus: "calendar.badge.plus"
+        case .mealPlanning: "fork.knife.circle.fill"
+        case .recipeImport: "link.badge.plus"
         case .finance, .expenseFromElsewhere: "dollarsign.circle.fill"
         case .shoppingCategories: "cart.fill"
         case .customMovieLists: "film.stack.fill"

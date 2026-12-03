@@ -1050,6 +1050,9 @@ public struct MainFeature: Sendable {
         // so it opens the calendar rather than a page that says "gone".
         case .event, .none:
             return route(&state, to: tap.category)
+        // The poll waits in a card at the top of the calendar.
+        case .timePoll:
+            return route(&state, to: .calendar)
         case let .issue(issueID):
             return open(.issue(issueID), from: from, &state)
         case let .conversation(id):

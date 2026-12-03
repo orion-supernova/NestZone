@@ -29,6 +29,7 @@ struct EventComposerSheet: View {
                     titleCard.appear(0)
                     kindPicker.appear(1)
                     whenCard.appear(2)
+                    clashLine
                     EventAlsoAddCard(store: store).appear(2)
                     whereCard.appear(3)
                     whoCard.appear(4)
@@ -89,6 +90,7 @@ struct EventComposerSheet: View {
                 )
             }
             .animation(Motion.spring, value: store.sections)
+            .animation(Motion.fade, value: store.clashes)
             .animation(Motion.spring, value: store.repeats)
             .animation(Motion.spring, value: store.isAllDay)
             .animation(Motion.fade, value: store.inlineError)
@@ -258,6 +260,38 @@ struct EventComposerSheet: View {
                         .transition(.opacity.combined(with: .offset(y: -6)))
                 }
             }
+        }
+    }
+
+    /// A quiet line under the time while somebody invited cannot make it:
+    /// busy in their own calendar, at another house event, or away. Plus only;
+    /// a free house is shown nothing.
+    @ViewBuilder
+    private var clashLine: some View {
+        if let line = clashText {
+            Label {
+                Text(line)
+            } icon: {
+                Image(systemName: "exclamationmark.circle")
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondaryText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .transition(.opacity)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var clashText: LocalizedStringResource? {
+        let found = store.clashes
+        guard let first = found.first else { return nil }
+        if found.count > 1 { return L10n.clashMany(found.count) }
+        let name = store.members[id: first.userID]?.displayName ?? String(localized: L10n.clashSomeone)
+        switch first.headline {
+        case .away: return L10n.clashAway(name)
+        case .event: return L10n.clashEvent(name)
+        case .busy, .other: return L10n.clashBusy(name)
         }
     }
 

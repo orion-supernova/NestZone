@@ -3,13 +3,14 @@ import Foundation
 /// A section of the Today screen that a person can reorder and set to show
 /// automatically, always, or never.
 public enum TodaySection: String, CaseIterable, Identifiable, Sendable {
-    case tonight, needsYou, pinnedNote, upNext, tasks, stats, movieNight
+    case tonight, dinnerPresence, needsYou, pinnedNote, upNext, tasks, stats, movieNight
 
     public var id: String { rawValue }
 
     public var title: LocalizedStringResource {
         switch self {
         case .tonight: L10n.dinnerTonightTitle
+        case .dinnerPresence: L10n.presenceTitle
         case .needsYou: L10n.homeNeedsYouTitle
         case .pinnedNote: L10n.homePinnedNoteTitle
         case .upNext: L10n.homeUpNextTitle
@@ -22,6 +23,7 @@ public enum TodaySection: String, CaseIterable, Identifiable, Sendable {
     public var symbol: String {
         switch self {
         case .tonight: "moon.stars.fill"
+        case .dinnerPresence: "house.and.flag.fill"
         case .needsYou: "exclamationmark.circle.fill"
         case .pinnedNote: "pin.fill"
         case .upNext: "calendar.badge.clock"
@@ -37,6 +39,7 @@ public enum TodaySection: String, CaseIterable, Identifiable, Sendable {
     public var automaticMeaning: LocalizedStringResource {
         switch self {
         case .tonight: L10n.customizeAutoTonight
+        case .dinnerPresence: L10n.customizeAutoPresence
         case .needsYou: L10n.customizeAutoNeedsYou
         case .pinnedNote: L10n.customizeAutoPinnedNote
         case .upNext: L10n.customizeAutoUpNext
@@ -89,7 +92,7 @@ public struct TodayLayout: Equatable, Sendable {
     /// when it has something in it. Whatever is wrong comes first, because it
     /// is the one thing on the screen with a date that can pass.
     public static let `default` = TodayLayout(
-        order: [.needsYou, .pinnedNote, .tonight, .tasks, .upNext, .movieNight, .stats]
+        order: [.needsYou, .pinnedNote, .tonight, .dinnerPresence, .tasks, .upNext, .movieNight, .stats]
     )
 
     public func visibility(of section: TodaySection) -> SectionVisibility {

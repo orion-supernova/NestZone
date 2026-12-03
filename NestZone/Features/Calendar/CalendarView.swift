@@ -15,6 +15,7 @@ public struct CalendarView: View {
     /// What the calendar passes are doing right now; a pull stays down until
     /// they are done.
     @Shared(.calendarSyncActive) private var syncActive
+    @Shared(.pro) private var pro: ProStatus
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var daySelection
@@ -47,6 +48,14 @@ public struct CalendarView: View {
                     modePicker
                 }
                 if store.state.showsFilterRow { filterRow }
+                PollsCard(
+                    polls: store.polls,
+                    me: store.currentUserID,
+                    memberCount: store.members.count,
+                    isPro: pro.isPro || !pro.isLoaded,
+                    open: { store.send(.pollTapped($0)) },
+                    upgrade: { store.send(.pollComposeTapped) }
+                )
 
                 // Overlaid rather than stacked. In the lazy stack the face on its
                 // way out and the one on its way in sat one above the other for
@@ -151,6 +160,7 @@ public struct CalendarView: View {
         )) { store in
             EventHistorySheet(store: store)
         }
+        .modifier(PlusSheets(store: store))
         .hostedSheet(item: $store.scope(
             state: \.destination?.sharedItem,
             action: \.destination.sharedItem
@@ -196,11 +206,32 @@ public struct CalendarView: View {
         .transition(.opacity)
     }
 
+    /// The add, with the Plus tools beside it: a house without Plus sees them
+    /// with the lock and is taken to the paywall by a tap.
     private var addButton: some View {
-        Button { store.send(.addTapped) } label: {
+        Menu {
+            Button { store.send(.addTapped) } label: {
+                Label { Text(L10n.calendarAddEvent) } icon: { Image(systemName: "calendar.badge.plus") }
+            }
+            Section {
+                plusTool(L10n.calendarPlusFindTime, "clock.badge.questionmark") { store.send(.findTimeTapped) }
+                plusTool(L10n.calendarPlusPoll, "checklist") { store.send(.pollComposeTapped) }
+                plusTool(L10n.calendarPlusAway, "airplane") { store.send(.awayTapped) }
+            }
+        } label: {
             Image(systemName: "plus")
         }
         .accessibilityLabel(Text(L10n.calendarAddEvent))
+    }
+
+    private func plusTool(_ title: LocalizedStringResource, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: pro.isPro || !pro.isLoaded ? symbol : PlusStyle.lockedSymbol)
+            }
+        }
     }
 
     /// The month everything on this screen is about.
@@ -1137,5 +1168,40 @@ struct RSVPTaps: Equatable {
     static func feedback(_ old: RSVPTaps, _ new: RSVPTaps) -> SensoryFeedback? {
         guard new.count != old.count else { return nil }
         return new.answer == .going ? .success : .selection
+    }
+}
+
+
+/// The Calendar Plus sheets, apart from the screen's own chain of modifiers
+/// (which the compiler cannot type-check any longer).
+private struct PlusSheets: ViewModifier {
+    @Bindable var store: StoreOf<CalendarFeature>
+
+    func body(content: Content) -> some View {
+        content
+            .hostedSheet(item: $store.scope(
+                state: \.destination?.findTime,
+                action: \.destination.findTime
+            )) { store in
+                FindTimeSheet(store: store)
+            }
+            .hostedSheet(item: $store.scope(
+                state: \.destination?.pollComposer,
+                action: \.destination.pollComposer
+            )) { store in
+                PollComposerSheet(store: store)
+            }
+            .hostedSheet(item: $store.scope(
+                state: \.destination?.poll,
+                action: \.destination.poll
+            )) { store in
+                TimePollSheet(store: store)
+            }
+            .hostedSheet(item: $store.scope(
+                state: \.destination?.away,
+                action: \.destination.away
+            )) { store in
+                AwaySheet(store: store)
+            }
     }
 }

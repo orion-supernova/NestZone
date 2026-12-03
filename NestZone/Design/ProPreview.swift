@@ -35,7 +35,7 @@ struct ProPreview: View {
         case .finance, .expenseFromElsewhere:
             moneyRow("cart.fill", L10n.proPreviewGroceries, L10n.proPreviewPaidByYou, L10n.proPreviewAmountGroceries, tint: Palette.success)
             moneyRow("bolt.fill", L10n.proPreviewElectricity, L10n.proPreviewPaidByHousemate, L10n.proPreviewAmountBill, tint: Palette.amber)
-        case .shoppingCategories:
+        case .shoppingCategories, .mealPlanning, .recipeImport:
             aisle("carrot.fill", L10n.proPreviewFruitVeg, [L10n.proPreviewApples, L10n.proPreviewSpinach], tint: Palette.success)
             aisle("birthday.cake.fill", L10n.proPreviewBakery, [L10n.proPreviewBread], tint: Palette.amber)
         case .customMovieLists:

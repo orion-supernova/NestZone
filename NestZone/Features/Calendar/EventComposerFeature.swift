@@ -35,6 +35,22 @@ public struct EventComposerFeature: Sendable {
 
         public var attendees: Set<UserID> = []
         public var reminders: Set<EventReminder> = []
+        /// Who cannot make the time as it stands (Calendar Plus): other people
+        /// only, asked of the server a moment after the time or the guest list
+        /// stops changing.
+        public var clashes: [Clash] = []
+
+        /// What a clash check depends on.
+        struct ClashKey: Equatable {
+            var start: Date
+            var end: Date
+            var attendees: Set<UserID>
+            var isAllDay: Bool
+        }
+
+        var clashKey: ClashKey {
+            ClashKey(start: startsAt, end: endsAt, attendees: attendees, isAllDay: isAllDay)
+        }
 
         /// The repeat rule, as three independent controls rather than a
         /// `Recurrence?` — the sheet has to remember "every 2 weeks on Tue" while
@@ -131,17 +147,26 @@ public struct EventComposerFeature: Sendable {
             public var title: String
             public var startsAt: Date
             public var recipeIDs: [RecipeID]
+            /// A time that is already settled (a free slot): when it ends, and
+            /// who it was found for. Left out, the kind's own length and the
+            /// whole house.
+            public var endsAt: Date?
+            public var attendees: Set<UserID>?
 
             public init(
                 kind: EventKind,
                 title: String,
                 startsAt: Date,
-                recipeIDs: [RecipeID] = []
+                recipeIDs: [RecipeID] = [],
+                endsAt: Date? = nil,
+                attendees: Set<UserID>? = nil
             ) {
                 self.kind = kind
                 self.title = title
                 self.startsAt = startsAt
                 self.recipeIDs = recipeIDs
+                self.endsAt = endsAt
+                self.attendees = attendees
             }
         }
 
@@ -193,7 +218,8 @@ public struct EventComposerFeature: Sendable {
                     kind = seed.kind
                     title = seed.title
                     startsAt = seed.startsAt
-                    endsAt = seed.startsAt.addingTimeInterval(seed.kind.defaultDuration)
+                    endsAt = seed.endsAt ?? seed.startsAt.addingTimeInterval(seed.kind.defaultDuration)
+                    if let people = seed.attendees { attendees = people }
                     recipeIDs = seed.recipeIDs
                     // What the kind would have suggested, plus a menu if one
                     // came with the seed — a dish already chosen is a menu
@@ -377,6 +403,8 @@ public struct EventComposerFeature: Sendable {
         case kindSelected(EventKind)
         case allDayToggled
         case attendeeToggled(UserID)
+        case checkClashes
+        case clashesLoaded([Clash])
         case everyoneTapped
         case reminderToggled(EventReminder)
         case weekdayToggled(Int)
@@ -420,7 +448,10 @@ public struct EventComposerFeature: Sendable {
         }
     }
 
-    private enum CancelID { case recipes }
+    private enum CancelID { case recipes, clashes }
+
+    @Dependency(\.calendarPlus) var calendarPlus
+    @Dependency(\.continuousClock) var clock
 
     @Dependency(\.paywall) var paywall
     /// Saving an event is free; money, a menu and shopping on it are Calendar
@@ -466,8 +497,37 @@ public struct EventComposerFeature: Sendable {
                 }
                 return .merge(
                     state.wantsRecipes ? subscribeToRecipes(&state) : .none,
-                    loadCalendars(state)
+                    loadCalendars(state),
+                    .send(.checkClashes)
                 )
+
+            case .checkClashes:
+                // A quiet line for a Plus house; a free one hears nothing.
+                guard pro.isPro, !state.isAllDay, state.endsAt > state.startsAt, state.startsAt > Date() else {
+                    state.clashes = []
+                    return .cancel(id: CancelID.clashes)
+                }
+                let homeID = state.homeID
+                let start = state.startsAt
+                let end = state.endsAt
+                let people = Array(state.attendees)
+                let editing = state.editing?.eventID
+                let me = state.currentUserID
+                return .run { send in
+                    try await clock.sleep(for: .milliseconds(450))
+                    let found = try await calendarPlus.clashes(
+                        homeID, start, end, people, editing,
+                        TimeZone.current.secondsFromGMT(for: start) / 60
+                    )
+                    await send(.clashesLoaded(found.filter { $0.userID != me }))
+                } catch: { _, _ in
+                    // A heads-up that cannot be had is no heads-up.
+                }
+                .cancellable(id: CancelID.clashes, cancelInFlight: true)
+
+            case let .clashesLoaded(found):
+                state.clashes = found
+                return .none
 
             case let .calendarsLoaded(access, calendars, pinned):
                 state.isConnectingCalendars = false
@@ -795,6 +855,9 @@ public struct EventComposerFeature: Sendable {
         }
         .ifLet(\.$picker, action: \.picker) { RecipePickerFeature() }
         .ifLet(\.$scopeDialog, action: \.scopeDialog)
+        .onChange(of: \.clashKey) { _, _ in
+            Reduce { _, _ in .send(.checkClashes) }
+        }
     }
 
     /// Keeps the order the menu was already in and appends what is new, so

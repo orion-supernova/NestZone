@@ -12959,4 +12959,284 @@ extension L10n {
     public static var authPendingInvite: LocalizedStringResource {
         r("auth_pending_invite", "Sign in to join your invite")
     }
+
+    /// Find a time
+    public static var calendarPlusFindTime: LocalizedStringResource {
+        r("calendar_plus_find_time", "Find a time")
+    }
+
+    /// When suits everyone?
+    public static var calendarPlusPoll: LocalizedStringResource {
+        r("calendar_plus_poll", "When suits everyone?")
+    }
+
+    /// I'm away
+    public static var calendarPlusAway: LocalizedStringResource {
+        r("calendar_plus_away", "I'm away")
+    }
+
+    /// Who's coming?
+    public static var findTimeWho: LocalizedStringResource {
+        r("find_time_who", "Who's coming?")
+    }
+
+    /// How long?
+    public static var findTimeLength: LocalizedStringResource {
+        r("find_time_length", "How long?")
+    }
+
+    /// No time when everyone is free in the next two weeks.
+    public static var findTimeNone: LocalizedStringResource {
+        r("find_time_none", "No time when everyone is free in the next two weeks.")
+    }
+
+    /// %@ doesn't share a calendar, so they're not counted.
+    public static func findTimeUnknown(_ a0: String) -> LocalizedStringResource {
+        r("find_time_unknown", "\(a0) doesn't share a calendar, so they're not counted.")
+    }
+
+    /// Yes
+    public static var pollYes: LocalizedStringResource {
+        r("poll_yes", "Yes")
+    }
+
+    /// Maybe
+    public static var pollMaybe: LocalizedStringResource {
+        r("poll_maybe", "Maybe")
+    }
+
+    /// No
+    public static var pollNo: LocalizedStringResource {
+        r("poll_no", "No")
+    }
+
+    /// %lld yes · %lld maybe · %lld no
+    public static func pollTally(_ a0: Int, _ a1: Int, _ a2: Int) -> LocalizedStringResource {
+        r("poll_tally", "\(a0) yes · \(a1) maybe · \(a2) no")
+    }
+
+    /// %lld of %lld have answered
+    public static func pollAnswered(_ a0: Int, _ a1: Int) -> LocalizedStringResource {
+        r("poll_answered", "\(a0) of \(a1) have answered")
+    }
+
+    /// Best fit
+    public static var pollBest: LocalizedStringResource {
+        r("poll_best", "Best fit")
+    }
+
+    /// Pick this time
+    public static var pollPick: LocalizedStringResource {
+        r("poll_pick", "Pick this time")
+    }
+
+    /// It's set
+    public static var pollSet: LocalizedStringResource {
+        r("poll_set", "It's set")
+    }
+
+    /// This poll is gone.
+    public static var pollGone: LocalizedStringResource {
+        r("poll_gone", "This poll is gone.")
+    }
+
+    /// Delete this poll?
+    public static var pollDeleteTitle: LocalizedStringResource {
+        r("poll_delete_title", "Delete this poll?")
+    }
+
+    /// Everyone's answers go with it.
+    public static var pollDeleteMessage: LocalizedStringResource {
+        r("poll_delete_message", "Everyone's answers go with it.")
+    }
+
+    /// What's it for?
+    public static var pollTitlePlaceholder: LocalizedStringResource {
+        r("poll_title_placeholder", "What's it for?")
+    }
+
+    /// Add a time
+    public static var pollAddTime: LocalizedStringResource {
+        r("poll_add_time", "Add a time")
+    }
+
+    /// Ask the house
+    public static var pollSend: LocalizedStringResource {
+        r("poll_send", "Ask the house")
+    }
+
+    /// Propose times
+    public static var pollComposerTitle: LocalizedStringResource {
+        r("poll_composer_title", "Propose times")
+    }
+
+    /// Let the house vote on a time
+    public static var pollQuietRow: LocalizedStringResource {
+        r("poll_quiet_row", "Let the house vote on a time")
+    }
+
+    /// From
+    public static var awayFrom: LocalizedStringResource {
+        r("away_from", "From")
+    }
+
+    /// Until
+    public static var awayTo: LocalizedStringResource {
+        r("away_to", "Until")
+    }
+
+    /// Note (optional)
+    public static var awayNote: LocalizedStringResource {
+        r("away_note", "Note (optional)")
+    }
+
+    /// Mark me away
+    public static var awaySave: LocalizedStringResource {
+        r("away_save", "Mark me away")
+    }
+
+    /// Your trips
+    public static var awayYours: LocalizedStringResource {
+        r("away_yours", "Your trips")
+    }
+
+    /// I'm back
+    public static var awayBack: LocalizedStringResource {
+        r("away_back", "I'm back")
+    }
+
+    /// Hand these on?
+    public static var awayHandOnTitle: LocalizedStringResource {
+        r("away_hand_on_title", "Hand these on?")
+    }
+
+    /// Chores due while you're away: %lld
+    public static func awayHandOnBody(_ a0: Int) -> LocalizedStringResource {
+        r("away_hand_on_body", "Chores due while you're away: \(a0)")
+    }
+
+    /// Give to…
+    public static var awayHandOnChoose: LocalizedStringResource {
+        r("away_hand_on_choose", "Give to…")
+    }
+
+    /// Keep them
+    public static var awayHandOnSkip: LocalizedStringResource {
+        r("away_hand_on_skip", "Keep them")
+    }
+
+    /// %@ is away till %@
+    public static func awayLine(_ a0: String, _ a1: String) -> LocalizedStringResource {
+        r("away_line", "\(a0) is away till \(a1)")
+    }
+
+    /// Home for dinner?
+    public static var presenceTitle: LocalizedStringResource {
+        r("presence_title", "Home for dinner?")
+    }
+
+    /// Home
+    public static var presenceHome: LocalizedStringResource {
+        r("presence_home", "Home")
+    }
+
+    /// Late
+    public static var presenceLate: LocalizedStringResource {
+        r("presence_late", "Late")
+    }
+
+    /// Out
+    public static var presenceOut: LocalizedStringResource {
+        r("presence_out", "Out")
+    }
+
+    /// %lld for dinner
+    public static func presenceCount(_ a0: Int) -> LocalizedStringResource {
+        r("presence_count", "\(a0) for dinner")
+    }
+
+    /// %lld haven't said
+    public static func presenceWaiting(_ a0: Int) -> LocalizedStringResource {
+        r("presence_waiting", "\(a0) haven't said")
+    }
+
+    /// %@ is busy then
+    public static func clashBusy(_ a0: String) -> LocalizedStringResource {
+        r("clash_busy", "\(a0) is busy then")
+    }
+
+    /// %@ has another event then
+    public static func clashEvent(_ a0: String) -> LocalizedStringResource {
+        r("clash_event", "\(a0) has another event then")
+    }
+
+    /// %@ is away
+    public static func clashAway(_ a0: String) -> LocalizedStringResource {
+        r("clash_away", "\(a0) is away")
+    }
+
+    /// %lld people can't make it then
+    public static func clashMany(_ a0: Int) -> LocalizedStringResource {
+        r("clash_many", "\(a0) people can't make it then")
+    }
+
+    /// Someone
+    public static var clashSomeone: LocalizedStringResource {
+        r("clash_someone", "Someone")
+    }
+
+    /// Shows once someone has answered, or someone is away
+    public static var customizeAutoPresence: LocalizedStringResource {
+        r("customize_auto_presence", "Shows once someone has answered, or someone is away")
+    }
+
+    /// Sunday digest
+    public static var notifTopicHomeDigest: LocalizedStringResource {
+        r("notif_topic_home_digest", "Sunday digest")
+    }
+
+    /// Sunday evening: a short look at the week ahead. Part of Plus.
+    public static var notifDigestFooter: LocalizedStringResource {
+        r("notif_digest_footer", "Sunday evening: a short look at the week ahead. Part of Plus.")
+    }
+
+    /// Planning the week is part of Plus
+    public static var paywallTitleMealPlanning: LocalizedStringResource {
+        r("paywall_title_meal_planning", "Planning the week is part of Plus")
+    }
+
+    /// Importing recipes is part of Plus
+    public static var paywallTitleRecipeImport: LocalizedStringResource {
+        r("paywall_title_recipe_import", "Importing recipes is part of Plus")
+    }
+
+    /// Find a time that works
+    public static var plusFeatureFindTimeTitle: LocalizedStringResource {
+        r("plus_feature_find_time_title", "Find a time that works")
+    }
+
+    /// See when everyone is free, or let the house vote on a few times.
+    public static var plusFeatureFindTimeText: LocalizedStringResource {
+        r("plus_feature_find_time_text", "See when everyone is free, or let the house vote on a few times.")
+    }
+
+    /// Home for dinner?
+    public static var plusFeatureHomeDinnerTitle: LocalizedStringResource {
+        r("plus_feature_home_dinner_title", "Home for dinner?")
+    }
+
+    /// Everyone answers with a tap, so you know how many to cook for.
+    public static var plusFeatureHomeDinnerText: LocalizedStringResource {
+        r("plus_feature_home_dinner_text", "Everyone answers with a tap, so you know how many to cook for.")
+    }
+
+    /// Away, and heads-ups
+    public static var plusFeatureAwayTitle: LocalizedStringResource {
+        r("plus_feature_away_title", "Away, and heads-ups")
+    }
+
+    /// Mark the days you're away, and get a heads-up when a time clashes with someone's day.
+    public static var plusFeatureAwayText: LocalizedStringResource {
+        r("plus_feature_away_text", "Mark the days you're away, and get a heads-up when a time clashes with someone's day.")
+    }
 }

@@ -15,6 +15,8 @@ public struct PushTap: Equatable, Sendable {
         case issue(IssueID)
         case conversation(ConversationID)
         case recipe(RecipeID)
+        /// "When suits everyone?": an older build falls back to the calendar.
+        case timePoll(TimePollID)
     }
 
     public var category: ActivityCategory
@@ -47,6 +49,7 @@ public struct PushTap: Equatable, Sendable {
         case "issue": return .issue(IssueID(rawValue: parts[1]))
         case "conversation": return .conversation(ConversationID(rawValue: parts[1]))
         case "recipe": return .recipe(RecipeID(rawValue: parts[1]))
+        case "timePoll": return .timePoll(TimePollID(rawValue: parts[1]))
         default: return nil
         }
     }
@@ -60,6 +63,7 @@ extension PushTap.Link {
         case .issue: .issues
         case .conversation: .messages
         case .recipe: .recipes
+        case .timePoll: .calendar
         }
     }
 }

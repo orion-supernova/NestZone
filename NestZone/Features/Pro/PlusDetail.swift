@@ -34,6 +34,12 @@ extension PlusDetail {
             PlusDetailGroup(title: L10n.plusGroupPlan, details: [
                 PlusDetail(feature: .calendarPlus, symbol: "calendar.badge.plus", tint: Palette.eventParty,
                            title: L10n.plusFeatureCalendarPlanTitle, text: L10n.plusFeatureCalendarPlanText),
+                PlusDetail(feature: .calendarPlus, symbol: "clock.badge.questionmark", tint: Palette.cyan,
+                           title: L10n.plusFeatureFindTimeTitle, text: L10n.plusFeatureFindTimeText),
+                PlusDetail(feature: .calendarPlus, symbol: "fork.knife", tint: Palette.amber,
+                           title: L10n.plusFeatureHomeDinnerTitle, text: L10n.plusFeatureHomeDinnerText),
+                PlusDetail(feature: .calendarPlus, symbol: "airplane", tint: Palette.violet,
+                           title: L10n.plusFeatureAwayTitle, text: L10n.plusFeatureAwayText),
             ]),
             PlusDetailGroup(title: L10n.plusGroupMoney, details: [
                 PlusDetail(feature: .finance, symbol: "dollarsign.circle.fill", tint: Palette.indigo,
@@ -66,7 +72,8 @@ extension PlusDetail {
         ]
         #if DEBUG
         // The two the calendar's going free retired are kept only to decode.
-        let retired: Set<ProFeature> = [.calendar, .eventFromElsewhere]
+        // The two dinner gates have no screen in the app yet, so no line.
+        let retired: Set<ProFeature> = [.calendar, .eventFromElsewhere, .mealPlanning, .recipeImport]
         let listed = Set(groups.flatMap(\.details).map(\.feature))
         assert(listed == Set(ProFeature.allCases).subtracting(retired), "A Plus feature has no line on the details page.")
         #endif

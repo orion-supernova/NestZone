@@ -6,6 +6,8 @@ extension ProFeature {
         switch self {
         case .calendar: L10n.paywallTitleCalendar
         case .calendarPlus: L10n.paywallTitleCalendarPlus
+        case .mealPlanning: L10n.paywallTitleMealPlanning
+        case .recipeImport: L10n.paywallTitleRecipeImport
         case .finance: L10n.paywallTitleFinance
         case .shoppingCategories: L10n.paywallTitleShoppingCategories
         case .customMovieLists: L10n.paywallTitleCustomMovieLists
