@@ -2190,3 +2190,31 @@ function reminderBody(nudge: DueNudge): string {
   if (nudge.daysUntil === 0) return `${nudge.title} is due today`;
   return `${nudge.title} is due in ${nudge.daysUntil} ${nudge.daysUntil === 1 ? "day" : "days"}`;
 }
+
+/**
+ * One-off: settlements recorded before "got it" existed count as confirmed,
+ * so nobody is asked to confirm a payment from last spring. Stamps
+ * `confirmed_at` with when the row was written and leaves `confirmed_by`
+ * empty (nobody tapped anything). Idempotent and self-scheduling:
+ * `npx convex run finance:backfillConfirmed '{}'`.
+ */
+export const backfillConfirmed = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db
+      .query("settlements")
+      .paginate({ cursor: cursor ?? null, numItems: 200 });
+    let stamped = 0;
+    for (const row of page.page) {
+      if (row.confirmed_at !== undefined) continue;
+      await ctx.db.patch(row._id, { confirmed_at: row.created ?? row._creationTime });
+      stamped++;
+    }
+    console.log(`backfillConfirmed: ${stamped} of ${page.page.length}`);
+    if (!page.isDone) {
+      await ctx.scheduler.runAfter(0, internal.finance.backfillConfirmed, {
+        cursor: page.continueCursor,
+      });
+    }
+  },
+});
