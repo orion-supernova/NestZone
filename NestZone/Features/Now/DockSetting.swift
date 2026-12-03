@@ -73,10 +73,6 @@ public enum DockThing: String, CaseIterable, Identifiable, Codable, Sendable {
         case .movieRound: "popcorn.fill"
         }
     }
-
-    /// The calendar is Plus, so the dock cannot keep the next event for a
-    /// house without it.
-    public var needsPlus: Bool { self == .event }
 }
 
 public struct DockSetting: Codable, Equatable, Sendable {
@@ -86,13 +82,6 @@ public struct DockSetting: Codable, Equatable, Sendable {
     public init(mode: DockMode = .automatic, thing: DockThing = .dinner) {
         self.mode = mode
         self.thing = thing
-    }
-
-    /// What is drawn for a house that has, or has not, Plus: asking for the
-    /// next event without it is the automatic dock, never an empty one.
-    public func effective(isPro: Bool) -> DockSetting {
-        if mode == .always, thing.needsPlus, !isPro { return DockSetting() }
-        return self
     }
 }
 

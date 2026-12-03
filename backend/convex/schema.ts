@@ -657,6 +657,12 @@ export default defineSchema({
     home_id: v.id("homes"),
     created_by: v.id("users"),
     tags: v.optional(v.array(v.string())), // PB multi-select; kept loose for flexibility
+    /**
+     * The page a recipe was imported from (`recipeImport:fromUrl`, then
+     * `recipes:create`'s `sourceUrl`), so the card can credit and open it.
+     * Absent on every recipe written by hand.
+     */
+    source_url: v.optional(v.string()),
     created: v.optional(v.number()),
     updated: v.optional(v.number()),
   }).index("by_pbId", ["pbId"])
@@ -2066,4 +2072,90 @@ export default defineSchema({
     .index("by_home", ["home_id", "expires_at"])
     // The daily sweep: invites expired more than a day ago.
     .index("by_expires", ["expires_at"]),
+
+  /**
+   * "When suits everyone?" (convex/timePolls.ts, Calendar Plus).
+   *
+   * A handful of candidate times, and who can make which. The options and
+   * votes live on the row rather than in tables of their own: a poll is at
+   * most eight options and a household's worth of people, so the whole
+   * thing is one small document, one read and one push per change.
+   * `options` never change once written (their `id`s are what votes point
+   * at); `votes` hold one entry per person and option. Closing names the
+   * chosen option and the house event it became (`event_id`); that event is
+   * a link, not an owner, and deleting it leaves the poll's record alone.
+   */
+  time_polls: defineTable({
+    home_id: v.id("homes"),
+    title: v.string(),
+    note: v.optional(v.string()),
+    location: v.optional(v.string()),
+    kind: v.optional(eventKind),
+    created_by: v.id("users"),
+    options: v.array(
+      v.object({ id: v.string(), start: v.number(), end: v.number() }),
+    ),
+    votes: v.array(
+      v.object({
+        user_id: v.id("users"),
+        option_id: v.string(),
+        answer: v.union(v.literal("yes"), v.literal("maybe"), v.literal("no")),
+      }),
+    ),
+    is_all_day: v.optional(v.boolean()),
+    /** Minutes east of UTC where it was written; carried to the event. */
+    tz_offset: v.optional(v.number()),
+    /** The latest option's end: when the poll stops being about the future. */
+    ends_at: v.number(),
+    closed_at: v.optional(v.number()),
+    closed_by: v.optional(v.id("users")),
+    chosen_option_id: v.optional(v.string()),
+    event_id: v.optional(v.id("events")),
+    created: v.number(),
+    updated: v.number(),
+  })
+    // A home's open polls (`closed_at` absent) and its recently closed ones;
+    // also `homes:purgeHomeData`, which reads it by `home_id` alone.
+    .index("by_home", ["home_id", "closed_at"])
+    // The sweep: closed more than 30 days ago.
+    .index("by_closed", ["closed_at"])
+    // The sweep: every option more than 30 days past, closed or not.
+    .index("by_ends", ["ends_at"]),
+
+  /**
+   * "Home for dinner?" (convex/presence.ts, Calendar Plus): one row per
+   * person, home and day. `day` is the house's own calendar day as the
+   * phone sends it (`YYYY-MM-DD`, like `meal_plans.date`): dinner is a day,
+   * not an instant. No row is no answer; clearing an answer deletes the row.
+   */
+  dinner_presence: defineTable({
+    home_id: v.id("homes"),
+    user_id: v.id("users"),
+    day: v.string(),
+    status: v.union(v.literal("home"), v.literal("out"), v.literal("late")),
+    /** People they are bringing, beyond themselves. */
+    guests: v.optional(v.number()),
+    note: v.optional(v.string()),
+    updated: v.number(),
+  })
+    // A home's days (`presence:forRange`); also `homes:purgeHomeData`.
+    .index("by_home", ["home_id", "day"])
+    // The upsert, departing a home, and account deletion (by `user_id`).
+    .index("by_user_home_day", ["user_id", "home_id", "day"])
+    // The sweep: days more than 30 days past.
+    .index("by_day", ["day"]),
+
+  /**
+   * How many recipe imports one person started on one UTC day
+   * (`recipeImport:fromUrl`): the rate limit, 30 a day. One counter row per
+   * person per day, deleted by the daily sweep once the day is past and with
+   * the account.
+   */
+  recipe_import_counts: defineTable({
+    user_id: v.id("users"),
+    day: v.string(),
+    count: v.number(),
+  })
+    .index("by_user_day", ["user_id", "day"])
+    .index("by_day", ["day"]),
 });

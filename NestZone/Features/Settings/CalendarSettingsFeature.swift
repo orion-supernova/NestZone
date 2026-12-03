@@ -226,12 +226,12 @@ public struct CalendarSettingsFeature: Sendable {
 
     public init() {}
 
-    /// Everything on this page is a write to what the phone does for the house,
-    /// and writing is Plus.
+    /// What on this page is Calendar Plus: sharing your own calendars and
+    /// copying a housemate's. Copying the house's events into your calendar,
+    /// and syncing, are free.
     static func writes(_ action: Action) -> Bool {
         switch action {
-        case .syncNowTapped, .copyToggled(true), .modeSelected, .targetToggled, .connectTapped, .remindersToggled,
-             .shareToggled(true), .allowCopyToggled(true), .housemateToggled(_, true): true
+        case .shareToggled(true), .allowCopyToggled(true), .housemateToggled(_, true): true
         // Off is never gated: stopping is always allowed.
         case let .shareLevelSelected(_, level): level.isShared
         default: false
@@ -243,7 +243,7 @@ public struct CalendarSettingsFeature: Sendable {
 
         Reduce { state, action in
             if !state.pro.isPro, Self.writes(action) {
-                return .run { _ in paywall.request(.calendar) }
+                return .run { _ in paywall.request(.calendarPlus) }
             }
             switch action {
             case .task:

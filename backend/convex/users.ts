@@ -275,7 +275,7 @@ export const deleteAccountStep = internalMutation({
     // (leaving each home above already ended those shares; this catches a
     // row whose home went another way). Reports they filed or were named in stay: a
     // moderator's record outlives the account.
-    const [reads, updateReads, pro, blocking, blockedBy, hidden, shares, shared, notificationPrefs] = await Promise.all([
+    const [reads, updateReads, pro, blocking, blockedBy, hidden, shares, shared, notificationPrefs, presence, importCounts] = await Promise.all([
       ctx.db
         .query("activity_reads")
         .withIndex("by_user_home", (q) => q.eq("user_id", userId))
@@ -312,6 +312,16 @@ export const deleteAccountStep = internalMutation({
         .query("notification_prefs")
         .withIndex("by_user", (q) => q.eq("user_id", userId))
         .take(DELETE_BATCH),
+      // Dinner answers left in a home that went another way (leaving each
+      // home above already took the rest), and the import rate counter.
+      ctx.db
+        .query("dinner_presence")
+        .withIndex("by_user_home_day", (q) => q.eq("user_id", userId))
+        .take(DELETE_BATCH),
+      ctx.db
+        .query("recipe_import_counts")
+        .withIndex("by_user_day", (q) => q.eq("user_id", userId))
+        .take(DELETE_BATCH),
     ]);
     const own = [
       ...reads,
@@ -323,6 +333,8 @@ export const deleteAccountStep = internalMutation({
       ...shares,
       ...shared,
       ...notificationPrefs,
+      ...presence,
+      ...importCounts,
     ];
     await Promise.all(own.map((r) => ctx.db.delete(r._id)));
     if (own.length > 0) return await continueLater();

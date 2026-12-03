@@ -29,6 +29,9 @@ struct ProPreview: View {
         case .calendar, .eventFromElsewhere:
             eventRow(day: "14", L10n.proPreviewDinnerParty, L10n.proPreviewSaturday, tint: theme.accent)
             eventRow(day: "16", L10n.proPreviewPlumber, L10n.proPreviewMonday, tint: Palette.hotPink)
+        case .calendarPlus:
+            eventRow(day: "14", L10n.proPreviewDinnerParty, L10n.proPreviewSaturday, tint: theme.accent)
+            moneyRow("cart.fill", L10n.proPreviewGroceries, L10n.proPreviewPaidByYou, L10n.proPreviewAmountGroceries, tint: Palette.success)
         case .finance, .expenseFromElsewhere:
             moneyRow("cart.fill", L10n.proPreviewGroceries, L10n.proPreviewPaidByYou, L10n.proPreviewAmountGroceries, tint: Palette.success)
             moneyRow("bolt.fill", L10n.proPreviewElectricity, L10n.proPreviewPaidByHousemate, L10n.proPreviewAmountBill, tint: Palette.amber)

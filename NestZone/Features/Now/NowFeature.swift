@@ -76,11 +76,8 @@ public struct NowFeature: Sendable {
             }
         }
 
-        /// This house's dock setting as it is drawn: what was chosen, except
-        /// that the next event falls back to Automatic without Plus.
-        public var dockSetting: DockSetting {
-            dockSettings[homeID].effective(isPro: pro.isPro)
-        }
+        /// This house's dock setting as it is drawn.
+        public var dockSetting: DockSetting { dockSettings[homeID] }
 
         /// Whether the bar above the tabs is drawn at all.
         public var showsDock: Bool { dockSetting.mode != .off }
@@ -189,8 +186,7 @@ public struct NowFeature: Sendable {
                     }
                     .cancellable(id: CancelID.meals, cancelInFlight: true),
 
-                    // The dock carries no events for a house without Plus.
-                    state.pro.isPro ? eventsEffect(homeID) : .none,
+                    eventsEffect(homeID),
 
                     .run { send in
                         for try await members in homesClient.members(homeID) {
@@ -295,11 +291,6 @@ public struct NowFeature: Sendable {
                 return mode == .off ? .send(.delegate(.dockTurnedOff)) : .none
 
             case let .dockThingPicked(thing):
-                // The next event is Plus: a free house is offered the plans
-                // and the dock stays as it was, never an empty one.
-                if thing.needsPlus, !state.pro.isPro {
-                    return .run { _ in paywall.request(.calendar) }
-                }
                 state.$dockSettings.withLock { [home = state.homeID] in
                     $0[home].mode = .always
                     $0[home].thing = thing
@@ -348,18 +339,16 @@ public struct NowFeature: Sendable {
             // The composer rather than a silent write: an occasion needs a
             // time, and once it is open it may as well carry the budget, the
             // shopping and the guest list too.
-            case let .proChanged(isPro):
-                guard isPro else {
-                    state.upcoming = []
-                    return .cancel(id: CancelID.events)
-                }
-                return eventsEffect(state.homeID)
+            // The events are free; Plus changing moves nothing here.
+            case .proChanged:
+                return .none
 
             case .makeOccasionTapped:
                 guard let plan = state.tonight, plan.event == nil else { return .none }
-                // An occasion is an event, and events are Plus.
+                // An occasion is a dinner party with a menu, and that is the
+                // Calendar's Plus: the dinner is free, the party plan is not.
                 guard state.pro.isPro else {
-                    return .run { _ in paywall.request(.eventFromElsewhere) }
+                    return .run { _ in paywall.request(.calendarPlus) }
                 }
                 let title = plan.headline ?? String(localized: L10n.dinnerOccasionFallbackTitle)
                 state.occasion = EventComposerFeature.State(

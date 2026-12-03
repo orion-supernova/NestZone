@@ -53,15 +53,12 @@ public struct HouseStatsFeature: Sendable {
             switch action {
             case .task:
                 let homeID = state.homeID
-                // The calendar is Plus: a house without it has no count to read.
-                let events: Effect<Action> = state.pro.isPro
-                    ? .run { send in
-                        for try await events in eventsClient.upcoming(homeID, 20) {
-                            await send(.upcomingUpdated(events))
-                        }
-                    } catch: { _, _ in }
-                        .cancellable(id: CancelID.events, cancelInFlight: true)
-                    : .send(.upcomingUpdated([]))
+                let events: Effect<Action> = .run { send in
+                    for try await events in eventsClient.upcoming(homeID, 20) {
+                        await send(.upcomingUpdated(events))
+                    }
+                } catch: { _, _ in }
+                    .cancellable(id: CancelID.events, cancelInFlight: true)
                 return .merge(
                     .run { send in
                         for try await stats in statsClient.forHome(homeID) {

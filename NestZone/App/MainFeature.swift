@@ -603,7 +603,6 @@ public struct MainFeature: Sendable {
                 guard !state.heardPro else { return firstRun }
                 state.heardPro = true
                 if !state.pro.status.isPro {
-                    if state.plans.selected == .calendar { state.plans.selected = .recipes }
                     // Money and Problems are both Plus: a free house opens
                     // House on Notes, the one segment it can use.
                     if state.house.selected == .finance || state.house.selected == .maintenance {
@@ -927,11 +926,7 @@ public struct MainFeature: Sendable {
             return .none
         case .decideDinner:
             return .send(.now(.decideDinnerTapped))
-        // The calendar is Plus: a specific event for a house without it is
-        // the paywall, not a screen it cannot use. (The module itself opens
-        // on its own locked or read-only screen.)
         case .event, .occurrence:
-            if !state.pro.status.isPro { return .send(.paywallRequested(.calendar)) }
             return openEvent(target, &state, from: tab)
         // Problems are Plus too: a specific one for a house without it is the
         // paywall. (The module opens on its own locked or read-only screen.)

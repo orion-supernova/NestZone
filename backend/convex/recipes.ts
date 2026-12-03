@@ -28,6 +28,23 @@ export const get = query({
   },
 });
 
+/**
+ * A source link worth keeping: an absolute http(s) URL of sane length. Anything
+ * else is dropped rather than refused, so a bad link never costs the recipe.
+ */
+function cleanSourceUrl(raw: string | undefined): string | undefined {
+  const text = raw?.trim();
+  if (!text || text.length > 2048) return undefined;
+  try {
+    const url = new URL(text);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
+    if (url.username || url.password) return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+
 export const create = mutation({
   args: {
     homeId: v.id("homes"),
@@ -48,11 +65,14 @@ export const create = mutation({
     // same dish on the shelf three times. Hand-written recipes leave this off:
     // two of your own called "Soup" are two recipes, not a mistake.
     dedupeByTitle: v.optional(v.boolean()),
+    // The page an imported recipe came from (`recipeImport:fromUrl`), stored
+    // as `source_url`. Optional: every earlier build sends none.
+    sourceUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
     await requireHomeMember(ctx, args.homeId);
-    const { homeId, dedupeByTitle, ...rest } = args;
+    const { homeId, dedupeByTitle, sourceUrl, ...rest } = args;
     // Only a file this house uploaded (lib/files.ts).
     if (rest.image) {
       await claimFile(ctx, rest.image, { homeId, userId: user._id, kind: "recipe_image" });
@@ -76,6 +96,7 @@ export const create = mutation({
     const now = Date.now();
     const id = await ctx.db.insert("recipes", {
       ...rest,
+      source_url: cleanSourceUrl(sourceUrl),
       home_id: homeId,
       created_by: user._id,
       created: now,

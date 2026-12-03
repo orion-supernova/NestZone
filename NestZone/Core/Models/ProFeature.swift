@@ -7,13 +7,21 @@ import Foundation
 /// decision made here and in `lib/pro.ts` and nowhere else. The raw values are
 /// the server's.
 public enum ProFeature: String, CaseIterable, Identifiable, Sendable {
+    /// The shared calendar used to be Plus as a whole. It is free now; this
+    /// name stays so an older server's refusal still decodes, and nothing in
+    /// the app gates on it (`calendarPlus` is what Plus adds).
     case calendar
+    /// What Plus adds to the calendar: your own calendars shared into the
+    /// house and a housemate's copied into yours, and money, a menu and
+    /// shopping on an event.
+    case calendarPlus
     case finance
     case shoppingCategories
     case customMovieLists
     case archiveNow
-    /// Making an event from somewhere other than the Calendar: Add anything, a
-    /// dinner party, a problem's visit.
+    /// Making an event from somewhere other than the Calendar. Free now, like
+    /// the calendar (a dinner party is `calendarPlus`); kept for the same
+    /// reason as `calendar`.
     case eventFromElsewhere
     /// Logging money from somewhere other than Money: Add anything, a problem's
     /// cost.
@@ -43,6 +51,7 @@ public enum ProFeature: String, CaseIterable, Identifiable, Sendable {
     public var symbol: String {
         switch self {
         case .calendar, .eventFromElsewhere: "calendar.badge.clock"
+        case .calendarPlus: "calendar.badge.plus"
         case .finance, .expenseFromElsewhere: "dollarsign.circle.fill"
         case .shoppingCategories: "cart.fill"
         case .customMovieLists: "film.stack.fill"
@@ -58,7 +67,6 @@ public enum ProFeature: String, CaseIterable, Identifiable, Sendable {
     /// The modules that are Plus as a whole, as opposed to one control.
     public var module: HubModule? {
         switch self {
-        case .calendar: .calendar
         case .finance: .finance
         case .issues: .maintenance
         default: nil

@@ -1127,7 +1127,27 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   The `feature` strings a refusal carries: `calendar`, `finance`,
   `shoppingCategories`, `customMovieLists`, `archiveNow`,
   `eventFromElsewhere`, `expenseFromElsewhere`, `issues`, `multipleHomes`,
-  `houseSize`, `matureContent`, `messages`. **House problems are Plus** (`issues`): every write
+  `houseSize`, `matureContent`, `messages`, `calendarPlus`, `mealPlanning`,
+  `recipeImport` (`calendar` and `eventFromElsewhere` still decode, nothing
+  refuses with them any more).
+  **The basic calendar is free** (owner, 2026-12-03: Apple gives a shared
+  calendar away): events, repeats, RSVP, reminders and copies of the house's
+  events in your own calendar. **Calendar Plus** (`calendarPlus`) is what no
+  other calendar does: sharing your own calendars into the house and copying a
+  housemate's (`calendarShare` writes), money, recipes and shopping on an event
+  (`events:create/update` refuse only with a budget or recipes; `stockUp`,
+  `addItems`), "Find a time" (`calendarShare:freeSlots`, a read), date polls
+  (`timePolls`: create is Plus; voting, closing and removing never are, and
+  closing makes the event through `insertEvent`, the same path as
+  `events:create`) and "Home for dinner?" (`presence:set`, Plus; clearing and
+  `presence:forRange` never refuse). **Dinner Plus** is planning past
+  tomorrow (`meals:set`, `mealPlanning`, judged against the UTC day + 2 so no
+  time zone is refused tomorrow), the week's shopping in one go
+  (`meals:shopRange`) and importing a recipe from a link
+  (`recipeImport:fromUrl`, a Node action that only fetches public http(s)
+  pages, checked on every connection and redirect, 30 a day; it returns a
+  draft and saves nothing). Deciding tonight, the vote, recipes, cooking mode
+  and Movie night stay free. **House problems are Plus** (`issues`): every write
   refuses for a free house (create, update, setStatus, assign, toggleMeToo,
   comment, uploadUrl, attachPhotos, makeChore, scheduleVisit, addParts);
   `remove`, `removeComment`, `removePhoto` and every read stay open, and

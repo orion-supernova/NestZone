@@ -259,13 +259,16 @@ const PURGE_PARENTS = 5;
  * the app, not to any home. `movies` goes by its own `by_home`, so a list is
  * empty by the time it is deleted. `calendar_shares` and `shared_busy` are
  * the members' shared calendars (calendarShare.ts); `home_invites` the
- * house's links and QR codes (invites.ts).
+ * house's links and QR codes (invites.ts); `time_polls` and
+ * `dinner_presence` the house's date polls and dinner answers
+ * (timePolls.ts, presence.ts).
  */
 const HOME_TABLES = [
   "bills", "events", "tasks", "task_completions", "shopping_items",
   "notes", "recipes", "movies", "meal_plans", "expenses", "settlements",
   "budgets", "issue_comments", "home_activity", "activity_reads",
-  "calendar_shares", "shared_busy", "home_invites",
+  "calendar_shares", "shared_busy", "home_invites", "time_polls",
+  "dinner_presence",
 ] as const;
 
 /**

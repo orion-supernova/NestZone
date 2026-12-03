@@ -5,6 +5,7 @@ extension ProFeature {
     var paywallTitle: LocalizedStringResource {
         switch self {
         case .calendar: L10n.paywallTitleCalendar
+        case .calendarPlus: L10n.paywallTitleCalendarPlus
         case .finance: L10n.paywallTitleFinance
         case .shoppingCategories: L10n.paywallTitleShoppingCategories
         case .customMovieLists: L10n.paywallTitleCustomMovieLists

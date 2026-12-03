@@ -32,6 +32,9 @@ import { QueryCtx, MutationCtx } from "../_generated/server";
  */
 export type ProFeature =
   | "calendar"
+  | "calendarPlus"
+  | "mealPlanning"
+  | "recipeImport"
   | "finance"
   | "shoppingCategories"
   | "customMovieLists"

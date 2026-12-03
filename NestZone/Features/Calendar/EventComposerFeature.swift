@@ -331,6 +331,22 @@ public struct EventComposerFeature: Sendable {
             !newItem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
 
+        /// Whether a plan section holds something a person put there.
+        public func carries(_ section: PlanSection) -> Bool {
+            switch section {
+            case .budget: budgetMinor > 0
+            case .menu: !recipeIDs.isEmpty
+            case .shopping: !shoppingDraft.isEmpty
+            case .tickets: false
+            }
+        }
+
+        /// Whether saving would send what only Calendar Plus may: a budget, a
+        /// menu or shopping.
+        public var carriesPlus: Bool {
+            PlanSection.allCases.contains { $0.feature != nil && sections.contains($0) && carries($0) }
+        }
+
         /// Whether the menu section needs the recipe list loaded.
         public var wantsRecipes: Bool { sections.contains(.menu) }
 
@@ -407,7 +423,8 @@ public struct EventComposerFeature: Sendable {
     private enum CancelID { case recipes }
 
     @Dependency(\.paywall) var paywall
-    /// Saving an event is Plus.
+    /// Saving an event is free; money, a menu and shopping on it are Calendar
+    /// Plus (`PlanSection.feature`).
     @Shared(.pro) var pro: ProStatus
 
     @Dependency(\.events) var events
@@ -420,8 +437,9 @@ public struct EventComposerFeature: Sendable {
 
     public init() {}
 
-    /// What needs Plus here, so a free house gets the paywall at the tap and
-    /// not the server's refusal after it.
+    /// The saves, which a free house is stopped at only when the event carries
+    /// something that is Plus (`State.carriesPlus`), so it gets the paywall at
+    /// the tap and not the server's refusal after it.
     static func writes(_ action: Action) -> Bool {
         switch action {
         case .submitTapped, .scopeDialog(.presented(.saveThisOne)),
@@ -434,11 +452,18 @@ public struct EventComposerFeature: Sendable {
         BindingReducer()
 
         Reduce { state, action in
-            if !pro.isPro, Self.writes(action) {
-                return .run { _ in paywall.request(.calendar) }
+            if !pro.isPro, Self.writes(action), state.carriesPlus {
+                return .run { _ in paywall.request(.calendarPlus) }
             }
             switch action {
             case .task:
+                // A kind suggests a budget, a menu and shopping, which a free
+                // house cannot fill in: leave the ones that hold nothing out
+                // rather than draw fields it would only be refused at.
+                if !pro.isPro {
+                    let kept = state.sections.filter { $0.feature == nil || state.carries($0) }
+                    state.sections = kept
+                }
                 return .merge(
                     state.wantsRecipes ? subscribeToRecipes(&state) : .none,
                     loadCalendars(state)
@@ -520,7 +545,7 @@ public struct EventComposerFeature: Sendable {
                     }
                     // Sections are only ever *added* by a kind change. Removing
                     // one would throw away a budget somebody had already typed.
-                    state.sections.formUnion(kind.suggestedPlan)
+                    state.sections.formUnion(kind.suggestedPlan.filter { pro.isPro || $0.feature == nil })
                 }
                 return state.wantsRecipes && !state.isSubscribedToRecipes
                     ? subscribeToRecipes(&state)
@@ -595,6 +620,9 @@ public struct EventComposerFeature: Sendable {
                 return .none
 
             case let .sectionAdded(section):
+                if section.feature != nil, !pro.isPro {
+                    return .run { _ in paywall.request(.calendarPlus) }
+                }
                 state.sections.insert(section)
                 if section == .budget, state.budgetText.isEmpty {
                     state.currency = CurrencyDefaults.preferred
@@ -865,7 +893,7 @@ public struct EventComposerFeature: Sendable {
         // new event with something ticked, or any event whose ticks were
         // changed. An untouched, empty row leaves it to the setting.
         let homeID = state.homeID
-        let pin: [String]? = state.calendarAccess == .granted && pro.isPro
+        let pin: [String]? = state.calendarAccess == .granted
             && (state.alsoAddTouched || (!state.isEditing && !state.alsoAdd.isEmpty))
             ? state.alsoAdd.sorted() : nil
         if state.alsoAddTouched, pin != nil {

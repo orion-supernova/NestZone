@@ -13,9 +13,7 @@ import Foundation
 /// and Settings says so ("Last synced").
 ///
 /// It runs only when there is something for it to do — copying is on, or an
-/// event was pinned from the composer — and only for a house with Plus. A house
-/// that loses Plus stops creating and updating copies; the ones that exist are
-/// left where they are.
+/// event was pinned from the composer. Free, like the calendar itself.
 @Reducer
 public struct CalendarMirrorFeature: Sendable {
     @ObservableState
@@ -142,7 +140,7 @@ public struct CalendarMirrorFeature: Sendable {
                 .cancellable(id: CancelID.sync, cancelInFlight: true)
 
             case .syncNow:
-                guard state.pro.isLoaded, state.pro.isPro, state.following != nil else { return .none }
+                guard state.following != nil else { return .none }
                 state.$active.withLock { _ = $0.insert("mirror") }
                 // The answer is on its way when none is in hand yet; its sync
                 // ends this. A phone that never hears one gives up after 20 s.
@@ -158,7 +156,7 @@ public struct CalendarMirrorFeature: Sendable {
                 return .cancel(id: CancelID.manual)
 
             case .syncDue:
-                guard state.pro.isLoaded, state.pro.isPro, let window = state.window else { return .none }
+                guard let window = state.window else { return .none }
                 let request = MirrorRequest(
                     homeID: state.homeID,
                     userID: state.userID,
@@ -198,12 +196,6 @@ public struct CalendarMirrorFeature: Sendable {
     private func start(_ state: inout State, restart: Bool, resync: Bool = true) -> Effect<Action> {
         let homeID = state.homeID
         let mode = state.mode
-        let isPro = state.pro.isLoaded && state.pro.isPro
-        guard isPro else {
-            state.following = nil
-            return .cancel(id: CancelID.events)
-        }
-
         let from = Calendar.current.startOfDay(for: now).addingTimeInterval(-86_400)
         let window = from...from.addingTimeInterval(Self.horizon)
         let following = State.Following(

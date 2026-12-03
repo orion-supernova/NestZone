@@ -190,4 +190,28 @@ crons.daily(
   {},
 );
 
+// Calendar and Dinner Plus (timePolls.ts, presence.ts, recipeImportStore.ts):
+// date polls closed or past for 30 days, "home for dinner?" answers for days
+// more than 30 days back, and yesterday's recipe import counters. Each is a
+// bounded batch that chains while there is more. At 04:45, after the invite
+// cleanup.
+crons.daily(
+  "date poll cleanup",
+  { hourUTC: 4, minuteUTC: 45 },
+  internal.timePolls.sweep,
+  {},
+);
+crons.daily(
+  "dinner presence cleanup",
+  { hourUTC: 4, minuteUTC: 50 },
+  internal.presence.sweep,
+  {},
+);
+crons.daily(
+  "recipe import counter cleanup",
+  { hourUTC: 4, minuteUTC: 55 },
+  internal.recipeImportStore.sweep,
+  {},
+);
+
 export default crons;

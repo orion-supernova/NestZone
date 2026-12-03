@@ -583,7 +583,8 @@ async function fanOut(
 }
 
 /** The notification categories that belong to Household Pro. */
-const PRO_CATEGORIES = new Set(["finance", "calendar", "issues", "messages"]);
+// Calendar reminders are free (the basic calendar is), so "calendar" is not here.
+const PRO_CATEGORIES = new Set(["finance", "issues", "messages"]);
 
 /**
  * Whether a Pro-domain notification must not reach this house. Asks the

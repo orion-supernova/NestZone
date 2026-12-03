@@ -50,8 +50,8 @@ public struct DinnerFeature: Sendable {
         /// one needs — a menu, a shopping list built from it, and a budget — and
         /// the meal plan keeps a pointer back to it.
         public var makeItAnOccasion = false
-        /// An occasion is an event, and events are Plus: without it the toggle
-        /// is locked and the dinner is saved without one.
+        /// An occasion is a dinner party with a menu, which is Calendar Plus:
+        /// without it the toggle is locked and the dinner is saved without one.
         @Shared(.pro) public var pro: ProStatus
         /// When the occasion starts.
         ///
@@ -448,7 +448,7 @@ public struct DinnerFeature: Sendable {
 
             case .occasionToggled:
                 guard state.pro.isPro else {
-                    return .run { _ in paywall.request(.eventFromElsewhere) }
+                    return .run { _ in paywall.request(.calendarPlus) }
                 }
                 state.makeItAnOccasion.toggle()
                 // Seeded on the way in rather than in `init`, so it lands on the

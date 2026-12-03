@@ -132,13 +132,6 @@ public struct CalendarView: View {
         // underneath it.
         .onChange(of: store.hiddenSharersRaw) { store.send(.hiddenSharersChanged) }
         .stagedBuild(3)
-        // A house without Plus: locked when there is nothing here, read-only
-        // under a banner when there is.
-        .proModule(
-            .calendar,
-            hasData: store.sawEvents || !store.occurrences.isEmpty,
-            isLoaded: store.hasLoadedOnce
-        )
         .alert($store.scope(state: \.alert, action: \.alert))
         .hostedSheet(item: $store.scope(
             state: \.destination?.compose,
@@ -208,7 +201,6 @@ public struct CalendarView: View {
             Image(systemName: "plus")
         }
         .accessibilityLabel(Text(L10n.calendarAddEvent))
-        .proLocked(.calendar, placement: .inset)
     }
 
     /// The month everything on this screen is about.

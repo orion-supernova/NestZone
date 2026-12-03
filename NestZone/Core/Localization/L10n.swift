@@ -10157,6 +10157,11 @@ public enum L10n {
         r("paywall_title_calendar", "The calendar is part of Plus")
     }
 
+    /// Calendar superpowers come with Plus
+    public static var paywallTitleCalendarPlus: LocalizedStringResource {
+        r("paywall_title_calendar_plus", "Calendar superpowers come with Plus")
+    }
+
     /// Money is part of Plus
     public static var paywallTitleFinance: LocalizedStringResource {
         r("paywall_title_finance", "Money is part of Plus")
@@ -10681,6 +10686,36 @@ public enum L10n {
         r("plus_feature_event_text", "Turn a dinner into an occasion, or file an event from the + button, without opening the Calendar.")
     }
 
+    /// Your calendars, in the house
+    public static var plusFeatureCalendarShareTitle: LocalizedStringResource {
+        r("plus_feature_calendar_share_title", "Your calendars, in the house")
+    }
+
+    /// Show your own calendars to the house, as busy times or with the details, so everyone sees who's free.
+    public static var plusFeatureCalendarShareText: LocalizedStringResource {
+        r("plus_feature_calendar_share_text", "Show your own calendars to the house, as busy times or with the details, so everyone sees who's free.")
+    }
+
+    /// Housemates' calendars in yours
+    public static var plusFeatureCalendarCopyTitle: LocalizedStringResource {
+        r("plus_feature_calendar_copy_title", "Housemates' calendars in yours")
+    }
+
+    /// Copy a housemate's calendar into your own calendar app, when they say it's okay.
+    public static var plusFeatureCalendarCopyText: LocalizedStringResource {
+        r("plus_feature_calendar_copy_text", "Copy a housemate's calendar into your own calendar app, when they say it's okay.")
+    }
+
+    /// Plan the whole party
+    public static var plusFeatureCalendarPlanTitle: LocalizedStringResource {
+        r("plus_feature_calendar_plan_title", "Plan the whole party")
+    }
+
+    /// Put a budget, a menu and a shopping list on an event, and turn tonight's dinner into a dinner party.
+    public static var plusFeatureCalendarPlanText: LocalizedStringResource {
+        r("plus_feature_calendar_plan_text", "Put a budget, a menu and a shopping list on an event, and turn tonight's dinner into a dinner party.")
+    }
+
     /// Shared money
     public static var plusFeatureMoneyTitle: LocalizedStringResource {
         r("plus_feature_money_title", "Shared money")
@@ -10924,6 +10959,11 @@ public enum L10n {
     /// Notes
     public static var plusFreeNotes: LocalizedStringResource {
         r("plus_free_notes", "Notes")
+    }
+
+    /// The shared calendar and its events
+    public static var plusFreeCalendar: LocalizedStringResource {
+        r("plus_free_calendar", "The shared calendar and its events")
     }
 
     /// Recipes and Meals

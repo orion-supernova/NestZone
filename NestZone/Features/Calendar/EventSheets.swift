@@ -20,6 +20,7 @@ struct EventComposerSheet: View {
     @FocusState private var isTitleFocused: Bool
     @FocusState private var isItemFocused: Bool
     @State private var isPickingCurrency = false
+    @Shared(.pro) private var pro
 
     var body: some View {
         NavigationStack {
@@ -663,11 +664,13 @@ struct EventComposerSheet: View {
     private var addToPlanMenu: some View {
         Menu {
             ForEach(store.availableSections) { section in
+                let locked = section.feature != nil && !pro.isPro
                 Button { store.send(.sectionAdded(section)) } label: {
                     Label { Text(section.title(for: store.kind)) } icon: {
-                        Image(systemName: section.symbol)
+                        Image(systemName: locked ? PlusStyle.lockedSymbol : section.symbol)
                     }
                 }
+                .accessibilityHint(locked ? String(localized: L10n.proLockedHint) : "")
             }
         } label: {
             Label {
@@ -1147,6 +1150,7 @@ struct EventDetailSheet: View {
                 }
                 .buttonStyle(.glass)
                 .tint(Palette.indigo)
+                .proLocked(.calendarPlus, placement: .inset)
             }
         }
     }
@@ -1494,6 +1498,7 @@ struct EventDetailSheet: View {
                     // than one that plainly says there is nothing to do.
                     .opacity(hasNothingToStockUp ? 0.55 : 1)
                     .animation(Motion.fade, value: hasNothingToStockUp)
+                    .proLocked(.calendarPlus, placement: .inset)
 
                     // Suppressed when it would only repeat the button above it:
                     // after a press that added nothing, both say the same sentence.

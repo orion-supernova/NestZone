@@ -138,8 +138,7 @@ public struct NowDock: View {
     // MARK: - Long-press menu
 
     /// What the dock shows, as in Customize and writing the same setting, then
-    /// the way into the rest of Today. The checkmark follows what is drawn, so
-    /// a free house that had the next event kept sees Automatic ticked.
+    /// the way into the rest of Today.
     @ViewBuilder
     private var dockMenu: some View {
         let setting = store.dockSetting
@@ -147,7 +146,6 @@ public struct NowDock: View {
             modeButton(.automatic, selected: setting.mode == .automatic)
             Menu {
                 ForEach(DockThing.allCases) { thing in
-                    let locked = thing.needsPlus && !store.pro.isPro
                     Button {
                         picks += 1
                         store.send(.dockThingPicked(thing), animation: Motion.spring)
@@ -156,7 +154,7 @@ public struct NowDock: View {
                             Text(thing.title)
                         } icon: {
                             Image(systemName: setting.mode == .always && setting.thing == thing
-                                ? "checkmark" : (locked ? PlusStyle.lockedSymbol : thing.symbol))
+                                ? "checkmark" : thing.symbol)
                         }
                     }
                 }

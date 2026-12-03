@@ -58,6 +58,14 @@ export async function departHome(
   // rows drain behind it (lib/calendarShare.ts). The last-one-out case above
   // needs nothing: `homes:purgeHomeData` takes the whole house's.
   await endShare(ctx, home._id, userId);
+  // Their "home for dinner?" answers here are about a house they no longer
+  // eat in. A person answers a few weeks at most (the sweep drops anything
+  // older than 30 days), so one bounded read takes them all.
+  const presence = await ctx.db
+    .query("dinner_presence")
+    .withIndex("by_user_home_day", (q) => q.eq("user_id", userId).eq("home_id", home._id))
+    .take(200);
+  await Promise.all(presence.map((r) => ctx.db.delete(r._id)));
   // Nestie's vote may have been waiting only on the one who just left: ask
   // "has everyone answered?" again of who is left. Scheduled, so leaving
   // never waits on it or fails for it; a house with no open vote is a no-op.

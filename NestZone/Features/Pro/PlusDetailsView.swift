@@ -15,6 +15,7 @@ struct PlusDetailsView: View {
 
     private static let freeRows: [(symbol: String, text: LocalizedStringResource)] = [
         ("book.closed.fill", L10n.plusFreeReadable),
+        ("calendar", L10n.plusFreeCalendar),
         ("checklist", L10n.plusFreeTasks),
         ("note.text", L10n.plusFreeNotes),
         ("fork.knife", L10n.plusFreeRecipes),

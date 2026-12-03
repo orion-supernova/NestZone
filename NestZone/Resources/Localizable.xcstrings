@@ -1870,19 +1870,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One Plus membership upgrades the entire house: calendar, shared bills, chat, repairs and more."
+            "value": "One Plus membership upgrades the entire house: shared bills, chat, repairs, calendar extras and more."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tek bir Plus üyeliği tüm evi yükseltir: ortak takvim, harcama bölüşme, ev sohbeti, arıza takibi ve çok daha fazlası."
+            "value": "Tek bir Plus üyeliği tüm evi yükseltir: harcama bölüşme, ev sohbeti, arıza takibi, takvim ekstraları ve çok daha fazlası."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ett enda Plus-medlemskap lyfter hela hemmet: kalender, delade utgifter, chatt, felanmälan och mer."
+            "value": "Ett enda Plus-medlemskap lyfter hela hemmet: delade utgifter, chatt, felanmälan, kalenderextra och mer."
           }
         }
       }
@@ -52423,6 +52423,30 @@
         }
       }
     },
+    "paywall_title_calendar_plus": {
+      "comment": "Paywall title when a free house taps something that needs Calendar Plus (sharing own calendars, a budget, menu or shopping on an event).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar superpowers come with Plus"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takvimin süper güçleri Plus'la geliyor"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalenderns superkrafter ingår i Plus"
+          }
+        }
+      }
+    },
     "paywall_title_finance": {
       "extractionState": "manual",
       "localizations": {
@@ -54374,6 +54398,150 @@
         }
       }
     },
+    "plus_feature_calendar_share_title": {
+      "comment": "Plus details row title: sharing your own calendars into the house.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your calendars, in the house"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takvimin evde de görünsün"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dina kalendrar, hemma hos alla"
+          }
+        }
+      }
+    },
+    "plus_feature_calendar_share_text": {
+      "comment": "Plus details row text: sharing your own calendars into the house.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show your own calendars to the house, as busy times or with the details, so everyone sees who's free."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kendi takvimlerini eve göster; istersen sadece meşgul olduğun saatleri, istersen ayrıntılarıyla. Kim ne zaman müsait, herkes görsün."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visa dina egna kalendrar för hemmet, som upptagen tid eller med detaljer, så att alla ser vem som är ledig."
+          }
+        }
+      }
+    },
+    "plus_feature_calendar_copy_title": {
+      "comment": "Plus details row title: copying a housemate's calendar into your own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Housemates' calendars in yours"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ev arkadaşlarının takvimi seninkinde"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hemmets kalendrar i din egen"
+          }
+        }
+      }
+    },
+    "plus_feature_calendar_copy_text": {
+      "comment": "Plus details row text: copying a housemate's calendar into your own calendar app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy a housemate's calendar into your own calendar app, when they say it's okay."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir ev arkadaşının takvimini, o izin verirse kendi takvim uygulamana kopyalayabilirsin."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiera en hemmakamrats kalender till din egen kalenderapp, om hen säger ja."
+          }
+        }
+      }
+    },
+    "plus_feature_calendar_plan_title": {
+      "comment": "Plus details row title: budget, menu and shopping on an event.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan the whole party"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partiyi baştan sona planla"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planera hela kalaset"
+          }
+        }
+      }
+    },
+    "plus_feature_calendar_plan_text": {
+      "comment": "Plus details row text: budget, menu and shopping on an event, dinner party.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put a budget, a menu and a shopping list on an event, and turn tonight's dinner into a dinner party."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etkinliğe bütçe, menü ve alışveriş listesi ekle, akşam yemeğini de bir yemek davetine çevir."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lägg en budget, en meny och en inköpslista på en händelse, och gör kvällens middag till en middagsbjudning."
+          }
+        }
+      }
+    },
     "plus_feature_money_title": {
       "comment": "Plus details row title: the Money module.",
       "extractionState": "manual",
@@ -54946,6 +55114,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anteckningar"
+          }
+        }
+      }
+    },
+    "plus_free_calendar": {
+      "comment": "Plus details free row.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shared calendar and its events"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ortak takvim ve etkinlikler"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delad kalender och händelser"
           }
         }
       }

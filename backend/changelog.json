@@ -56,6 +56,44 @@
   ],
   "entries": [
     {
+      "slug": "2.1.0-calendar-free",
+      "version": "2.1.0",
+      "kind": "feature",
+      "draft": true,
+      "title": "The house calendar is free now",
+      "body": "Plan, repeat and get reminders for the house's events without Plus. Plus adds the extras no other calendar has.",
+      "highlights": [
+        "Add, edit and repeat events in any house",
+        "Reminders reach everyone",
+        "Put the house's events in your own calendar",
+        "With Plus: share your own calendars with the house and copy a housemate's"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Ev takvimi artık ücretsiz",
+          "body": "Etkinlik eklemek, tekrarlamak, hatırlatma almak için artık Plus gerekmiyor. Plus'la da başka hiçbir takvimde olmayan ekstralar geliyor.",
+          "highlights": [
+            "Her evde etkinlik ekleyip düzenleyebilir, tekrarlayabilirsin",
+            "Hatırlatmalar herkese geliyor",
+            "Evin etkinliklerini kendi takvimine ekleyebilirsin",
+            "Plus'la kendi takvimlerini evle paylaşabilir, ev arkadaşının takvimini kendi takvimine alabilirsin"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Hemmets kalender är gratis nu",
+          "body": "Lägg till, upprepa och få påminnelser om hemmets händelser utan Plus. Med Plus får du extra som ingen annan kalender har.",
+          "highlights": [
+            "Lägg till, ändra och upprepa händelser i alla hem",
+            "Påminnelser når alla",
+            "Lägg hemmets händelser i din egen kalender",
+            "Med Plus: dela dina egna kalendrar med hemmet och kopiera en hemmakamrats"
+          ]
+        }
+      ]
+    },
+    {
       "slug": "2.1.0-plus-homes",
       "version": "2.1.0",
       "kind": "feature",

@@ -159,7 +159,6 @@ public enum NotificationGroup: String, CaseIterable, Identifiable, Sendable {
     /// The Plus feature a free house is missing, for the badge and the paywall.
     public var feature: ProFeature? {
         switch self {
-        case .calendar: .calendar
         case .money: .finance
         case .problems: .issues
         case .messages: .messages
