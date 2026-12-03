@@ -18,6 +18,7 @@ import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { requireHomeMember, requireUser } from "./lib/auth";
 import { requirePro } from "./lib/pro";
+import { awayInRange, awayOn } from "./lib/away";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -131,7 +132,9 @@ export const set = mutation({
  * `rows` are the answers of current members. `days` has one entry per day in
  * the range, answered or not: how many said home, out or late, the guests
  * they are bringing, `eating` (home + late + guests: the plates to cook for),
- * and the members who have not answered yet.
+ * and the members who have not answered yet. A member who is away that day
+ * (away.ts) and gave no answer counts as `out`, not unanswered; `away` and
+ * `away_ids` say which of the out are away.
  */
 export const forRange = query({
   args: { homeId: v.id("homes"), from: v.string(), to: v.string() },
@@ -149,6 +152,7 @@ export const forRange = query({
         .withIndex("by_home", (q) => q.eq("home_id", home._id).gte("day", from).lte("day", last))
         .take(RANGE_CAP)
     ).filter((r) => current.has(r.user_id));
+    const away = await awayInRange(ctx, home, from, last);
 
     return {
       rows: rows.map((r) => ({
@@ -167,14 +171,20 @@ export const forRange = query({
           .filter((r) => r.status !== "out")
           .reduce((sum, r) => sum + (r.guests ?? 0), 0);
         const answered = new Set<Id<"users">>(those.map((r) => r.user_id));
+        // Away and silent reads as out. An answer given for the day wins:
+        // somebody back early says "home" and is counted as home.
+        const awayIds = members.filter((m) => !answered.has(m) && awayOn(away, m, day));
         return {
           day,
           home: count("home"),
-          out: count("out"),
+          out: count("out") + awayIds.length,
           late: count("late"),
           guests,
           eating: count("home") + count("late") + guests,
-          unanswered: members.filter((m) => !answered.has(m)),
+          unanswered: members.filter((m) => !answered.has(m) && !awayIds.includes(m)),
+          /** Of `out`, how many are out because they said they are away. */
+          away: awayIds.length,
+          away_ids: awayIds,
         };
       }),
     };

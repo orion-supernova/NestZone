@@ -214,4 +214,29 @@ crons.daily(
   {},
 );
 
+// "I'm away" runs ended more than 30 days ago (away.ts), and Sunday digest
+// sent-keys older than eight weeks (digest.ts). After the 04:45–04:55 group.
+crons.daily(
+  "away cleanup",
+  { hourUTC: 5, minuteUTC: 0 },
+  internal.away.sweep,
+  {},
+);
+crons.daily(
+  "digest key cleanup",
+  { hourUTC: 5, minuteUTC: 5 },
+  internal.digest.sweep,
+  {},
+);
+
+// The Sunday digest (digest.ts): hourly, so each Plus house hears it at
+// Sunday from 18:00 in its own time (a missed hour is caught by the next).
+// Every run outside UTC Sunday 04:00 to Monday 11:59 returns at once.
+crons.hourly(
+  "sunday digest",
+  { minuteUTC: 0 },
+  internal.digest.run,
+  {},
+);
+
 export default crons;
