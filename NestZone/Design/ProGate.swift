@@ -106,8 +106,6 @@ enum PlusStyle {
     static let superscriptTag: CGFloat = 8.5
     static let superscriptPadding = EdgeInsets(top: 1, leading: 4.5, bottom: 1, trailing: 4.5)
     static let superscriptGap: CGFloat = 4
-    /// The "has Plus inside" coin's diameter: the superscript tag's height.
-    static let extrasCoin: CGFloat = 14
 
     // MARK: The tag
 
@@ -136,6 +134,53 @@ enum PlusStyle {
     private static let washPink = Palette.hotPink.opacity(tagWashOpacity)
     private static let washEmerald = Palette.emeraldFill.opacity(tagWashOpacity)
     private static let washBlue = Palette.oceanBlue.opacity(tagWashOpacity)
+
+    // MARK: The half tag ("has Plus inside")
+
+    /// The wash up to the middle and nothing after: a hard stop, so it reads
+    /// as half full rather than as a fade.
+    static func halfWash(_ theme: AppTheme) -> LinearGradient {
+        switch theme {
+        case .basic: halfViolet
+        case .cyberpunk: halfMagenta
+        case .retroWave: halfPink
+        case .neonNight: halfEmerald
+        case .deepOcean: halfBlue
+        }
+    }
+
+    /// The half tag's hairline: the accent, soft enough to sit under the ink.
+    static func outline(_ theme: AppTheme) -> Color {
+        switch theme {
+        case .basic: outlineViolet
+        case .cyberpunk: outlineMagenta
+        case .retroWave: outlinePink
+        case .neonNight: outlineEmerald
+        case .deepOcean: outlineBlue
+        }
+    }
+
+    private static func half(_ wash: Color) -> LinearGradient {
+        LinearGradient(
+            stops: [.init(color: wash, location: 0), .init(color: wash, location: 0.5),
+                    .init(color: .clear, location: 0.5), .init(color: .clear, location: 1)],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
+    private static let halfOpacity = 0.32
+    private static let halfViolet = half(Palette.violet.opacity(halfOpacity))
+    private static let halfMagenta = half(Palette.magenta.opacity(halfOpacity))
+    private static let halfPink = half(Palette.hotPink.opacity(halfOpacity))
+    private static let halfEmerald = half(Palette.emeraldFill.opacity(halfOpacity))
+    private static let halfBlue = half(Palette.oceanBlue.opacity(halfOpacity))
+    private static let outlineOpacity = 0.7
+    private static let outlineViolet = Palette.violet.opacity(outlineOpacity)
+    private static let outlineMagenta = Palette.magenta.opacity(outlineOpacity)
+    private static let outlinePink = Palette.hotPink.opacity(outlineOpacity)
+    private static let outlineEmerald = Palette.emeraldFill.opacity(outlineOpacity)
+    private static let outlineBlue = Palette.oceanBlue.opacity(outlineOpacity)
 }
 
 /// The "PLUS" wordmark: a capsule with the word in the theme's ink on a soft
@@ -449,42 +494,38 @@ enum PlusArea: Identifiable {
     }
 }
 
-/// "Has Plus inside": the PLUS tag's little sibling, for a module that is
-/// mostly free and carries a few Plus extras (Tasks, Calendar, Meals,
-/// Movies). Where a module that is Plus as a whole wears the word, this one
-/// wears a coin: a `+` on the same wash, as tall as the tag, cut with a
-/// quarter of a ring in the accent so it reads as *some* Plus, not all of it.
-/// It is the same for a house with and without Plus: it does not lock
-/// anything, it says there is more here. It rides on the segment's name like
-/// `PlusMark` (same cap-height alignment and gap), and the segment switch
-/// opens `PlusExtrasSheet` when the chosen name is tapped again.
+/// "Has Plus inside": the PLUS tag's sibling, for a module that is mostly
+/// free and carries a few Plus extras (Tasks, Calendar, Meals, Movies). The
+/// same word, size and ink as `PlusTag`, so it reads as Plus at a glance, but
+/// half filled: a hairline outline in the accent, with the wash only up to
+/// the middle. A full tag is all Plus; a half-full one has some Plus in it.
+/// It is the same for a house with and without Plus: it locks nothing, it
+/// says there is more here. It rides on the segment's name like `PlusMark`
+/// (same cap-height alignment and gap), and the segment switch opens
+/// `PlusExtrasSheet` when the chosen name is tapped again.
 struct PlusExtrasMark: View {
     var style: Font.TextStyle = .body
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric private var capHeight: CGFloat
-    @ScaledMetric private var size: CGFloat
+    @ScaledMetric private var tagSize: CGFloat
 
     init(style: Font.TextStyle = .body) {
         self.style = style
         _capHeight = ScaledMetric(wrappedValue: PlusStyle.capHeight(style), relativeTo: style)
-        _size = ScaledMetric(wrappedValue: PlusStyle.extrasCoin, relativeTo: style)
+        _tagSize = ScaledMetric(wrappedValue: PlusStyle.superscriptTag, relativeTo: style)
     }
 
     var body: some View {
-        Image(systemName: "plus")
-            .font(.system(size: size * 0.62, weight: .black))
+        Text(L10n.plusTag)
+            .font(.system(size: tagSize, weight: .heavy))
+            .tracking(PlusStyle.tagTracking)
             .foregroundStyle(.accentText)
-            .frame(width: size, height: size)
-            .background(PlusStyle.tagWash(theme), in: .circle)
-            .overlay {
-                // A quarter of a ring: some of it is Plus.
-                Circle()
-                    .trim(from: 0, to: 0.25)
-                    .stroke(PlusStyle.tint(theme), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .padding(0.75)
-            }
+            .lineLimit(1)
+            .fixedSize()
+            .padding(PlusStyle.superscriptPadding)
+            .background(PlusStyle.halfWash(theme), in: .capsule)
+            .overlay { Capsule().strokeBorder(PlusStyle.outline(theme), lineWidth: 1) }
             .padding(.leading, PlusStyle.superscriptGap)
             .alignmentGuide(.firstTextBaseline) { d in
                 typeSize.isAccessibilitySize ? d[.bottom] : capHeight
@@ -498,12 +539,14 @@ struct PlusExtrasMark: View {
 /// plans at the foot; the paywall opens over this sheet, not instead of it.
 struct PlusExtrasSheet: View {
     let features: Set<ProFeature>
+    /// The screen they are on, named in the heading.
+    var screen: LocalizedStringResource?
     @Shared(.pro) private var pro
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            PlusDetailsView(status: pro, homeNames: [:], features: features)
+            PlusDetailsView(status: pro, homeNames: [:], features: features, screen: screen)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(role: .close) { dismiss() }

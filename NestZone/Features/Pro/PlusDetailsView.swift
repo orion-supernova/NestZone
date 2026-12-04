@@ -13,6 +13,9 @@ struct PlusDetailsView: View {
     /// Only these features' lines, for the page a screen's "Includes Plus
     /// extras" mark opens (`PlusExtrasSheet`); `nil` is the whole page.
     var features: Set<ProFeature>?
+    /// The screen those features are on ("Calendar"), named in the heading
+    /// so the page says whose extras these are.
+    var screen: LocalizedStringResource?
 
     @Environment(\.theme) private var theme
 
@@ -43,15 +46,47 @@ struct PlusDetailsView: View {
                 ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
                     section(group).appear(index + 1)
                 }
-                if features == nil { free.appear(groups.count + 1) }
+                if features == nil {
+                    free.appear(groups.count + 1)
+                } else {
+                    seeEverything.appear(groups.count + 1)
+                }
             }
             .padding(.horizontal, Metrics.screenPadding)
             .padding(.vertical, Metrics.stackSpacing)
         }
         .background { OnboardingWash(page: .start) }
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .navigationTitle(Text(L10n.plusDetailsTitle))
+        .navigationTitle(Text(features != nil ? pageTitle : L10n.plusDetailsTitle))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// "Plus in Calendar", or the plain title when no screen was named.
+    private var pageTitle: LocalizedStringResource {
+        screen.map { L10n.plusExtrasTitle(String(localized: $0)) } ?? L10n.plusDetailsTitle
+    }
+
+    /// From one screen's extras to the whole of Plus, on the same stack.
+    private var seeEverything: some View {
+        NavigationLink {
+            PlusDetailsView(status: status, homeNames: homeNames)
+        } label: {
+            HStack(spacing: 12) {
+                PlusBrandTile(size: 32)
+                Text(L10n.plusSeeEverything)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondaryText)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity)
+            .contentShape(.rect)
+            .glassCard(cornerRadius: Metrics.tightRadius)
+        }
+        .buttonStyle(.pressable)
     }
 
     private var hero: some View {
@@ -92,10 +127,16 @@ struct PlusDetailsView: View {
     private var compactHero: some View {
         VStack(spacing: 10) {
             PlusLockup(tileSize: nil, font: .system(.title3, design: .rounded, weight: .bold))
-            Text(L10n.plusDetailsTitle)
+            Text(pageTitle)
                 .font(.system(.title, design: .rounded, weight: .bold))
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
+            if let screen {
+                Text(L10n.plusExtrasSubtitle(String(localized: screen)))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryText)
+                    .multilineTextAlignment(.center)
+            }
             if status.isLoaded, let line = status.carriedByLine {
                 Text(line)
                     .font(.footnote.weight(.medium))

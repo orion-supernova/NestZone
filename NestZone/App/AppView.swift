@@ -547,7 +547,7 @@ private struct SegmentSwitch: View {
     /// One per tap on a name, for the tick.
     @State private var taps = 0
     /// What Plus adds on the chosen screen, opened by tapping its name again.
-    @State private var extras: PlusArea?
+    @State private var extras: HubModule?
 
     private static let underlineWidth: CGFloat = 18
     private static let stretchedWidth: CGFloat = 30
@@ -592,8 +592,8 @@ private struct SegmentSwitch: View {
         // The tick is the person's own tap; a segment restored at launch or
         // opened by a link changes `selected` and stays silent.
         .sensoryFeedback(.selection, trigger: taps)
-        .hostedSheet(item: $extras) { area in
-            PlusExtrasSheet(features: area.features)
+        .hostedSheet(item: $extras) { module in
+            PlusExtrasSheet(features: module.plusArea?.features ?? [], screen: module.title)
         }
     }
 
@@ -604,7 +604,7 @@ private struct SegmentSwitch: View {
                 Button {
                     guard !isSelected else {
                         // The chosen name again: what its "+" stands for.
-                        if let area = module.plusArea, pro.isLoaded { extras = area }
+                        if module.plusArea != nil, pro.isLoaded { extras = module }
                         return
                     }
                     taps += 1
@@ -657,8 +657,8 @@ private struct SegmentSwitch: View {
                 .accessibilityIdentifier("Segment.\(module.rawValue)")
                 .accessibilityValue(module.plusArea != nil && pro.isLoaded ? Text(L10n.plusFootnote) : Text(verbatim: ""))
                 .accessibilityActions {
-                    if let area = module.plusArea, pro.isLoaded {
-                        Button { extras = area } label: { Text(L10n.plusFootnoteHint) }
+                    if module.plusArea != nil, pro.isLoaded {
+                        Button { extras = module } label: { Text(L10n.plusFootnoteHint) }
                     }
                 }
             }

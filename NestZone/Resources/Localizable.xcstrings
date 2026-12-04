@@ -78894,6 +78894,54 @@
           }
         }
       }
+    },
+    "plus_extras_title": {
+      "comment": "Heading of the sheet listing what Plus adds on one screen; %@ is the screen's name (Calendar, Meals, Movies, Tasks).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus in %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ için Plus"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus i %@"
+          }
+        }
+      }
+    },
+    "plus_extras_subtitle": {
+      "comment": "Under that heading; %@ is the screen's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for the whole house. These are the extras Plus adds to it."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bütün ev için bedava. Plus'la bunlar da geliyor:"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ är gratis för hela hemmet. Det här lägger Plus till:"
+          }
+        }
+      }
     }
   },
   "version": "1.1"
