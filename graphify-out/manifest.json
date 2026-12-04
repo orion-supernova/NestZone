@@ -95,8 +95,8 @@
     "semantic_hash": ""
   },
   "backend/convex/schema.ts": {
-    "mtime": 1796334288.6797183,
-    "ast_hash": "2a830caab76e7bc0a7cc9fc4279754ca",
+    "mtime": 1796386672.388729,
+    "ast_hash": "857baeb390961f502ebb228894b2e1cb",
     "semantic_hash": ""
   },
   "backend/convex/shopping.ts": {
@@ -1075,8 +1075,8 @@
     "semantic_hash": ""
   },
   "backend/changelog.json": {
-    "mtime": 1796334288.6776404,
-    "ast_hash": "6333c8cc6559682802668f0a81a72749",
+    "mtime": 1796386715.3703067,
+    "ast_hash": "2752e5e97c7abcda7a89104f2f96a3d4",
     "semantic_hash": ""
   },
   "backend/convex/inbox.ts": {
@@ -1240,8 +1240,8 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Companion/CompanionFeature.swift": {
-    "mtime": 1795797160.658382,
-    "ast_hash": "11ae2ac84c741d63484497faa9b8c3e3",
+    "mtime": 1796386749.794911,
+    "ast_hash": "64761478605f2ba0fbcb7dbbad46f4e2",
     "semantic_hash": ""
   },
   "NestZone/Features/Companion/CompanionModels.swift": {
@@ -1775,8 +1775,8 @@
     "semantic_hash": ""
   },
   "backend/convex/companion.ts": {
-    "mtime": 1795988697.0469918,
-    "ast_hash": "53823bbb5fc11144671a65ad14833bdf",
+    "mtime": 1796386672.3899438,
+    "ast_hash": "78e16d5f273b4c0253e8dcd74a7a7a6e",
     "semantic_hash": ""
   },
   "backend/convex/lib/companion.ts": {
@@ -1805,8 +1805,8 @@
     "semantic_hash": ""
   },
   "NestZone/Core/Models/CompanionPayload.swift": {
-    "mtime": 1795114033.5680683,
-    "ast_hash": "ac842615e591ac0cd688072e292d2cdb",
+    "mtime": 1796386739.714734,
+    "ast_hash": "0bf3dc1e5fda47e359fec40d9e084cd9",
     "semantic_hash": ""
   },
   "NestZone/Core/Network/AuthGate.swift": {
@@ -1815,13 +1815,13 @@
     "semantic_hash": ""
   },
   "NestZone/Core/Network/Clients/CompanionClient.swift": {
-    "mtime": 1795114033.5766685,
-    "ast_hash": "b794eacd6a58484f8459faef49adab78",
+    "mtime": 1796386739.7160823,
+    "ast_hash": "b975dcb0998dbbc576efeed347c2d53e",
     "semantic_hash": ""
   },
   "NestZone/Features/Companion/CompanionServed.swift": {
-    "mtime": 1795114033.6118054,
-    "ast_hash": "223d102b89e648cbf405b2f137632788",
+    "mtime": 1796386739.7152915,
+    "ast_hash": "d7d78d279973cf6ba6317d974350d4fb",
     "semantic_hash": ""
   },
   "NestZone/Features/Companion/LocalCompanion.swift": {
@@ -6455,8 +6455,8 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Companion/Lab/CompanionHost.swift": {
-    "mtime": 1795114033.628948,
-    "ast_hash": "98c5a89041539d4bff7f5e60ec086b51",
+    "mtime": 1796386739.7163842,
+    "ast_hash": "c86e0c5b7069a6d08f77f7f32e63e9fe",
     "semantic_hash": ""
   },
   "NestZone/Features/Companion/Lab/CompanionLab.swift": {
@@ -6465,8 +6465,8 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Companion/Lab/FakeNestieServer.swift": {
-    "mtime": 1795121455.7546046,
-    "ast_hash": "06a004e185975e2d6a29c541d4244a4a",
+    "mtime": 1796386739.7170753,
+    "ast_hash": "3b743cdc1f66ebb6b5f2d0762ffbf10c",
     "semantic_hash": ""
   },
   "NestZone/Features/Companion/Lab/LabCompanionSection.swift": {
@@ -7535,7 +7535,7 @@
     "semantic_hash": ""
   },
   "NestZone/Design/ProGate.swift": {
-    "mtime": 1796383568.8089032,
+    "mtime": 1796383756.0176585,
     "ast_hash": "a2a336040a9c9e1078d28fff9b5bd3a3",
     "semantic_hash": ""
   },
@@ -9365,8 +9365,8 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Calendar/PresenceView.swift": {
-    "mtime": 1796326372.5605946,
-    "ast_hash": "92e91c1c842260319013bdd5937c5262",
+    "mtime": 1796387101.9606872,
+    "ast_hash": "d5fbede2be8bbe49d25af0cd46a90186",
     "semantic_hash": ""
   },
   "NestZone/Features/Calendar/TimePollFeature.swift": {
@@ -10542,11 +10542,6 @@
   "backend/convex/lib/movieRoundDb.ts": {
     "mtime": 1796334288.678379,
     "ast_hash": "5f62abf23d0b81336c8fc355b06fae1a",
-    "semantic_hash": ""
-  },
-  "backend/watch-sha41.mjs": {
-    "mtime": 1796383275.2830315,
-    "ast_hash": "ad23a8ad490326cd7dd79653f685e6fa",
     "semantic_hash": ""
   }
 }
