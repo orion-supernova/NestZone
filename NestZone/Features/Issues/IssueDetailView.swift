@@ -14,6 +14,7 @@ public struct IssueDetailView: View {
 
     @Environment(\.theme) private var theme
     @Environment(\.openURL) private var openURL
+    @Environment(\.locale) private var locale
     /// Problems are Plus: a house without it can read one and delete it, and
     /// nothing else on this screen writes.
     @Shared(.pro) private var pro
@@ -204,6 +205,18 @@ public struct IssueDetailView: View {
 
     // MARK: - Headline
 
+    /// "today", "yesterday", "3 days ago" in the person's language; a bare
+    /// "0d ago" read as a broken counter on something reported this morning.
+    private func reportedAgo(days: Int) -> String {
+        // Days and up only, so the same day reads "today", never "now".
+        let style = Date.RelativeFormatStyle(
+            allowedFields: [.year, .month, .week, .day],
+            presentation: .named, unitsStyle: .wide, locale: locale
+        )
+        let date = Calendar.current.date(byAdding: .day, value: -max(days, 0), to: .now) ?? .now
+        return style.format(date)
+    }
+
     private var headline: some View {
         GlassCard(padding: 18) {
             VStack(alignment: .leading, spacing: 14) {
@@ -221,7 +234,7 @@ public struct IssueDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Text(L10n.issuesReportedBy(
                             store.state.name(for: issue.reportedBy),
-                            issue.ageDays
+                            reportedAgo(days: issue.ageDays)
                         ))
                         .font(.caption)
                         .foregroundStyle(.secondaryText)

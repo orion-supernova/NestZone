@@ -6269,9 +6269,9 @@ public enum L10n {
         r("issues_digest_spent_month", "\(a0) of that was this month.")
     }
 
-    /// Reported by %@ · %lldd ago
-    public static func issuesReportedBy(_ a0: String, _ a1: Int) -> LocalizedStringResource {
-        r("issues_reported_by", "Reported by \(a0) · \(a1)d ago")
+    /// Reported by %@ · %@
+    public static func issuesReportedBy(_ a0: String, _ a1: String) -> LocalizedStringResource {
+        r("issues_reported_by", "Reported by \(a0) · \(a1)")
     }
 
     /// Assign
@@ -13515,6 +13515,11 @@ extension L10n {
     /// Read from a scanned page. Check it over before you save.
     public static var recipesScanFromPage: LocalizedStringResource {
         r("recipes_scan_from_page", "Read from a scanned page. Check it over before you save.")
+    }
+
+    /// Use the photo from the page
+    public static var recipesComposeWebPhoto: LocalizedStringResource {
+        r("recipes_compose_web_photo", "Use the photo from the page")
     }
 
     /// Use the page as the recipe photo

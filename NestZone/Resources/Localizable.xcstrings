@@ -30804,19 +30804,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reported by %@ · %lldd ago"
+            "value": "Reported by %@ · %@"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ bildirdi · %lld gün önce"
+            "value": "%@ bildirdi · %@"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Anmält av %@ · för %lld d sen"
+            "value": "Anmält av %@ · %@"
           }
         }
       }
@@ -66122,6 +66122,30 @@
         }
       }
     },
+    "recipes_compose_web_photo": {
+      "comment": "Use the photo from the page",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the photo from the page"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sayfadaki fotoğrafı kullan"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Använd fotot från sidan"
+          }
+        }
+      }
+    },
     "recipes_scan_use_photo": {
       "comment": "Use the page as the recipe photo",
       "extractionState": "manual",
@@ -77762,25 +77786,25 @@
       }
     },
     "rec_share_ready_message": {
-      "comment": "Works until %@. You can end it any time from Things.",
+      "comment": "Works until %@. You can end it any time from Problems, under Things.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Works until %@. You can end it any time from Things."
+            "value": "Works until %@. You can end it any time from Problems, under Things."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ tarihine kadar geçerli. İstediğin zaman Eşyalar sayfasından kapatabilirsin."
+            "value": "%@ tarihine kadar geçerli. İstediğin zaman Sorunlar içinde Eşyalar bölümünden kapatabilirsin."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gäller till %@. Du kan stänga av den när som helst under Saker."
+            "value": "Gäller till %@. Du kan stänga av den när som helst i Fel & fix, under Saker."
           }
         }
       }

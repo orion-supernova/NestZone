@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 
 // The calendar's own visual vocabulary: the month grid, the week timeline, and
@@ -563,6 +564,8 @@ public struct DayTimeline: View {
                             .font(.caption)
                             .foregroundStyle(.secondaryText)
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                             .frame(width: gutter - 8, alignment: .trailing)
                         Rectangle()
                             .fill(Color.primary.opacity(0.07))
@@ -695,9 +698,26 @@ public struct DayTimeline: View {
         var components = DateComponents()
         components.hour = hour % 24
         let date = Calendar.current.date(from: components) ?? Date()
-        return date.formatted(
-            Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)
-        )
+        // A 12-hour clock drops the ":00" ("7 AM"): "7:00 AM" is wider than
+        // the gutter and wrapped onto two lines. A 24-hour clock keeps "07:00".
+        let style: Date.FormatStyle = Self.usesTwelveHourClock(L10n.locale)
+            ? Date.FormatStyle().hour(.defaultDigits(amPM: .abbreviated))
+            : Date.FormatStyle(date: .omitted, time: .shortened)
+        return date.formatted(style.locale(L10n.locale))
+    }
+
+    /// Asked once per locale: building the template per label, a dozen times a
+    /// render, is work the answer never changes.
+    private static let twelveHour = OSAllocatedUnfairLock<[String: Bool]>(initialState: [:])
+
+    private static func usesTwelveHourClock(_ locale: Locale) -> Bool {
+        twelveHour.withLock { cache in
+            if let known = cache[locale.identifier] { return known }
+            let template = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale) ?? ""
+            let answer = template.contains("a")
+            cache[locale.identifier] = answer
+            return answer
+        }
     }
 
     /// Where "now" falls, or `nil` if it is not this day or not in view.

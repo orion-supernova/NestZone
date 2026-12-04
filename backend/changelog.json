@@ -59,7 +59,7 @@
       "slug": "2.1.0-live",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "The house on your lock screen",
       "body": "Shopping, Movie night and tonight's dinner now show up on your lock screen and in the Dynamic Island, and they update by themselves.",
       "highlights": [
@@ -100,7 +100,7 @@
       "slug": "2.1.0-swipe",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "Movie night and dinner, now a proper swipe",
       "body": "Choosing a film or tonight's dinner together feels like a game now.",
       "highlights": [
@@ -138,7 +138,7 @@
       "slug": "2.1.0-problems",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "Everything about the house, in one place",
       "body": "Problems now keeps the house's appliances, regular jobs and the people you call, and you can show a problem to the landlord with a link.",
       "highlights": [
@@ -179,13 +179,13 @@
       "slug": "2.1.0-meals",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "Recipes and dinners, made for a real kitchen",
       "body": "Recipes look the part now, cooking stays on your lock screen, and Plus plans the whole week down to the shopping.",
       "highlights": [
         "Our cookbook and Explore, every recipe with a photo or its own icon",
         "Cook step by step, with timers you can tap right in the text and on the lock screen",
-        "Find a recipe on a cooking site and add it to your cookbook in a tap (Plus)",
+        "Find a recipe on a cooking site and add it to your cookbook in a tap, photo and all (Plus)",
         "Snap a cookbook page and the recipe fills itself in for you to check (Plus)",
         "Plan the week and get one list, scaled to who's eating and minus what's at home (Plus)",
         "Prep a few dishes at once: the long oven steps go first, the rest fits in between (Plus)"
@@ -198,7 +198,7 @@
           "highlights": [
             "Yemek defterimiz ve Keşfet: her tarifin bir fotoğrafı ya da kendi simgesi var",
             "Adım adım pişir; yazıdaki süreye dokun, zamanlayıcı kilit ekranında da görünsün",
-            "Bir yemek sitesinde tarif bul, tek dokunuşla defterine ekle (Plus)",
+            "Bir yemek sitesinde tarif bul, fotoğrafıyla birlikte tek dokunuşla defterine ekle (Plus)",
             "Yemek kitabından bir sayfanın fotoğrafını çek, tarif kendiliğinden dolsun; sen sadece kontrol et (Plus)",
             "Haftayı planla, kaç kişi yiyecekse ona göre tek liste çıksın, evde olanlar düşülsün (Plus)",
             "Birkaç yemeği birden hazırla: fırında uzun sürenler önce başlar, gerisi araya sığar (Plus)"
@@ -211,7 +211,7 @@
           "highlights": [
             "Vår kokbok och Utforska, varje recept med ett foto eller en egen ikon",
             "Laga steg för steg, med timer du trycker fram direkt i texten och på låsskärmen",
-            "Hitta ett recept på en matsajt och lägg det i kokboken med ett tryck (Plus)",
+            "Hitta ett recept på en matsajt och lägg det i kokboken med ett tryck, bild och allt (Plus)",
             "Fota en sida ur kokboken så fylls receptet i åt dig, du kollar bara att det stämmer (Plus)",
             "Planera veckan och få en lista, efter hur många som äter och minus det ni har hemma (Plus)",
             "Förbered flera rätter på en gång: de långa ugnsstegen först, resten passar in emellan (Plus)"
@@ -223,7 +223,7 @@
       "slug": "2.1.0-money",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "Money, rebuilt from the ground up",
       "body": "Pay each other in a tap, snap the receipt, split it line by line, and see who's up and who's down. Money is part of Plus; settling up and paying back always work, Plus or not.",
       "highlights": [
@@ -282,7 +282,7 @@
       "slug": "2.1.0-calendar-free",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "The house calendar is free now",
       "body": "Plan, repeat and get reminders for the house's events without Plus. Plus adds the extras no other calendar has.",
       "highlights": [
@@ -320,7 +320,7 @@
       "slug": "2.1.0-plus-homes",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "Pick which homes your Plus covers",
       "body": "Your Plus covers two homes. Now you choose which two, and every house shows whose Plus it's running on.",
       "highlights": [
@@ -361,7 +361,7 @@
       "slug": "2.1.0-fixes",
       "version": "2.1.0",
       "kind": "improvement",
-      "draft": true,
+      "draft": false,
       "title": "Fixes and improvements",
       "body": "Pull down on the Calendar to bring it up to date.",
       "highlights": [
