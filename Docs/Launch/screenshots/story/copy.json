@@ -1,0 +1,41 @@
+{
+  "en": {
+    "01": {"k": "NestZone", "t": "Everything your *home* runs on", "s": "Chores, dinners, money and plans, together",
+           "chips": ["🧹 Chores", "🛒 Shopping", "🍝 Meals", "💸 Money", "🎬 Movie night", "📅 Calendar", "🔧 Problems", "💬 Chat"]},
+    "02": {"k": "Recipes", "t": "Save *any recipe*|from the web", "s": "Browse your favourite sites, add it in one tap", "badge": "＋ Added to our recipes", "bx": 300},
+    "03": {"k": "Money", "t": "Split the receipt,|*line by line*", "s": "Tap who had what. The app does the maths."},
+    "04": {"k": "Money", "t": "Settle up|*in one tap*", "s": "Pay with Revolut, PayPal, Swish or IBAN"},
+    "05": {"k": "Movie night", "t": "Swipe together.|*It's a match!*", "s": "No more scrolling for an hour", "badge": "🍿 Everyone said yes", "bx": 330},
+    "06": {"k": "Meals", "t": "Plan the week,|*shop once*", "s": "Every dinner on one list, sorted by aisle"},
+    "07": {"k": "Problems", "t": "Keep the landlord|*in the loop*", "s": "Notes, costs and the whole story in one link", "badge": "🔗 No app needed to open it", "bx": 250},
+    "08": {"k": "Calendar", "t": "Find a time that|*works for everyone*", "s": "Share your calendars, keep the details private"},
+    "09": {"k": "Chores", "t": "Share the chores,|*fairly*", "s": "See who's doing what, and say thanks"},
+    "10": {"k": "Shopping & chat", "t": "Everyone on|*the same page*", "s": "One list sorted by aisle, and a chat for the house"}
+  },
+  "tr": {
+    "01": {"k": "NestZone", "t": "Evin bütün düzeni|*tek uygulamada*", "s": "İşler, yemekler, para, planlar. Hep birlikte.",
+           "chips": ["🧹 İşler", "🛒 Alışveriş", "🍝 Yemek", "💸 Para", "🎬 Film gecesi", "📅 Takvim", "🔧 Sorunlar", "💬 Sohbet"]},
+    "02": {"k": "Tarifler", "t": "İnternetteki|*her tarifi* kaydet", "s": "Sevdiğin siteleri gez, tek dokunuşla ekle", "badge": "＋ Tariflerimize eklendi", "bx": 300},
+    "03": {"k": "Para", "t": "Fişi *kalem kalem*|bölüşün", "s": "Kim ne aldıysa seç, hesabı uygulama yapsın"},
+    "04": {"k": "Para", "t": "*Tek dokunuşla*|hesaplaşın", "s": "IBAN'ı kopyala ya da Revolut, PayPal ile öde"},
+    "05": {"k": "Film gecesi", "t": "Birlikte kaydırın.|*Eşleşme var!*", "s": "Saatlerce film seçmeye son", "badge": "🍿 Herkes evet dedi", "bx": 360},
+    "06": {"k": "Yemek", "t": "Haftayı planla,|*tek seferde alışveriş*", "s": "Bütün yemeklerin malzemesi tek listede, reyon reyon"},
+    "07": {"k": "Sorunlar", "t": "Ev sahibin|*her şeyden haberdar*", "s": "Notlar, masraflar, olan biten. Hepsi tek linkte.", "badge": "🔗 Açmak için uygulama gerekmez", "bx": 200},
+    "08": {"k": "Takvim", "t": "Herkese uyan|*zamanı bul*", "s": "Takvimini paylaş, detaylar sende kalsın"},
+    "09": {"k": "İşler", "t": "Ev işlerini|*adil paylaşın*", "s": "Kim ne yapıyor gör, teşekkür etmeyi unutma"},
+    "10": {"k": "Alışveriş ve sohbet", "t": "Herkes|*aynı sayfada*", "s": "Reyonlara göre sıralı ortak liste ve evin sohbeti"}
+  },
+  "sv": {
+    "01": {"k": "NestZone", "t": "Allt hemmet behöver,|*i en app*", "s": "Sysslor, middagar, pengar och planer. Tillsammans.",
+           "chips": ["🧹 Sysslor", "🛒 Handla", "🍝 Mat", "💸 Pengar", "🎬 Filmkväll", "📅 Kalender", "🔧 Fel & fix", "💬 Chatt"]},
+    "02": {"k": "Recept", "t": "Spara *vilket recept|som helst* från nätet", "s": "Surfa på dina favoritsajter, lägg till med ett tryck", "badge": "＋ Tillagt i våra recept", "bx": 310},
+    "03": {"k": "Pengar", "t": "Dela kvittot|*rad för rad*", "s": "Välj vem som tog vad. Appen räknar."},
+    "04": {"k": "Pengar", "t": "Gör upp|*med ett tryck*", "s": "Swisha direkt, eller betala med Revolut"},
+    "05": {"k": "Filmkväll", "t": "Swipea tillsammans.|*Det blev en match!*", "s": "Slut på att scrolla i en timme", "badge": "🍿 Alla sa ja", "bx": 420},
+    "06": {"k": "Mat", "t": "Planera veckan,|*handla en gång*", "s": "Alla middagar på en lista, efter avdelning"},
+    "07": {"k": "Fel & fix", "t": "Håll hyresvärden|*uppdaterad*", "s": "Anteckningar, kostnader och hela historien i en länk", "badge": "🔗 Ingen app behövs", "bx": 360},
+    "08": {"k": "Kalender", "t": "Hitta en tid som|*passar alla*", "s": "Dela dina kalendrar, detaljerna stannar hos dig"},
+    "09": {"k": "Sysslor", "t": "Dela på sysslorna,|*rättvist*", "s": "Se vem som gör vad, och säg tack"},
+    "10": {"k": "Handla & chatt", "t": "Alla på|*samma sida*", "s": "En delad lista efter avdelning, och husets chatt"}
+  }
+}

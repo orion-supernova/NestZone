@@ -1,0 +1,152 @@
+{
+ "en": {
+  "end": {
+   "title": "NestZone",
+   "sub": "Your home, together"
+  },
+  "scenes": [
+   {
+    "clip": "recipe",
+    "kick": "Recipes",
+    "tone": "warm",
+    "title": "Save *any recipe*|from the web"
+   },
+   {
+    "clip": "receipt",
+    "kick": "Money",
+    "tone": "green",
+    "title": "Split the receipt,|*line by line*"
+   },
+   {
+    "clip": "settle",
+    "kick": "Money",
+    "tone": "green",
+    "title": "Settle up|*in one tap*"
+   },
+   {
+    "clip": "movie",
+    "kick": "Movie night",
+    "tone": "pink",
+    "title": "Swipe together.|*It's a match!*"
+   },
+   {
+    "clip": "meals",
+    "kick": "Meals",
+    "tone": "warm",
+    "title": "Plan the week,|*shop once*"
+   },
+   {
+    "clip": "landlord",
+    "kick": "Problems",
+    "tone": "amber",
+    "title": "One link keeps the|*landlord in the loop*"
+   },
+   {
+    "clip": "findtime",
+    "kick": "Calendar",
+    "tone": "blue",
+    "title": "Find a time that|*works for everyone*"
+   }
+  ]
+ },
+ "tr": {
+  "end": {
+   "title": "NestZone",
+   "sub": "Evin, hep birlikte"
+  },
+  "scenes": [
+   {
+    "clip": "recipe",
+    "kick": "Tarifler",
+    "tone": "warm",
+    "title": "İnternetteki|*her tarifi* kaydet"
+   },
+   {
+    "clip": "receipt",
+    "kick": "Para",
+    "tone": "green",
+    "title": "Fişi *kalem kalem*|bölüşün"
+   },
+   {
+    "clip": "settle",
+    "kick": "Para",
+    "tone": "green",
+    "title": "*Tek dokunuşla*|hesaplaşın"
+   },
+   {
+    "clip": "movie",
+    "kick": "Film gecesi",
+    "tone": "pink",
+    "title": "Birlikte kaydırın.|*Eşleşme var!*"
+   },
+   {
+    "clip": "meals",
+    "kick": "Yemek",
+    "tone": "warm",
+    "title": "Haftayı planla,|*tek seferde alışveriş*"
+   },
+   {
+    "clip": "landlord",
+    "kick": "Sorunlar",
+    "tone": "amber",
+    "title": "Ev sahibin tek linkle|*her şeyden haberdar*"
+   },
+   {
+    "clip": "findtime",
+    "kick": "Takvim",
+    "tone": "blue",
+    "title": "Herkese uyan|*zamanı bul*"
+   }
+  ]
+ },
+ "sv": {
+  "end": {
+   "title": "NestZone",
+   "sub": "Hemmet, tillsammans"
+  },
+  "scenes": [
+   {
+    "clip": "recipe",
+    "kick": "Recept",
+    "tone": "warm",
+    "title": "Spara *vilket recept|som helst* från nätet"
+   },
+   {
+    "clip": "receipt",
+    "kick": "Pengar",
+    "tone": "green",
+    "title": "Dela kvittot|*rad för rad*"
+   },
+   {
+    "clip": "settle",
+    "kick": "Pengar",
+    "tone": "green",
+    "title": "Gör upp|*med ett tryck*"
+   },
+   {
+    "clip": "movie",
+    "kick": "Filmkväll",
+    "tone": "pink",
+    "title": "Swipea tillsammans.|*Det blev en match!*"
+   },
+   {
+    "clip": "meals",
+    "kick": "Mat",
+    "tone": "warm",
+    "title": "Planera veckan,|*handla en gång*"
+   },
+   {
+    "clip": "landlord",
+    "kick": "Fel & fix",
+    "tone": "amber",
+    "title": "En länk håller|*hyresvärden uppdaterad*"
+   },
+   {
+    "clip": "findtime",
+    "kick": "Kalender",
+    "tone": "blue",
+    "title": "Hitta en tid som|*passar alla*"
+   }
+  ]
+ }
+}
