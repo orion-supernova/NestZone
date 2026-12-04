@@ -48,8 +48,7 @@ struct RecipeArt: View {
 
 /// A dish with no photograph, drawn like one: a deep two-tone ground in the
 /// dish's colour, a faint giant copy of its emoji running off the top corner
-/// as texture, and the emoji itself served on a glass plate (a soft halo with
-/// a hairline rim) where a photo would put the food. The emoji sits top
+/// as texture, and the emoji itself where a photo would put the food. The emoji sits top
 /// right, clear of the title and the facts the card writes bottom left.
 ///
 /// Everything is a stored table per tint: no gradient is built in a `body`.
@@ -73,17 +72,12 @@ struct RecipeCover: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .offset(x: -emojiSize * 0.75, y: -emojiSize * 0.9)
 
-            // The plate.
-            Circle()
-                .fill(Self.halo)
-                .overlay { Circle().strokeBorder(Self.rim, lineWidth: 1) }
+            // The dish itself, lifted off the ground by its shadow.
+            Text(verbatim: emoji)
+                .font(.system(size: emojiSize))
+                .rotationEffect(.degrees(-10))
+                .shadow(color: Self.shadow, radius: 14, y: 10)
                 .frame(width: emojiSize * 1.42, height: emojiSize * 1.42)
-                .overlay {
-                    Text(verbatim: emoji)
-                        .font(.system(size: emojiSize))
-                        .rotationEffect(.degrees(-10))
-                        .shadow(color: Self.shadow, radius: 12, y: 8)
-                }
                 .padding(.top, isCentered ? 0 : emojiSize * 0.3)
                 .padding(.trailing, isCentered ? 0 : emojiSize * 0.3)
                 .offset(y: isCentered ? -emojiSize * 0.15 : 0)
@@ -93,13 +87,6 @@ struct RecipeCover: View {
     }
 
     private static let shadow = Color.black.opacity(0.3)
-    private static let rim = Color.white.opacity(0.22)
-    private static let halo = RadialGradient(
-        colors: [Color.white.opacity(0.30), Color.white.opacity(0.10), Color.white.opacity(0.04)],
-        center: .center,
-        startRadius: 0,
-        endRadius: 80
-    )
     /// The tint at the top leading corner, deepening to a dark shade of
     /// itself, so white type reads at the foot without a muddy wash.
     private static let grounds: [LinearGradient] = RecipeArt.Look.tints.map {

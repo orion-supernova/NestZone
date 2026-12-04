@@ -10696,6 +10696,16 @@ public enum L10n {
         r("plus_footnote_hint", "Shows what Plus adds on this screen.")
     }
 
+    /// Heading of one screen's Plus extras: "Plus in Calendar"
+    public static func plusExtrasTitle(_ a0: String) -> LocalizedStringResource {
+        r("plus_extras_title", "Plus in \(a0)")
+    }
+
+    /// Under it: the screen is free, these are the extras
+    public static func plusExtrasSubtitle(_ a0: String) -> LocalizedStringResource {
+        r("plus_extras_subtitle", "\(a0) is free for the whole house. These are the extras Plus adds to it.")
+    }
+
     /// See everything in Plus
     public static var plusSeeEverything: LocalizedStringResource {
         r("plus_see_everything", "See everything in Plus")
