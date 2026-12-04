@@ -139,7 +139,7 @@ struct RecipeDetailView: View {
 
     private var heroPicture: some View {
         ZStack(alignment: .bottomLeading) {
-            RecipeArt(recipe: store.recipe, size: CGSize(width: 430, height: heroHeight))
+            RecipeArt(recipe: store.recipe, size: CGSize(width: 430, height: heroHeight), isHero: true)
                 .frame(height: heroHeight)
                 .visualEffect { [reduceMotion] content, proxy in
                     // Reduce Motion: the picture scrolls with the page, no travel or stretch.
@@ -382,13 +382,18 @@ struct RecipeDetailView: View {
                 AddedToListToast(count: added) { store.send(.goToShoppingTapped) }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            if store.canSaveToHome {
-                PrimaryButton(L10n.recipesSaveToCookbook, symbol: "square.and.arrow.down", isLoading: store.isSaving) {
-                    store.send(.saveToHomeTapped)
-                }
-            } else if store.canCook {
-                PrimaryButton(L10n.recipesDetailStartCooking, symbol: "flame.fill") {
-                    store.send(.beginCookingTapped)
+            // From 26.1 the tab bar's accessory carries this button, beside
+            // the minimised tab (`MainFeature.pageAction`, `PageActionBar`);
+            // before it the accessory cannot come and go, so it floats here.
+            if #unavailable(iOS 26.1) {
+                if store.canSaveToHome {
+                    PrimaryButton(L10n.recipesSaveToCookbook, symbol: "square.and.arrow.down", isLoading: store.isSaving) {
+                        store.send(.saveToHomeTapped)
+                    }
+                } else if store.canCook {
+                    PrimaryButton(L10n.recipesDetailStartCooking, symbol: "flame.fill") {
+                        store.send(.beginCookingTapped)
+                    }
                 }
             }
         }

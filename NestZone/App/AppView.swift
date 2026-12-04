@@ -183,8 +183,15 @@ struct MainView: View {
         #if DEBUG || MEASURE
         .onAppear { FrameMeter.shared.todayAppeared() }
         #endif
-        .dock(isEnabled: store.dockVisible) {
-            NowDock(store: store.scope(state: \.now, action: \.now))
+        .dock(isEnabled: store.dockVisible || store.pageAction != nil) {
+            // A pushed screen's own action takes the accessory's place
+            // (26.1, where the accessory can come and go; on 26.0 the screen
+            // keeps its own floating button and the dock stays the dock).
+            if #available(iOS 26.1, *), let page = store.pageAction {
+                PageActionBar(page: page) { store.send(page.action) }
+            } else {
+                NowDock(store: store.scope(state: \.now, action: \.now))
+            }
         }
         // One panel and one Settings sheet for the whole tab bar, whichever
         // tab's button asked for them.
@@ -539,6 +546,8 @@ private struct SegmentSwitch: View {
     @State private var stretch: CGFloat = 1
     /// One per tap on a name, for the tick.
     @State private var taps = 0
+    /// What Plus adds on the chosen screen, opened by tapping its name again.
+    @State private var extras: PlusArea?
 
     private static let underlineWidth: CGFloat = 18
     private static let stretchedWidth: CGFloat = 30
@@ -583,6 +592,9 @@ private struct SegmentSwitch: View {
         // The tick is the person's own tap; a segment restored at launch or
         // opened by a link changes `selected` and stays silent.
         .sensoryFeedback(.selection, trigger: taps)
+        .hostedSheet(item: $extras) { area in
+            PlusExtrasSheet(features: area.features)
+        }
     }
 
     private func names(_ style: Font.TextStyle) -> some View {
@@ -590,7 +602,11 @@ private struct SegmentSwitch: View {
             ForEach(modules) { module in
                 let isSelected = module == selected
                 Button {
-                    guard !isSelected else { return }
+                    guard !isSelected else {
+                        // The chosen name again: what its "+" stands for.
+                        if let area = module.plusArea, pro.isLoaded { extras = area }
+                        return
+                    }
                     taps += 1
                     pick(module)
                 } label: {
@@ -602,6 +618,9 @@ private struct SegmentSwitch: View {
                                 .lineLimit(1)
                             if module.needsPlus {
                                 PlusMark(isLocked: !pro.isPro, style: style)
+                            } else if module.plusArea != nil, pro.isLoaded {
+                                PlusExtrasMark(style: style)
+                                    .transition(.opacity)
                             }
                         }
                             // The name just chosen lands a touch small and
@@ -636,9 +655,16 @@ private struct SegmentSwitch: View {
                 .id(module)
                 .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
                 .accessibilityIdentifier("Segment.\(module.rawValue)")
+                .accessibilityValue(module.plusArea != nil && pro.isLoaded ? Text(L10n.plusFootnote) : Text(verbatim: ""))
+                .accessibilityActions {
+                    if let area = module.plusArea, pro.isLoaded {
+                        Button { extras = area } label: { Text(L10n.plusFootnoteHint) }
+                    }
+                }
             }
         }
         .fixedSize(horizontal: true, vertical: false)
+        .animation(Motion.fade, value: pro.isLoaded)
     }
 }
 
@@ -843,4 +869,16 @@ private struct PurchaseWatch: Hashable {
 extension HubModule {
     /// Whether the module is Plus as a whole.
     var needsPlus: Bool { requiresPlus }
+
+    /// For a module that is mostly free with a few Plus extras, which ones:
+    /// its name wears `PlusExtrasMark`.
+    var plusArea: PlusArea? {
+        switch self {
+        case .tasks: .tasks
+        case .calendar: .calendar
+        case .recipes: .meals
+        case .movies: .movies
+        case .shopping, .notes, .finance, .maintenance: nil
+        }
+    }
 }

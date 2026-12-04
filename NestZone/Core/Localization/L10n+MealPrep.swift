@@ -536,11 +536,6 @@ extension L10n {
         m("recipe_photo_credit_hint", "Opens the photo's page or its licence")
     }
 
-    /// Recipe photos
-    public static var recipePhotosTitle: LocalizedStringResource {
-        m("recipe_photos_title", "Recipe photos")
-    }
-
     /// Sample recipe photos from Wikimedia Commons, under their authors' licences
     public static var recipePhotosFooter: LocalizedStringResource {
         m("recipe_photos_footer", "Sample recipe photos from Wikimedia Commons, under their authors' licences")

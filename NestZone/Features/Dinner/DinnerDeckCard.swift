@@ -61,16 +61,7 @@ struct DinnerDeckArt: View {
         if let recipe {
             RecipeArt(recipe: recipe, size: size)
         } else {
-            ZStack {
-                Rectangle().fill(DinnerDeckLook.fill(for: candidate.displayTitle))
-                Text(verbatim: candidate.glyph)
-                    .font(.system(size: 120))
-                    .rotationEffect(.degrees(-10))
-                    .shadow(color: DinnerDeckLook.glyphShadow, radius: 10, y: 6)
-                    .offset(y: -size.height * 0.08)
-            }
-            .clipped()
-            .accessibilityHidden(true)
+            RecipeCover(emoji: candidate.glyph, tint: RecipeArt.Look.index(for: candidate.displayTitle), emojiSize: 112)
         }
     }
 }
@@ -80,22 +71,9 @@ struct DinnerDeckArt: View {
 /// colour. The palette and the hash are `RecipeArt.Look`'s, so a recipe with no
 /// photo is the same colour on the card and in the room.
 enum DinnerDeckLook {
-    static let glyphShadow = Color.black.opacity(0.22)
+    private static var tints: [Color] { RecipeArt.Look.tints }
 
-    private static let tints: [Color] = [
-        Palette.amber, Palette.hotPink, Palette.violet, Palette.cyan,
-        Palette.eventOutdoor, Palette.indigo, Palette.eventParty, Palette.oceanBlue,
-    ]
-    private static let fills: [LinearGradient] = tints.map {
-        LinearGradient(colors: [$0, $0.opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-
-    private static func index(for title: String) -> Int {
-        // A stable hash: `hashValue` changes on every launch.
-        title.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF } % tints.count
-    }
-
-    static func fill(for title: String) -> LinearGradient { fills[index(for: title)] }
+    private static func index(for title: String) -> Int { RecipeArt.Look.index(for: title) }
 
     /// What the room takes from a dish: its photograph's colours when it has
     /// one, otherwise the cover colour.

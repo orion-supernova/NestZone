@@ -142,6 +142,14 @@ public struct SettingsView: View {
                 }
             }
 
+            // Every bundled recipe photo with its credit, to check them. The
+            // credit people need is under each photo, on the recipe's page.
+            NavigationLink {
+                RecipePhotoCreditsView()
+            } label: {
+                Label { Text(verbatim: "Recipe photos") } icon: { Image(systemName: "photo.on.rectangle") }
+            }
+
             // Nestie's Lab, with its "Pretend house" switch at the top of it:
             // the house the card draws is Today's, so the Lab opens there.
             Button { store.send(.nestieLabTapped) } label: {
@@ -195,7 +203,7 @@ public struct SettingsView: View {
         } header: {
             Text(verbatim: "Developer")
         } footer: {
-            Text(verbatim: "Debug builds only: the Nestie Lab, a test push to this phone, and this device's push token.")
+            Text(verbatim: "Debug builds only: the Nestie Lab, the bundled recipe photos, a test push to this phone, and this device's push token.")
         }
     }
     #endif
@@ -659,12 +667,6 @@ public struct SettingsView: View {
                 }
             }
             .accessibilityIdentifier("SettingsTakeTour")
-
-            NavigationLink {
-                RecipePhotoCreditsView()
-            } label: {
-                Label { Text(L10n.recipePhotosTitle) } icon: { Image(systemName: "photo.on.rectangle") }
-            }
 
             // Required in the app for a subscription (3.1.2), and for
             // anybody who wants to read them.

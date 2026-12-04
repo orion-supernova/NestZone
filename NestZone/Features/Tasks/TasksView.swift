@@ -45,9 +45,6 @@ public struct TasksView: View {
             doneWindowNote
 
             list
-
-            PlusFootnote(.tasks, isReady: !store.isLoading)
-                .glassListRow()
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)

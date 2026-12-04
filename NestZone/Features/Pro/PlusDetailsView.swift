@@ -11,7 +11,7 @@ struct PlusDetailsView: View {
     let status: ProStatus
     let homeNames: [HomeID: String]
     /// Only these features' lines, for the page a screen's "Includes Plus
-    /// extras" opens (`PlusFootnote`); `nil` is the whole page.
+    /// extras" mark opens (`PlusExtrasSheet`); `nil` is the whole page.
     var features: Set<ProFeature>?
 
     @Environment(\.theme) private var theme

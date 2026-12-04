@@ -13,6 +13,9 @@ struct RecipeArt: View {
     let recipe: Recipe
     /// The pixel size to decode a picture at: the card or the hero.
     var size: CGSize = CGSize(width: 390, height: 260)
+    /// Where a cover without a photo serves its dish: top right on a card,
+    /// clear of the words; in the middle of a page's hero, clear of the bar.
+    var isHero = false
 
     var body: some View {
         if let url = recipe.imageURL {
@@ -25,34 +28,86 @@ struct RecipeArt: View {
     }
 
     private var card: some View {
-        ZStack {
-            Rectangle().fill(Look.fill(for: recipe))
-            Text(verbatim: RecipeEmoji.of(recipe))
-                .font(.system(size: 112))
-                .rotationEffect(.degrees(-10))
-                .shadow(color: Look.emojiShadow, radius: 10, y: 6)
-                .offset(x: 78, y: -18)
+        RecipeCover(emoji: RecipeEmoji.of(recipe), tint: Look.index(for: recipe.title), isCentered: isHero, emojiSize: isHero ? 128 : 104)
+    }
+
+    /// The cover colours, shared with the dinner deck so a dish with no photo
+    /// is the same colour on its card, its page and in the deck's room.
+    enum Look {
+        static let tints: [Color] = [
+            Palette.amber, Palette.hotPink, Palette.violet, Palette.cyan,
+            Palette.eventOutdoor, Palette.indigo, Palette.eventParty, Palette.oceanBlue,
+        ]
+
+        /// A stable hash of the title: `hashValue` changes on every launch.
+        static func index(for title: String) -> Int {
+            title.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF } % tints.count
+        }
+    }
+}
+
+/// A dish with no photograph, drawn like one: a deep two-tone ground in the
+/// dish's colour, a faint giant copy of its emoji running off the top corner
+/// as texture, and the emoji itself served on a glass plate (a soft halo with
+/// a hairline rim) where a photo would put the food. The emoji sits top
+/// right, clear of the title and the facts the card writes bottom left.
+///
+/// Everything is a stored table per tint: no gradient is built in a `body`.
+struct RecipeCover: View {
+    let emoji: String
+    /// Index into `RecipeArt.Look.tints`.
+    let tint: Int
+    var isCentered = false
+    var emojiSize: CGFloat = 104
+
+    var body: some View {
+        ZStack(alignment: isCentered ? .center : .topTrailing) {
+            Rectangle().fill(Self.grounds[tint % Self.grounds.count])
+
+            // Texture: the dish again, huge and faint, off the top leading
+            // corner. One extra glyph, so it costs a text draw and no blur.
+            Text(verbatim: emoji)
+                .font(.system(size: emojiSize * 2.6))
+                .rotationEffect(.degrees(16))
+                .opacity(0.13)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .offset(x: -emojiSize * 0.75, y: -emojiSize * 0.9)
+
+            // The plate.
+            Circle()
+                .fill(Self.halo)
+                .overlay { Circle().strokeBorder(Self.rim, lineWidth: 1) }
+                .frame(width: emojiSize * 1.42, height: emojiSize * 1.42)
+                .overlay {
+                    Text(verbatim: emoji)
+                        .font(.system(size: emojiSize))
+                        .rotationEffect(.degrees(-10))
+                        .shadow(color: Self.shadow, radius: 12, y: 8)
+                }
+                .padding(.top, isCentered ? 0 : emojiSize * 0.3)
+                .padding(.trailing, isCentered ? 0 : emojiSize * 0.3)
+                .offset(y: isCentered ? -emojiSize * 0.15 : 0)
         }
         .clipped()
         .accessibilityHidden(true)
     }
 
-    enum Look {
-        static let emojiShadow = Color.black.opacity(0.22)
-
-        private static let tints: [Color] = [
-            Palette.amber, Palette.hotPink, Palette.violet, Palette.cyan,
-            Palette.eventOutdoor, Palette.indigo, Palette.eventParty, Palette.oceanBlue,
-        ]
-        private static let fills: [LinearGradient] = tints.map {
-            LinearGradient(colors: [$0, $0.opacity(0.55)], startPoint: .topLeading, endPoint: .bottomTrailing)
-        }
-
-        static func fill(for recipe: Recipe) -> LinearGradient {
-            // A stable hash: `hashValue` changes on every launch.
-            let seed = recipe.title.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
-            return fills[seed % fills.count]
-        }
+    private static let shadow = Color.black.opacity(0.3)
+    private static let rim = Color.white.opacity(0.22)
+    private static let halo = RadialGradient(
+        colors: [Color.white.opacity(0.30), Color.white.opacity(0.10), Color.white.opacity(0.04)],
+        center: .center,
+        startRadius: 0,
+        endRadius: 80
+    )
+    /// The tint at the top leading corner, deepening to a dark shade of
+    /// itself, so white type reads at the foot without a muddy wash.
+    private static let grounds: [LinearGradient] = RecipeArt.Look.tints.map {
+        LinearGradient(
+            colors: [$0, $0.mix(with: .black, by: 0.55)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
     }
 }
 
@@ -78,12 +133,13 @@ struct RecipeOriginLabel: View {
     var onPhoto = false
 
     var body: some View {
-        Label {
+        HStack(spacing: 5) {
+            Image(systemName: symbol)
+                .imageScale(.small)
             Text(title)
                 .lineLimit(1)
-        } icon: {
-            Image(systemName: symbol)
         }
+        .accessibilityElement(children: .combine)
         .font(.caption.weight(.semibold))
         .foregroundStyle(onPhoto ? AnyShapeStyle(RecipeChrome.onPhoto) : AnyShapeStyle(.secondaryText))
         .padding(.horizontal, onPhoto ? 10 : 0)
@@ -120,7 +176,7 @@ struct RecipeOriginLabel: View {
 
 /// A bundled photo at the size it is drawn: the card until the thumbnail is
 /// ready (made off the main thread, cached by asset and size), then the photo.
-private struct BundledPhotoView<Placeholder: View>: View {
+struct BundledPhotoView<Placeholder: View>: View {
     let asset: String
     let size: CGSize
     @ViewBuilder let placeholder: Placeholder
