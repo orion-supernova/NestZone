@@ -114,26 +114,6 @@ enum PlusStyle {
     static let tagTracking: CGFloat = 0.6
     /// Horizontal and vertical padding that make a `caption2` tag about 16 pt.
     static let tagPadding = EdgeInsets(top: 1.5, leading: 6, bottom: 1.5, trailing: 6)
-    /// How much of the accent washes behind the ink. Ink on this over a white
-    /// or a dark card holds 4.5:1 or better in every theme (plus-badge.html).
-    static let tagWashOpacity = 0.14
-
-    /// The tag's wash, a stored colour per theme: nothing is built in a body.
-    static func tagWash(_ theme: AppTheme) -> Color {
-        switch theme {
-        case .basic: washViolet
-        case .cyberpunk: washMagenta
-        case .retroWave: washPink
-        case .neonNight: washEmerald
-        case .deepOcean: washBlue
-        }
-    }
-
-    private static let washViolet = Palette.violet.opacity(tagWashOpacity)
-    private static let washMagenta = Palette.magenta.opacity(tagWashOpacity)
-    private static let washPink = Palette.hotPink.opacity(tagWashOpacity)
-    private static let washEmerald = Palette.emeraldFill.opacity(tagWashOpacity)
-    private static let washBlue = Palette.oceanBlue.opacity(tagWashOpacity)
 
     // MARK: The half tag ("has Plus inside")
 
@@ -149,7 +129,18 @@ enum PlusStyle {
         }
     }
 
-    /// The half tag's hairline: the accent, soft enough to sit under the ink.
+    /// The full tag's fill: the half tag's wash, end to end.
+    static func fullWash(_ theme: AppTheme) -> Color {
+        switch theme {
+        case .basic: fullViolet
+        case .cyberpunk: fullMagenta
+        case .retroWave: fullPink
+        case .neonNight: fullEmerald
+        case .deepOcean: fullBlue
+        }
+    }
+
+    /// The tags' hairline: the accent, soft enough to sit under the ink.
     static func outline(_ theme: AppTheme) -> Color {
         switch theme {
         case .basic: outlineViolet
@@ -175,6 +166,11 @@ enum PlusStyle {
     private static let halfPink = half(Palette.hotPink.opacity(halfOpacity))
     private static let halfEmerald = half(Palette.emeraldFill.opacity(halfOpacity))
     private static let halfBlue = half(Palette.oceanBlue.opacity(halfOpacity))
+    private static let fullViolet = Palette.violet.opacity(halfOpacity)
+    private static let fullMagenta = Palette.magenta.opacity(halfOpacity)
+    private static let fullPink = Palette.hotPink.opacity(halfOpacity)
+    private static let fullEmerald = Palette.emeraldFill.opacity(halfOpacity)
+    private static let fullBlue = Palette.oceanBlue.opacity(halfOpacity)
     private static let outlineOpacity = 0.7
     private static let outlineViolet = Palette.violet.opacity(outlineOpacity)
     private static let outlineMagenta = Palette.magenta.opacity(outlineOpacity)
@@ -202,7 +198,10 @@ struct PlusTag: View {
             .lineLimit(1)
             .fixedSize()
             .padding(padding)
-            .background(PlusStyle.tagWash(theme), in: .capsule)
+            // The same outlined tag as `PlusExtrasMark`, filled end to end:
+            // all of it is Plus.
+            .background(PlusStyle.fullWash(theme), in: .capsule)
+            .overlay { Capsule().strokeBorder(PlusStyle.outline(theme), lineWidth: 1) }
             .accessibilityLabel(Text(L10n.proName))
     }
 }
