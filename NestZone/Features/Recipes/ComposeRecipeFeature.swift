@@ -47,6 +47,11 @@ public struct ComposeRecipeFeature: Sendable {
         var isReadingPage = false
         var pageUpload: PhotoUpload?
         var attachPage = false
+        /// The photo the page a web recipe came from carries, and whether to
+        /// keep it as the cover. On by default: unlike a scanned page, it is
+        /// the page's picture of the dish. Fetched on save, never before.
+        var webPhotoURL: URL?
+        var attachWebPhoto = true
         var fromScan = false
         var scanFailed = false
         var scanReads = 0
@@ -133,6 +138,8 @@ public struct ComposeRecipeFeature: Sendable {
             origin = .web
             sourceURL = draft.sourceURL
             sourceName = draft.sourceName
+            webPhotoURL = draft.imageURL.flatMap { RecipePhotoFetcher.isFetchable($0) ? $0 : nil }
+            attachWebPhoto = true
         }
 
         /// What a scanned page found goes into the form for checking. A field
@@ -162,6 +169,7 @@ public struct ComposeRecipeFeature: Sendable {
             apply(pending.scan)
             pageUpload = pending.upload
             attachPage = false
+            webPhotoURL = nil
             scanReads += 1
         }
 
@@ -378,13 +386,24 @@ public struct ComposeRecipeFeature: Sendable {
                     structuredIngredients: state.structured
                 )
                 let cover = state.attachPage ? state.pageUpload : nil
+                let webPhoto = cover == nil && state.attachWebPhoto ? state.webPhotoURL : nil
                 return .run { [homeID = state.homeID] send in
                     let created = try await recipes.create(new)
-                    // The recipe is saved by now; a cover that does not go up
-                    // is one the person can add from the recipe, so it is not
-                    // an error here.
-                    if let cover { _ = try? await recipes.setPhoto(homeID, created.id, cover) }
+                    // The recipe is saved, so the sheet closes now. A cover is
+                    // never waited for: it goes up from work that outlives the
+                    // sheet, and one that does not is one the person can add
+                    // from the recipe, so it is not an error.
                     await send(.finished)
+                    if cover != nil || webPhoto != nil {
+                        let recipes = recipes
+                        Task.detached(priority: .utility) {
+                            if let cover {
+                                _ = try? await recipes.setPhoto(homeID, created.id, cover)
+                            } else if let webPhoto, let upload = await RecipePhotoFetcher.upload(from: webPhoto) {
+                                _ = try? await recipes.setPhoto(homeID, created.id, upload)
+                            }
+                        }
+                    }
                 } catch: { error, send in
                     await send(.failed(AppError(error)))
                 }

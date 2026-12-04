@@ -182,6 +182,20 @@ struct ComposeRecipeSheet: View {
                     .proLocked(.recipeImport, placement: .inset)
                 }
             }
+            if let photo = store.webPhotoURL {
+                Toggle(isOn: $store.attachWebPhoto) {
+                    HStack(spacing: 12) {
+                        RemoteImage(
+                            url: photo, targetSize: CGSize(width: 44, height: 44), persistence: .session
+                        ) { Color.clear }
+                            .frame(width: 44, height: 44)
+                            .clipShape(.rect(cornerRadius: 8))
+                            .accessibilityHidden(true)
+                        Text(L10n.recipesComposeWebPhoto)
+                    }
+                }
+                .transition(.opacity)
+            }
         } header: {
             Text(L10n.recipesComposeLinkHeader)
         } footer: {
@@ -189,6 +203,7 @@ struct ComposeRecipeSheet: View {
                 Text(L10n.recipesComposeFromSource(name))
             }
         }
+        .animation(Motion.fade, value: store.webPhotoURL)
     }
 
     /// A recipe from a cookbook page, read on the phone: the camera or a photo

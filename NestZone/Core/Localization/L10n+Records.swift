@@ -612,9 +612,9 @@ extension L10n {
         rec("rec_share_read_only_title", "Read-only for them")
     }
 
-    /// Works until %@. You can end it any time from Things.
+    /// Works until %@. You can end it any time from Problems, under Things.
     static func recShareReadyMessage(_ a0: String) -> LocalizedStringResource {
-        rec("rec_share_ready_message", "Works until \(a0). You can end it any time from Things.")
+        rec("rec_share_ready_message", "Works until \(a0). You can end it any time from Problems, under Things.")
     }
 
     /// Your link is ready
