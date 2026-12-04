@@ -160,7 +160,7 @@ enum PlusStyle {
         )
     }
 
-    private static let halfOpacity = 0.32
+    private static let halfOpacity = 0.6
     private static let halfViolet = half(Palette.violet.opacity(halfOpacity))
     private static let halfMagenta = half(Palette.magenta.opacity(halfOpacity))
     private static let halfPink = half(Palette.hotPink.opacity(halfOpacity))
