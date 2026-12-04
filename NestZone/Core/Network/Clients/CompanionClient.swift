@@ -31,6 +31,10 @@ public struct CompanionClient: Sendable {
     /// The ceremony's end: the coins the graduation paid (`nil` when it had
     /// already been paid) and the vote it opened for the next one, if it did.
     public var graduate: @Sendable (HomeID, _ companionID: String) async throws -> GraduateOutcome
+    /// This phone played the ceremony of a graduation a housemate made
+    /// (`CompanionPayload.missed`): takes the caller off the server's list.
+    /// Idempotent.
+    public var celebrated: @Sendable (HomeID, _ companionID: String) async throws -> Void
     /// This person's answer to one option of the vote (`species` is the
     /// ballot's target): yes, no, or `nil` to take it back. Answers to the
     /// vote's poll (`vote.pollID`), through `polls:vote` and `polls:unvote`.
@@ -235,6 +239,11 @@ extension CompanionClient: DependencyKey {
             )
             return GraduateOutcome(
                 paid: graduated.paid?.coins, vote: graduated.vote, isRepeat: !graduated.hasVoteKey, finale: graduated.finale
+            )
+        },
+        celebrated: { homeID, companionID in
+            try await ConvexConnection.shared.mutate(
+                "companion:celebrated", args: ["homeId": homeID, "companionId": companionID]
             )
         },
         ballot: { pollID, species, answer in

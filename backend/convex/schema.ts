@@ -1918,6 +1918,14 @@ export default defineSchema({
      * house's finale (`start`'s `colour`). Absent is the original colour.
      */
     colour: v.optional(v.number()),
+    /**
+     * Who has not seen this one's graduation yet: the house's other members
+     * at the moment it graduated (the one who graduated it saw it). Each is
+     * taken off by `companion:celebrated` once their phone has played it.
+     * Bounded by the house's size. Absent on graduations from before it
+     * existed, which nobody is shown late.
+     */
+    uncelebrated: v.optional(v.array(v.id("users"))),
   })
     // The album: `eq(status, "graduated")`, newest first.
     .index("by_home_status_graduated", ["home_id", "status", "graduated_at"])

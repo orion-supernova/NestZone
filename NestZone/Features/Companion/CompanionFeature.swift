@@ -131,6 +131,11 @@ public struct CompanionFeature: Sendable {
         /// opened once the finale closes, so the person ends up where they
         /// would have been.
         var afterMoment: Sheet?
+        /// Graduations a housemate celebrated whose ceremony this phone has
+        /// taken up this session, so a delivery that still carries one (the
+        /// server is told when it plays) never queues it twice. Memory only:
+        /// the server's list is what brings it back on the next launch.
+        var missedHandled: Set<String> = []
         /// A grown species whose colours are on offer, after the finale.
         public var colourChoice: Species?
         /// Bumped when this phone answers an option of the vote: the tap's own
@@ -285,6 +290,9 @@ public struct CompanionFeature: Sendable {
             /// Every species grown, the graduating one included, for the
             /// finale's album.
             public var grown: [Species] = []
+            /// A housemate's graduation, replayed here: the server's id for
+            /// it, which `celebrated` takes this person off the list of.
+            public var missedID: String?
         }
 
         struct HolidayCache: Equatable, Sendable {
@@ -1505,6 +1513,15 @@ public struct CompanionFeature: Sendable {
                     return .none
                 }
                 state.sheet = .ceremony
+                // A replay is told to the server once it is on screen, never
+                // when it arrives: a person who never opens Today sees it later.
+                if let missedID = state.moment?.missedID {
+                    let homeID = state.homeID
+                    return .run { _ in
+                        do { try await timed { try await companionClient.celebrated(homeID, missedID) } }
+                        catch { Self.log.error("companion:celebrated failed: \(AppError(error).diagnostic, privacy: .public)") }
+                    }
+                }
                 return .none
 
             case .momentDismissed:
@@ -1750,6 +1767,7 @@ public struct CompanionFeature: Sendable {
         if state.jarFeed != served.jarFeed { state.jarFeed = served.jarFeed }
         let shown = state.served
         state.writes.settle(against: shown, now: state.now)
+        takeUpMissed(served.missed, state: &state)
         // A choice that was never answered keeps its id for a retry; once the
         // house is growing something else, or this species, a later Choose is
         // a new one and must not be taken for a replay.
@@ -1881,6 +1899,36 @@ public struct CompanionFeature: Sendable {
             }
         } onCancel: {
             race.finish(.failure(CancellationError()))
+        }
+    }
+
+    /// A graduation a housemate celebrated, queued as this phone's own moment
+    /// so the existing machinery plays it. Not over a moment already waiting
+    /// or one this phone's own graduation is about to make; once per id per
+    /// session. If the vote is open the ceremony leads into it, as it does
+    /// for the person who graduated it.
+    private func takeUpMissed(_ missed: CompanionPayload.Missed?, state: inout State) {
+        guard let missed, !state.missedHandled.contains(missed.id), state.moment == nil,
+              state.writes.graduating == nil, state.writes.start == nil,
+              let species = Species(rawValue: missed.species) else { return }
+        state.missedHandled.insert(missed.id)
+        let paid = Coins(leaves: missed.paidLeaves, sparkles: missed.paidSparkles)
+        let coins: Coins? = paid.leaves > 0 || paid.sparkles > 0 ? paid : nil
+        var moment: State.Moment
+        if missed.finale {
+            var who = Companion(species: species, seed: missed.seed, startedAt: missed.startedAt)
+            who.colour = missed.colour
+            moment = Self.finaleMoment(of: who, served: state.served, at: missed.graduatedAt, paid: coins, only: false)
+        } else {
+            moment = State.Moment(
+                species: species, seed: missed.seed, startedAt: missed.startedAt, graduatedAt: missed.graduatedAt,
+                paid: coins, colour: missed.colour
+            )
+        }
+        moment.missedID = missed.id
+        state.moment = moment
+        if state.served.current?.isUndecided == true, state.served.vote?.isOpen == true, state.sheet != .vote {
+            state.afterMoment = .vote
         }
     }
 

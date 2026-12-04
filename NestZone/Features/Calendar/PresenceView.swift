@@ -80,15 +80,29 @@ private struct PresenceBody: View {
         .animation(reduceMotion ? Motion.fade : Motion.spring, value: showsCard)
     }
 
+    /// Always one row, never a label broken over two lines: with their
+    /// glyphs, then without them (Turkish is longer than "Home · Late · Out"),
+    /// and at the largest type sizes a row that scrolls.
     private var chips: some View {
-        HStack(spacing: 8) {
-            ForEach(PresenceStatus.allCases) { status in
-                Chip(status.title, symbol: status.symbol, isSelected: store.mine == status) {
-                    store.send(.answerTapped(status))
-                }
-            }
+        ViewThatFits(in: .horizontal) {
+            chipRow(symbols: true)
+            chipRow(symbols: false)
+            ScrollView(.horizontal) { chipRow(symbols: false) }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
         }
         .proLocked(.calendarPlus, placement: .inset)
+    }
+
+    private func chipRow(symbols: Bool) -> some View {
+        HStack(spacing: 8) {
+            ForEach(PresenceStatus.allCases) { status in
+                Chip(status.title, symbol: symbols ? status.symbol : nil, isSelected: store.mine == status) {
+                    store.send(.answerTapped(status))
+                }
+                .fixedSize()
+            }
+        }
     }
 
     /// Nobody has answered: one line, the question and the three answers.

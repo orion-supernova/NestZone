@@ -25,6 +25,46 @@ public struct CompanionPayload: Decodable, Equatable, Sendable {
     /// A vote this build cannot read is `nil`, not an unreadable house: the
     /// card still draws, it just has no ballot to offer.
     public var vote: CompanionVote?
+    /// The newest graduation this person has not seen played (a housemate
+    /// celebrated it on their phone), or `nil`. Unreadable is `nil` too: a
+    /// ceremony missed is not worth blanking the card.
+    public var missed: Missed?
+
+    /// A graduation this caller was not there for. `species` stays text: a
+    /// species this build does not know is skipped by the reducer.
+    public struct Missed: Decodable, Equatable, Sendable {
+        public var id: String
+        public var species: String
+        public var seed: String
+        public var startedAt: Date
+        public var graduatedAt: Date
+        public var colour: Int?
+        public var finale: Bool
+        public var paidLeaves: Int
+        public var paidSparkles: Int
+
+        enum CodingKeys: String, CodingKey { case id, species, seed, startedAt, graduatedAt, colour, finale, paid }
+        enum PaidKeys: String, CodingKey { case leaves, sparkles }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            species = try c.decode(String.self, forKey: .species)
+            seed = try c.decode(String.self, forKey: .seed)
+            let started = (try? c.decode(Double.self, forKey: .startedAt)) ?? 0
+            startedAt = Date(timeIntervalSince1970: started / 1000)
+            graduatedAt = Date(timeIntervalSince1970: ((try? c.decode(Double.self, forKey: .graduatedAt)) ?? started) / 1000)
+            colour = Colourway.read(c.decodeNumberIfPresent(forKey: .colour))
+            finale = (try? c.decodeIfPresent(Bool.self, forKey: .finale)) ?? false
+            if let paid = try? c.nestedContainer(keyedBy: PaidKeys.self, forKey: .paid) {
+                paidLeaves = paid.decodeNumber(forKey: .leaves)
+                paidSparkles = paid.decodeNumber(forKey: .sparkles)
+            } else {
+                paidLeaves = 0
+                paidSparkles = 0
+            }
+        }
+    }
 
     public struct House: Decodable, Equatable, Sendable {
         public var leaves: Int
@@ -198,7 +238,7 @@ public struct CompanionPayload: Decodable, Equatable, Sendable {
         }
     }
 
-    enum CodingKeys: String, CodingKey { case catalogVersion, graduateAt, house, current, recent, jar, vote }
+    enum CodingKeys: String, CodingKey { case catalogVersion, graduateAt, house, current, recent, jar, vote, missed }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -211,6 +251,7 @@ public struct CompanionPayload: Decodable, Equatable, Sendable {
         recent = (try? c.decodeIfPresent(LossyList<Recent>.self, forKey: .recent))?.elements ?? []
         jar = (try? c.decodeIfPresent(LossyList<JarEntry>.self, forKey: .jar))?.elements ?? []
         vote = (try? c.decodeIfPresent(CompanionVote.self, forKey: .vote)) ?? nil
+        missed = (try? c.decodeIfPresent(Missed.self, forKey: .missed)) ?? nil
     }
 
     /// A field that may be null. Present and unreadable is not null.
