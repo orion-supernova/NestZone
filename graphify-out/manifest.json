@@ -7535,8 +7535,8 @@
     "semantic_hash": ""
   },
   "NestZone/Design/ProGate.swift": {
-    "mtime": 1796383092.174413,
-    "ast_hash": "2abd1de800fee64ceee2fec560d64b1e",
+    "mtime": 1796383568.8089032,
+    "ast_hash": "a2a336040a9c9e1078d28fff9b5bd3a3",
     "semantic_hash": ""
   },
   "NestZone/Features/Pro/PaywallFeature.swift": {
@@ -10544,8 +10544,8 @@
     "ast_hash": "5f62abf23d0b81336c8fc355b06fae1a",
     "semantic_hash": ""
   },
-  "backend/watch-sha.mjs": {
-    "mtime": 1796383071.9107206,
+  "backend/watch-sha41.mjs": {
+    "mtime": 1796383275.2830315,
     "ast_hash": "ad23a8ad490326cd7dd79653f685e6fa",
     "semantic_hash": ""
   }
