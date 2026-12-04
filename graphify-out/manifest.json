@@ -175,12 +175,12 @@
     "semantic_hash": ""
   },
   "NestZone/App/AppView.swift": {
-    "mtime": 1796372371.3263643,
-    "ast_hash": "7d10f205a29ed7124f4f0c1c07c1dba2",
+    "mtime": 1796382822.126135,
+    "ast_hash": "7c0b0bb14c1d4b2f59dc0b4e8a1d5fbe",
     "semantic_hash": ""
   },
   "NestZone/App/MainFeature.swift": {
-    "mtime": 1796372371.3260574,
+    "mtime": 1796372987.682275,
     "ast_hash": "11531ac6186c3f71481910b459ce1a5a",
     "semantic_hash": ""
   },
@@ -190,8 +190,8 @@
     "semantic_hash": ""
   },
   "NestZone/Core/Localization/L10n.swift": {
-    "mtime": 1796334288.6710932,
-    "ast_hash": "44feb75b9e30d7cf226edd79059be2d2",
+    "mtime": 1796382822.1293898,
+    "ast_hash": "8bd39e992936053a403bf7f7e0ad0363",
     "semantic_hash": ""
   },
   "NestZone/Core/Models/AppError.swift": {
@@ -495,7 +495,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Movies/MoviesView.swift": {
-    "mtime": 1796372330.044744,
+    "mtime": 1796372987.6838357,
     "ast_hash": "5aca1c34910e15e4b84f87ed80d95df5",
     "semantic_hash": ""
   },
@@ -515,7 +515,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Recipes/RecipesView.swift": {
-    "mtime": 1796372330.0450153,
+    "mtime": 1796372987.684919,
     "ast_hash": "ec97e01f70246d6b5b29c466117bffc5",
     "semantic_hash": ""
   },
@@ -530,7 +530,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Settings/SettingsView.swift": {
-    "mtime": 1796372301.1058538,
+    "mtime": 1796372987.6851878,
     "ast_hash": "7d9eafda91f5015fb1d9c44946b127fa",
     "semantic_hash": ""
   },
@@ -540,7 +540,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Tasks/TasksView.swift": {
-    "mtime": 1796372330.043492,
+    "mtime": 1796372987.6853862,
     "ast_hash": "9227fea1b48814fbd3d76b096e97def7",
     "semantic_hash": ""
   },
@@ -720,7 +720,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Finance/FinanceView.swift": {
-    "mtime": 1796372330.0458407,
+    "mtime": 1796372987.6835718,
     "ast_hash": "626a4d310cbc11392681ee788415cf99",
     "semantic_hash": ""
   },
@@ -760,7 +760,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Calendar/CalendarView.swift": {
-    "mtime": 1796372330.044246,
+    "mtime": 1796372987.683027,
     "ast_hash": "b4e96e8e08575addd42cdcfec56b0c73",
     "semantic_hash": ""
   },
@@ -1190,7 +1190,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Now/NowDock.swift": {
-    "mtime": 1796372393.3728576,
+    "mtime": 1796372987.6840281,
     "ast_hash": "a8ddd9b8aea5877b34613a8739944741",
     "semantic_hash": ""
   },
@@ -7535,8 +7535,8 @@
     "semantic_hash": ""
   },
   "NestZone/Design/ProGate.swift": {
-    "mtime": 1796372760.939232,
-    "ast_hash": "7c839c83927055d6ee367c263849368d",
+    "mtime": 1796382860.4766567,
+    "ast_hash": "ad8d5f5dd24d95226f155bf0656456e8",
     "semantic_hash": ""
   },
   "NestZone/Features/Pro/PaywallFeature.swift": {
@@ -7875,8 +7875,8 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Pro/PlusDetailsView.swift": {
-    "mtime": 1796372334.889688,
-    "ast_hash": "d43e44fb6ba6dc27fbedc0e93cf89f0e",
+    "mtime": 1796382822.124932,
+    "ast_hash": "c3f7eefeb121c4fa0e6f16290cfb1c95",
     "semantic_hash": ""
   },
   "NestZone/Features/Settings/CalendarSettingsFeature.swift": {
@@ -9405,8 +9405,8 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Recipes/RecipeArt.swift": {
-    "mtime": 1796372849.6736436,
-    "ast_hash": "83a8793fa0ad6055edbe90cc598b90c4",
+    "mtime": 1796382844.3628883,
+    "ast_hash": "4689c857de4f263e72bee3d5271233b3",
     "semantic_hash": ""
   },
   "NestZone/Features/Recipes/RecipeBrowserFeature.swift": {
@@ -9430,7 +9430,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Recipes/RecipeDetailView.swift": {
-    "mtime": 1796372849.6742504,
+    "mtime": 1796372987.684739,
     "ast_hash": "583afcda2040e0663e71bb2757990445",
     "semantic_hash": ""
   },
@@ -9775,7 +9775,7 @@
     "semantic_hash": ""
   },
   "NestZone/Core/Localization/L10n+MealPrep.swift": {
-    "mtime": 1796372308.1135669,
+    "mtime": 1796372987.6824892,
     "ast_hash": "86e26768e4aa7d7ce4ff24d30a750c89",
     "semantic_hash": ""
   },
@@ -9830,7 +9830,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Dinner/DinnerDeckCard.swift": {
-    "mtime": 1796372278.4908652,
+    "mtime": 1796372987.683205,
     "ast_hash": "a9577f9c6b478e05eef0f1d0ce639467",
     "semantic_hash": ""
   },
@@ -9940,7 +9940,7 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Recipes/PhotoCreditText.swift": {
-    "mtime": 1796372301.106283,
+    "mtime": 1796372987.6843667,
     "ast_hash": "c5a7e1b1d7ef68733a712d8e265cc7de",
     "semantic_hash": ""
   },
