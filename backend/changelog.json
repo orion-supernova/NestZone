@@ -59,7 +59,7 @@
       "slug": "2.1.0-live",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "The house on your lock screen",
       "body": "Shopping, Movie night and tonight's dinner now show up on your lock screen and in the Dynamic Island, and they update by themselves.",
       "highlights": [
@@ -100,7 +100,7 @@
       "slug": "2.1.0-swipe",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "Movie night and dinner, now a proper swipe",
       "body": "Choosing a film or tonight's dinner together feels like a game now.",
       "highlights": [
@@ -138,7 +138,7 @@
       "slug": "2.1.0-problems",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "Everything about the house, in one place",
       "body": "Problems now keeps the house's appliances, regular jobs and the people you call, and you can show a problem to the landlord with a link.",
       "highlights": [
@@ -179,7 +179,7 @@
       "slug": "2.1.0-meals",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "Recipes and dinners, made for a real kitchen",
       "body": "Recipes look the part now, cooking stays on your lock screen, and Plus plans the whole week down to the shopping.",
       "highlights": [
@@ -223,7 +223,7 @@
       "slug": "2.1.0-money",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "Money, rebuilt from the ground up",
       "body": "Pay each other in a tap, snap the receipt, split it line by line, and see who's up and who's down. Money is part of Plus; settling up and paying back always work, Plus or not.",
       "highlights": [
@@ -282,7 +282,7 @@
       "slug": "2.1.0-calendar-free",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "The house calendar is free now",
       "body": "Plan, repeat and get reminders for the house's events without Plus. Plus adds the extras no other calendar has.",
       "highlights": [
@@ -320,7 +320,7 @@
       "slug": "2.1.0-plus-homes",
       "version": "2.1.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "Pick which homes your Plus covers",
       "body": "Your Plus covers two homes. Now you choose which two, and every house shows whose Plus it's running on.",
       "highlights": [
@@ -361,7 +361,7 @@
       "slug": "2.1.0-fixes",
       "version": "2.1.0",
       "kind": "improvement",
-      "draft": true,
+      "draft": false,
       "title": "Fixes and improvements",
       "body": "Pull down on the Calendar to bring it up to date.",
       "highlights": [

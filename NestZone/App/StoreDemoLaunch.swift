@@ -22,7 +22,7 @@ import Foundation
 enum StoreDemoLaunch {
     static func run(_ store: StoreOf<MainFeature>) async {
         let defaults = UserDefaults.standard
-        let requested = ["openConversation", "openMovieNight", "openRecipe", "openIssue", "calendarMode", "openSettings", "openCustomize", "dockMode", "openInbox", "openUpdatesEditor", "openEvent", "pinnedDemo", "dockNotice", "switchHome", "openTour", "openPostOnboarding", "openOnboardingPreview"]
+        let requested = ["openConversation", "openMovieNight", "openRecipe", "openIssue", "calendarMode", "openSettings", "openCustomize", "dockMode", "openInbox", "openUpdatesEditor", "openEvent", "pinnedDemo", "dockNotice", "switchHome", "openTour", "openPostOnboarding", "openOnboardingPreview", "startCooking", "issuesSection", "recipesTab"]
             .contains { defaults.object(forKey: $0) != nil }
         guard requested else { return }
         try? await Task.sleep(for: .seconds(3))
@@ -171,6 +171,27 @@ enum StoreDemoLaunch {
             if let recipe = firstRecipe(store) {
                 store.send(.plans(.delegate(.open(.recipe(recipe)))))
             }
+        }
+
+        // `-startCooking 1` (with `-openRecipe first`): cooking mode, as the
+        // accessory's Start cooking would.
+        if defaults.bool(forKey: "startCooking") {
+            await wait { store.pageAction?.kind == .cook }
+            if let page = store.pageAction { store.send(page.action) }
+        }
+
+        // `-issuesSection board|list|rooms|history|home`: Problems on that face.
+        if let section = defaults.string(forKey: "issuesSection").flatMap(IssuesFeature.State.Section.init(rawValue:)) {
+            store.send(.house(.delegate(.open(.module(.maintenance)))))
+            await wait { store.house.segments[id: .maintenance] != nil }
+            store.send(.house(.segments(.element(id: .maintenance, action: .screen(.issues(.sectionSelected(section)))))))
+        }
+
+        // `-recipesTab explore`: Meals on Explore.
+        if let tab = defaults.string(forKey: "recipesTab").flatMap(RecipesFeature.State.Tab.init(rawValue:)) {
+            store.send(.plans(.delegate(.open(.module(.recipes)))))
+            await wait { store.plans.segments[id: .recipes] != nil }
+            store.send(.plans(.segments(.element(id: .recipes, action: .screen(.recipes(.binding(.set(\.tab, tab))))))))
         }
 
         if defaults.string(forKey: "openIssue") != nil {

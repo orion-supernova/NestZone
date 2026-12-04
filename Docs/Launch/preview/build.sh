@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Cuts the raw simulator clips into the App Preview.
-#   build.sh en|tr  <raw dir>
+#   build.sh en|tr|sv  <raw dir>
 # Output: preview-<lang>.mp4 (886x1920, 30 fps, H.264, stereo AAC) and
 # poster-<lang>.png. Needs ffmpeg and Google Chrome (for the caption PNGs).
 set -e
@@ -10,21 +10,35 @@ CH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 XF=0.4   # crossfade seconds
 
 # shot name | clip | start | length | caption
-if [ $L = en ]; then SHOTS=(
- "today|today|10.4|4.4|Your home, today"
- "lists|lists|15.4|5.0|Chores and shopping, shared"
- "plans|plans|11.0|4.2|Plans and dinner, together"
- "chat|chat|8.2|3.6|A chat just for the house"
- "money|fin|8.2|3.6|Split costs, settle up"
- "inbox|inbox|8.1|3.8|See what happened at home"
-); else SHOTS=(
- "today|today|16.3|4.4|Bugün evde ne var?"
- "lists|lists|15.4|5.0|İşler ve alışveriş, ortak"
- "plans|plans|11.0|4.2|Planlar ve yemek, birlikte"
- "chat|chat|8.9|3.6|Sadece evdekilerin sohbeti"
- "money|fin|8.3|3.6|Masrafı böl, hesabı kapat"
- "inbox|inbox|8.1|3.8|Evde ne olmuş, hepsi burada"
-); fi
+# Clips are recorded with ../screenshots-style launch arguments (2.1.0):
+# today -todayGlide 1, money House→Money, recipe -openRecipe first,
+# movie -openMovieNight 1, things -issuesSection home, chat -openConversation first.
+case $L in
+en) SHOTS=(
+ "today|today|8.6|4.4|Your home, today"
+ "money|money|5.6|3.6|Money, sorted"
+ "recipe|recipe|7.6|3.8|Plan dinners, cook together"
+ "movie|movie|7.7|3.8|Swipe to pick a film"
+ "things|things|6.8|3.6|All about the house"
+ "chat|chat|8.4|3.8|A chat just for the house"
+);;
+tr) SHOTS=(
+ "today|today|8.6|4.4|Evin bugünü"
+ "money|money|5.6|3.6|Para işleri tamam"
+ "recipe|recipe|7.6|3.8|Yemeği planla, birlikte pişir"
+ "movie|movie|7.7|3.8|Kaydır, filmi birlikte seçin"
+ "things|things|6.8|3.6|Evle ilgili her şey"
+ "chat|chat|8.4|3.8|Sadece evdekilerin sohbeti"
+);;
+sv) SHOTS=(
+ "today|today|8.6|4.4|Hemmet idag"
+ "money|money|5.6|3.6|Pengar, ordnat"
+ "recipe|recipe|7.6|3.8|Planera middagen, laga tillsammans"
+ "movie|movie|7.7|3.8|Swajpa fram en film"
+ "things|things|6.8|3.6|Allt om hemmet"
+ "chat|chat|8.4|3.8|En chatt bara för hemmet"
+);;
+esac
 # Optional per-language start overrides: $RAW/starts-$L.txt lines "shot=start"
 typeset -A OVR; [ -f $RAW/starts-$L.txt ] && while IFS='=' read k v; do OVR[$k]=$v; done < $RAW/starts-$L.txt
 
@@ -68,5 +82,5 @@ ffmpeg -v error -y $ARGS -f lavfi -i "$AUD" \
   -filter_complex "${FILT%;}" -map "[x$((N-1))]" -map ${N}:a \
   -c:v libx264 -profile:v high -level 4.2 -preset slow -crf 17 -pix_fmt yuv420p -r 30 -movflags +faststart \
   -c:a aac -b:a 128k -ar 48000 -ac 2 -t $TOTAL $HERE/preview-$L.mp4
-ffmpeg -v error -y -ss ${POSTER:-17.8} -i $HERE/preview-$L.mp4 -frames:v 1 $HERE/poster-$L.png
+ffmpeg -v error -y -ss ${POSTER:-9.5} -i $HERE/preview-$L.mp4 -frames:v 1 $HERE/poster-$L.png
 echo "built preview-$L.mp4 ($TOTAL s)"

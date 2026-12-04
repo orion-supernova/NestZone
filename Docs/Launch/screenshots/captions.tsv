@@ -1,24 +1,30 @@
-en	01	Your home today	Chores, tonight's dinner and anything urgent
-en	02	Share the chores	See who did what
-en	03	One shared shopping list	Sorted by aisle
-en	04	A shared calendar	Invites, appointments and reminders
-en	05	Shared expenses	See who owes whom at a glance
-en	06	House chat	Talk with everyone at home in one group
-en	07	Movie night	Swipe to pick a film together
-en	08	Things that need fixing	Track repairs, costs and who's on it
-tr	01	Evin günlük özeti	Yapılacaklar, akşam yemeği ve acil işler
-tr	02	İşleri paylaş	Hangi işi kimin yaptığını gör
-tr	03	Ortak alışveriş listesi	Reyonlara göre düzenli liste
-tr	04	Ortak takvim	Davetler, randevular ve hatırlatmalar
-tr	05	Ortak harcamalar	Kim kime ne kadar borçlu, hemen gör
-tr	06	Ev sohbeti	Evdekilerle tek bir grupta konuş
-tr	07	Film gecesi	Kaydırarak birlikte film seçin
-tr	08	Evdeki arızalar	Arızayı, masrafı ve ustayı takip et
-sv	01	Hemmet idag	Sysslor, kvällens middag och sånt som brådskar
-sv	02	Dela på sysslorna	Se vem som gjort vad
-sv	03	En gemensam inköpslista	Ordnad efter avdelning
-sv	04	En delad kalender	Bjudningar, möten och påminnelser
-sv	05	Gemensamma utgifter	Se direkt vem som är skyldig vem
-sv	06	Hemmets chatt	Prata med alla hemma i en grupp
-sv	07	Filmkväll	Swajpa fram en film tillsammans
-sv	08	Sånt som behöver fixas	Reparationer, kostnader och vem som fixar
+en	01	Your home, today	Chores, dinner and what's coming up
+en	02	Money, sorted	Split anything and settle up in a tap
+en	03	Recipes you'll cook	Every dish with a photo, step by step
+en	04	Plan the week's dinners	And get one shopping list for all of it
+en	05	Movie night	Swipe together, match on a film
+en	06	Share the chores	See who's doing what
+en	07	One shared shopping list	Sorted by aisle
+en	08	A shared calendar	Plans, invites and reminders, free
+en	09	All about the house	Appliances, warranties and repairs
+en	10	House chat	Everyone at home, in one group
+tr	01	Evin bugünü	İşler, akşam yemeği ve sırada ne var
+tr	02	Para işleri tamam	Her şeyi böl, tek dokunuşla hesaplaş
+tr	03	Pişirmelik tarifler	Her yemek fotoğraflı, adım adım
+tr	04	Haftanın yemeklerini planla	Hepsi için tek alışveriş listesi
+tr	05	Film gecesi	Birlikte kaydırın, aynı filmde buluşun
+tr	06	İşleri paylaş	Kim ne yapıyor, gör
+tr	07	Ortak alışveriş listesi	Reyonlara göre düzenli
+tr	08	Ortak takvim	Planlar, davetler, hatırlatmalar; ücretsiz
+tr	09	Evle ilgili her şey	Cihazlar, garantiler, tamirler
+tr	10	Ev sohbeti	Evdekilerin hepsi tek grupta
+sv	01	Hemmet idag	Sysslor, middag och vad som händer
+sv	02	Pengar, ordnat	Dela allt och gör upp med ett tryck
+sv	03	Recept ni lagar	Varje rätt med foto, steg för steg
+sv	04	Planera veckans middagar	Och få en inköpslista för allt
+sv	05	Filmkväll	Swajpa tillsammans, matcha på en film
+sv	06	Dela på sysslorna	Se vem som gör vad
+sv	07	En gemensam inköpslista	Ordnad efter avdelning
+sv	08	En delad kalender	Planer, inbjudningar och påminnelser, gratis
+sv	09	Allt om hemmet	Apparater, garantier och reparationer
+sv	10	Hemmets chatt	Alla hemma, i en grupp
