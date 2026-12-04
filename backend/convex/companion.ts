@@ -275,6 +275,28 @@ const graduateValue = v.object({
   colour: v.union(v.number(), v.null()),
 });
 
+/**
+ * The newest graduation the caller has not seen played yet: they were in the
+ * house when it graduated and somebody else graduated it. Their phone plays
+ * the ceremony (and the finale, if it was one) and then says so with
+ * `companion:celebrated`. Only the newest, and only for `MISSED_WINDOW_MS`.
+ */
+const missedValue = v.object({
+  id: v.id("companions"),
+  species: v.string(),
+  seed: v.string(),
+  startedAt: v.number(),
+  graduatedAt: v.number(),
+  colour: v.union(v.number(), v.null()),
+  /** This graduation was the one that finished every free species. */
+  finale: v.boolean(),
+  /** What it put in the house's jar. */
+  paid: coinsValue,
+});
+
+/** A graduation older than this is the album's, not a moment to play. */
+const MISSED_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
 const recentValue = v.object({
   kind: growthKind,
   at: v.number(),
@@ -317,6 +339,8 @@ export const forHome = query({
      * without a vote — a house of one, or a choice made through `start`.
      */
     vote: v.union(voteValue, v.null()),
+    /** A graduation the caller has not seen yet, to play once. Absent from older builds' reading. */
+    missed: v.union(missedValue, v.null()),
   }),
   handler: async (ctx, { homeId }) => {
     const user = await requireUser(ctx);
@@ -329,9 +353,32 @@ export const forHome = query({
       recent: [],
       jar: [],
       vote: null,
+      missed: null,
     };
     const house = await houseFor(ctx, homeId);
     if (!house) return empty;
+
+    const newest = await ctx.db
+      .query("companions")
+      .withIndex("by_home_status_graduated", (q) => q.eq("home_id", homeId).eq("status", "graduated"))
+      .order("desc")
+      .first();
+    const missed: Infer<typeof missedValue> | null =
+      newest &&
+      newest.graduated_at !== undefined &&
+      Date.now() - newest.graduated_at < MISSED_WINDOW_MS &&
+      (newest.uncelebrated ?? []).includes(user._id)
+        ? {
+            id: newest._id,
+            species: newest.species,
+            seed: newest.seed,
+            startedAt: newest.started_at,
+            graduatedAt: newest.graduated_at,
+            colour: newest.colour ?? null,
+            finale: house.finale_at !== undefined && house.finale_at === newest.graduated_at,
+            paid: CATALOG.rewards.graduation,
+          }
+        : null;
 
     const loaded = house.current_id ? await ctx.db.get(house.current_id) : null;
     const growing = loaded && loaded.status === "growing" ? loaded : null;
@@ -449,7 +496,28 @@ export const forHome = query({
         at: row.created,
       })),
       vote,
+      missed,
     };
+  },
+});
+
+/**
+ * The caller's phone has played a graduation they missed (`forHome`'s
+ * `missed`): they are taken off its list, so it plays once per person.
+ * Idempotent, and a no-op for anyone not on the list.
+ */
+export const celebrated = mutation({
+  args: { homeId: v.id("homes"), companionId: v.id("companions") },
+  returns: v.null(),
+  handler: async (ctx, { homeId, companionId }) => {
+    const user = await requireUser(ctx);
+    await requireHomeMember(ctx, homeId);
+    const companion = await ctx.db.get(companionId);
+    if (!companion || companion.home_id !== homeId) return null;
+    const left = companion.uncelebrated ?? [];
+    if (!left.includes(user._id)) return null;
+    await ctx.db.patch(companionId, { uncelebrated: left.filter((id) => id !== user._id) });
+    return null;
   },
 });
 
@@ -530,7 +598,15 @@ async function graduateNow(
   now: number,
 ): Promise<{ paid: { leaves: number; sparkles: number } | null; finale: boolean }> {
   const slot = house.album_count;
-  await ctx.db.patch(companion._id, { status: "graduated", graduated_at: now });
+  // Everybody else in the house sees the ceremony too, once, on their own
+  // phone (`forHome`'s `missed`); the one graduating it is seeing it now.
+  const home = await ctx.db.get(house.home_id);
+  const others = (home?.members ?? []).filter((id) => id !== userId);
+  await ctx.db.patch(companion._id, {
+    status: "graduated",
+    graduated_at: now,
+    ...(others.length > 0 ? { uncelebrated: others } : {}),
+  });
   const wasComplete = grownAllFree(house.grown_species);
   const grown = new Set(house.grown_species ?? []);
   grown.add(companion.species);

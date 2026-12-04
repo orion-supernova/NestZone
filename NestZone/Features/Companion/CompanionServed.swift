@@ -21,6 +21,8 @@ public struct CompanionServed: Equatable, Sendable {
     /// The house or its companion could not be read. The reducer keeps what it
     /// had and says so, rather than reading it as "no companion".
     public var isUnreadable: Bool
+    /// A graduation a housemate celebrated that this person has not seen.
+    public var missed: CompanionPayload.Missed?
 
     init(
         house: CompanionHouse, activity: [Completion] = [], hasHouse: Bool = true, isUnreadable: Bool = false,
@@ -73,6 +75,7 @@ public struct CompanionServed: Equatable, Sendable {
         catalogVersion = payload.catalogVersion
         hasHouse = payload.house != nil
         isUnreadable = payload.isUnreadable
+        missed = payload.missed
     }
 
     /// Whether a phone should tell the server where the house is: when the

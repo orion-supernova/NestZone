@@ -100,6 +100,10 @@ extension CompanionClient {
                 guard !PretendRoute.isOn else { throw PretendRoute.refuse("graduate") }
                 return try await self.graduate(id, companion)
             },
+            celebrated: { id, companion in
+                guard !PretendRoute.isOn else { throw PretendRoute.refuse("celebrated") }
+                try await self.celebrated(id, companion)
+            },
             ballot: { poll, species, answer in
                 guard !PretendRoute.isOn else { throw PretendRoute.refuse("ballot") }
                 try await self.ballot(poll, species, answer)

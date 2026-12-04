@@ -73,6 +73,8 @@ actor FakeNestieServer {
             start: { _, species, place, requestID, colour in try await self.start(species, place, requestID, colour) },
             care: { _ in try await self.care() },
             graduate: { _, id in try await self.graduate(id) },
+            // The pretend house has one person: nothing is ever missed.
+            celebrated: { _, _ in },
             ballot: { _, species, answer in try await self.ballot(species, answer) },
             decide: { _ in try await self.decide() },
             setLayout: { _, layout in try await self.setLayout(layout) },
