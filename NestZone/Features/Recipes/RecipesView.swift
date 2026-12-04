@@ -103,9 +103,6 @@ public struct RecipesView: View {
                 ))
 
             results
-
-            PlusFootnote(.meals, isReady: !store.isLoading)
-                .glassListRow()
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -297,23 +294,18 @@ private struct RecipeCard: View {
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
 
-            HStack(spacing: 12) {
+            // Each fact is its glyph and its value set tight, the facts
+            // apart: a plain `Label` here gave the glyph a column of its own
+            // and left a gap inside each fact wider than the one between them.
+            HStack(spacing: 14) {
                 if let minutes = recipe.totalMinutes {
-                    Label {
-                        Text(L10n.recipesCardTimeFormat(minutes))
-                    } icon: {
-                        Image(systemName: "clock")
-                    }
+                    CardFact(symbol: "clock") { Text(L10n.recipesCardTimeFormat(minutes)) }
                 }
                 if let servings = recipe.servings {
-                    Label {
-                        Text(servings, format: .number)
-                    } icon: {
-                        Image(systemName: "person.2")
-                    }
+                    CardFact(symbol: "person.2") { Text(servings, format: .number) }
                 }
                 if let difficulty = recipe.difficulty {
-                    Text(difficulty.title)
+                    CardFact(symbol: "chart.bar") { Text(difficulty.title) }
                 }
                 Spacer(minLength: 0)
             }
@@ -347,5 +339,21 @@ private struct RecipeCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, action)
+    }
+}
+
+/// A glyph and its value, a few points apart, read as one.
+struct CardFact<Value: View>: View {
+    let symbol: String
+    @ViewBuilder let value: Value
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol)
+                .imageScale(.small)
+            value
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
     }
 }

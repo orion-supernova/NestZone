@@ -71204,29 +71204,6 @@
         }
       }
     },
-    "recipe_photos_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recipe photos"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Receptfoton"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tarif fotoğrafları"
-          }
-        }
-      }
-    },
     "recipe_photos_footer": {
       "extractionState": "manual",
       "localizations": {

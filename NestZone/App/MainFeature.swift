@@ -1249,6 +1249,22 @@ extension MainFeature.State {
         }
     }
 
+    /// The pushed screen's one action, carried by the tab bar's accessory in
+    /// place of the dock: the minimised tab on the left, the action beside it,
+    /// the way Add anything sits at a tab's root. Today only a recipe has one
+    /// (Start cooking, or Save to our cookbook for one from Explore); while it
+    /// cooks the tab bar is hidden and so is this.
+    public var pageAction: PageAction? {
+        guard selectedTab != .messages else { return nil }
+        let path = self[stack: selectedTab].path
+        guard let id = path.ids.last, case let .recipeDetail(detail)? = path[id: id], !detail.isCooking else {
+            return nil
+        }
+        if detail.canSaveToHome { return PageAction(tab: selectedTab, id: id, kind: .save(isSaving: detail.isSaving)) }
+        if detail.canCook { return PageAction(tab: selectedTab, id: id, kind: .cook) }
+        return nil
+    }
+
     /// The stack behind a tab. Chat keeps its own and is never asked for one.
     subscript(stack tab: MainFeature.Tab) -> RouteStack.State {
         get {
@@ -1356,6 +1372,31 @@ extension CaptureKind {
         case .problem: .maintenance
         case .event: .calendar
         case .expense: .finance
+        }
+    }
+}
+
+/// A pushed screen's main action, shown in the tab bar's accessory.
+public struct PageAction: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case cook
+        case save(isSaving: Bool)
+    }
+
+    public let tab: MainFeature.Tab
+    public let id: StackElementID
+    public let kind: Kind
+
+    /// The action the screen itself sends for the same button, addressed to
+    /// that screen on its stack.
+    public var action: MainFeature.Action {
+        let detail: RecipeDetailFeature.Action = kind == .cook ? .beginCookingTapped : .saveToHomeTapped
+        let stack = RouteStack.Action.path(.element(id: id, action: .recipeDetail(detail)))
+        switch tab {
+        case .today, .messages: return .today(stack)
+        case .lists: return .lists(stack)
+        case .plans: return .plans(stack)
+        case .house: return .house(stack)
         }
     }
 }

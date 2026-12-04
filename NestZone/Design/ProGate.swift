@@ -106,6 +106,8 @@ enum PlusStyle {
     static let superscriptTag: CGFloat = 8.5
     static let superscriptPadding = EdgeInsets(top: 1, leading: 4.5, bottom: 1, trailing: 4.5)
     static let superscriptGap: CGFloat = 4
+    /// The "has Plus inside" coin's diameter: the superscript tag's height.
+    static let extrasCoin: CGFloat = 14
 
     // MARK: The tag
 
@@ -431,78 +433,70 @@ struct ProLockedScreen: View {
 }
 
 /// The screens that are mostly free and carry a few Plus extras, and which
-/// extras: what `PlusFootnote` names and the details page it opens lists.
-enum PlusArea {
-    case calendar, meals, money, movies, tasks
+/// extras: what `PlusExtrasMark` stands for and the sheet it opens lists.
+enum PlusArea: Identifiable {
+    case calendar, meals, movies, tasks
+
+    var id: Self { self }
 
     var features: Set<ProFeature> {
         switch self {
         case .calendar: [.calendarPlus]
         case .meals: [.mealPlanning, .recipeImport]
-        case .money: [.finance]
         case .movies: [.customMovieLists, .matureContent]
         case .tasks: [.archiveNow]
         }
     }
 }
 
-/// A quiet line at the very foot of a mostly-free screen, like the App
-/// Store's "In-App Purchases" note. A house without Plus reads "Includes Plus
-/// extras" with the small lock, and a tap lists what Plus adds on this screen,
-/// with the way to the plans. A house with Plus reads whose Plus it is (the
-/// same line the paywall carries). Nothing is drawn until `pro:status` has
-/// answered, so the line never flashes the wrong way. Put it last in the
-/// screen's content, and never on a screen that is Plus as a whole
-/// (`proModule` already says so there).
-struct PlusFootnote: View {
-    let area: PlusArea
-    /// False while the screen's own content is still loading, so the line is
-    /// never the only thing on a screen.
-    let isReady: Bool
-    @Shared(.pro) private var pro
-    @State private var isShowingDetails = false
+/// "Has Plus inside": the PLUS tag's little sibling, for a module that is
+/// mostly free and carries a few Plus extras (Tasks, Calendar, Meals,
+/// Movies). Where a module that is Plus as a whole wears the word, this one
+/// wears a coin: a `+` on the same wash, as tall as the tag, cut with a
+/// quarter of a ring in the accent so it reads as *some* Plus, not all of it.
+/// It is the same for a house with and without Plus: it does not lock
+/// anything, it says there is more here. It rides on the segment's name like
+/// `PlusMark` (same cap-height alignment and gap), and the segment switch
+/// opens `PlusExtrasSheet` when the chosen name is tapped again.
+struct PlusExtrasMark: View {
+    var style: Font.TextStyle = .body
+    @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric private var capHeight: CGFloat
+    @ScaledMetric private var size: CGFloat
 
-    init(_ area: PlusArea, isReady: Bool = true) {
-        self.area = area
-        self.isReady = isReady
+    init(style: Font.TextStyle = .body) {
+        self.style = style
+        _capHeight = ScaledMetric(wrappedValue: PlusStyle.capHeight(style), relativeTo: style)
+        _size = ScaledMetric(wrappedValue: PlusStyle.extrasCoin, relativeTo: style)
     }
 
     var body: some View {
-        if pro.isLoaded, isReady {
-            Button { isShowingDetails = true } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    if pro.isPro {
-                        // Always says what the line is, then whose Plus it is.
-                        if let line = pro.carriedByLine {
-                            Text(L10n.plusFootnote) + Text(verbatim: " · ") + Text(line)
-                        } else {
-                            Text(L10n.plusFootnote)
-                        }
-                        PlusMark(isLocked: false, style: .caption)
-                    } else {
-                        Text(L10n.plusFootnote)
-                        PlusMark(isLocked: true, style: .caption)
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondaryText)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                .contentShape(.rect)
+        Image(systemName: "plus")
+            .font(.system(size: size * 0.62, weight: .black))
+            .foregroundStyle(.accentText)
+            .frame(width: size, height: size)
+            .background(PlusStyle.tagWash(theme), in: .circle)
+            .overlay {
+                // A quarter of a ring: some of it is Plus.
+                Circle()
+                    .trim(from: 0, to: 0.25)
+                    .stroke(PlusStyle.tint(theme), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .padding(0.75)
             }
-            .buttonStyle(.pressable)
-            .accessibilityHint(Text(L10n.plusFootnoteHint))
-            .hostedSheet(isPresented: $isShowingDetails) {
-                PlusFootnoteSheet(features: area.features)
+            .padding(.leading, PlusStyle.superscriptGap)
+            .alignmentGuide(.firstTextBaseline) { d in
+                typeSize.isAccessibilitySize ? d[.bottom] : capHeight
             }
-        }
+            .accessibilityHidden(true)
     }
 }
 
 /// What Plus adds on one screen, in a sheet over it, so the person is never
 /// taken off what they were doing. A house without Plus gets the way to the
 /// plans at the foot; the paywall opens over this sheet, not instead of it.
-private struct PlusFootnoteSheet: View {
+struct PlusExtrasSheet: View {
     let features: Set<ProFeature>
     @Shared(.pro) private var pro
     @Environment(\.dismiss) private var dismiss

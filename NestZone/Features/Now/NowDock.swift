@@ -335,3 +335,65 @@ private struct JoinLabelStyle: LabelStyle {
         }
     }
 }
+
+/// A pushed screen's one action in the tab bar's accessory, where the dock
+/// sits at a tab's root and drawn the same way: what it does on the left, the
+/// accent button at the trailing edge, beside the minimised tab when the bar
+/// is tucked away. The whole capsule is the button. It replaces the floating
+/// button the screen drew over its own content.
+struct PageActionBar: View {
+    let page: PageAction
+    let action: () -> Void
+
+    @Environment(\.theme) private var theme
+
+    private var isSaving: Bool { page.kind == .save(isSaving: true) }
+
+    private var title: LocalizedStringResource {
+        switch page.kind {
+        case .cook: L10n.recipesDetailStartCooking
+        case .save: L10n.recipesSaveToCookbook
+        }
+    }
+
+    private var symbol: String {
+        switch page.kind {
+        case .cook: "flame.fill"
+        case .save: "square.and.arrow.down"
+        }
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .contentTransition(.interpolate)
+                Spacer(minLength: 0)
+                ZStack {
+                    if isSaving {
+                        ProgressView().controlSize(.small).tint(theme.onAccent)
+                    } else {
+                        Image(systemName: symbol)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(theme.onAccent)
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                }
+                .frame(width: 30, height: 30)
+                .background(theme.accentFill, in: .circle)
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.pressable)
+        .disabled(isSaving)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .animation(Motion.spring, value: page.kind)
+        .accessibilityIdentifier("PageAction")
+    }
+}

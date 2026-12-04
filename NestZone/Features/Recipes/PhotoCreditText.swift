@@ -46,7 +46,10 @@ struct PhotoCreditText: View {
     }
 }
 
-/// Settings → About → Recipe photos: every credited photo, the same way.
+#if DEBUG
+/// Settings → Developer → Recipe photos: every bundled photo, as it is drawn,
+/// with its credit. Debug only, so its title is literal; the credit people
+/// read is the line under each photo on the recipe's page.
 struct RecipePhotoCreditsView: View {
     @State private var credits: [(asset: String, title: String, credit: ImageCredit)] = []
 
@@ -54,10 +57,17 @@ struct RecipePhotoCreditsView: View {
         List {
             Section {
                 ForEach(credits, id: \.asset) { item in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: item.title)
-                            .font(.subheadline.weight(.medium))
-                        PhotoCreditText(item.credit)
+                    HStack(alignment: .top, spacing: 12) {
+                        BundledPhotoView(asset: item.asset, size: Self.thumb) {
+                            Rectangle().fill(.quaternary)
+                        }
+                        .frame(width: Self.thumb.width, height: Self.thumb.height)
+                        .clipShape(.rect(cornerRadius: 10, style: .continuous))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: item.title)
+                                .font(.subheadline.weight(.medium))
+                            PhotoCreditText(item.credit)
+                        }
                     }
                     .padding(.vertical, 2)
                 }
@@ -65,8 +75,11 @@ struct RecipePhotoCreditsView: View {
                 Text(L10n.recipePhotosFooter)
             }
         }
-        .navigationTitle(Text(L10n.recipePhotosTitle))
+        .navigationTitle(Text(verbatim: "Recipe photos"))
         .navigationBarTitleDisplayMode(.inline)
         .task { credits = BundledPhotos.credits() }
     }
+
+    private static let thumb = CGSize(width: 72, height: 72)
 }
+#endif

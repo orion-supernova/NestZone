@@ -71,7 +71,6 @@ public struct MoviesView: View {
                         )
                         .padding(.top, 24)
                     }
-                    if !store.isSearching { PlusFootnote(.movies, isReady: !store.isLoading) }
                 }
             }
             .padding(.top, Metrics.stackSpacing)
