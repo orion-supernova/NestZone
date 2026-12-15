@@ -788,7 +788,8 @@ private struct Petals: View {
     }
 
     private var petals: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+        // Twenty in Low Power Mode or on a hot phone (`EffectsBudget`).
+        TimelineView(.animation(minimumInterval: EffectsBudget.interval(fps: EffectsBudget.shared.saver ? 20 : 30))) { timeline in
             Canvas { context, size in
                 let t = timeline.date.timeIntervalSince(start)
                 var r = Ink.Random(seed: 11)

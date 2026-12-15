@@ -210,13 +210,20 @@ struct CompanionScene: View {
     /// Thirty frames a second is plenty for swaying leaves; the small one on
     /// a busy day gets fifteen. While the screen scrolls the scene keeps
     /// moving at half that, so the scroll gets its frames back and nothing
-    /// visibly freezes. Never below fifteen, though: slower than that the
-    /// sway starts to look steppy. Every frame is drawn from the clock
-    /// (`timeline.date`), so fewer frames means fewer frames, not slower
-    /// motion, and nothing jumps when the scroll stops.
+    /// visibly freezes. In Low Power Mode or on a hot phone it gets twenty
+    /// (`EffectsBudget`), and fifteen if it is also scrolling. Never below
+    /// fifteen, though: slower than that the sway starts to look steppy.
+    /// Every rate divides 60 and the interval sits a touch under the beat,
+    /// so no frame slips to the next vsync. Every frame is drawn from the
+    /// clock (`timeline.date`), so fewer frames means fewer frames, not
+    /// slower motion, and nothing jumps when the scroll stops.
     private var frameInterval: Double {
-        let normal = compact ? 1.0 / 15 : 1.0 / 30
-        return isScrolling ? min(normal * 2, 1.0 / 15) : normal
+        let fps: Double = switch (compact, isScrolling, EffectsBudget.shared.saver) {
+        case (true, _, _), (false, true, _): 15
+        case (false, false, true): 20
+        case (false, false, false): 30
+        }
+        return EffectsBudget.interval(fps: fps)
     }
 
     /// Nothing is drawn while the card is scrolled away or the app is not in

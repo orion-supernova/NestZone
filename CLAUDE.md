@@ -376,7 +376,10 @@ before changing anything here.
   main thread, and a full set of decorations dropped a frame every few seconds
   (RULES.md §16). While Today scrolls the scene keeps moving at half its
   frame rate, never below 15 fps (`isScrolling` feeds `frameInterval`; every
-  frame is drawn from the clock, so it is fewer frames, not slower motion); it
+  frame is drawn from the clock, so it is fewer frames, not slower motion). In
+  Low Power Mode or on a hot phone it runs at 20 (`EffectsBudget.saver`), and
+  every rate divides 60 with the interval a touch under the beat
+  (`EffectsBudget.interval`), so frames never slip to the next vsync; it
   holds still when it is scrolled offscreen (`isVisible`) and when a sheet covers it (`paused`; not at half height), and a grid of portraits uses
   `ScenePortrait` — one still canvas each, never a live `CompanionScene`. The
   tree is keyed on seed *and* species: a new companion keeps the old seed until
