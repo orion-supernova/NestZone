@@ -208,15 +208,22 @@ struct CompanionScene: View {
     }
 
     /// Thirty frames a second is plenty for swaying leaves; the small one on
-    /// a busy day gets fifteen.
-    private var frameInterval: Double { compact ? 1.0 / 15 : 1.0 / 30 }
+    /// a busy day gets fifteen. While the screen scrolls the scene keeps
+    /// moving at half that, so the scroll gets its frames back and nothing
+    /// visibly freezes. Never below fifteen, though: slower than that the
+    /// sway starts to look steppy. Every frame is drawn from the clock
+    /// (`timeline.date`), so fewer frames means fewer frames, not slower
+    /// motion, and nothing jumps when the scroll stops.
+    private var frameInterval: Double {
+        let normal = compact ? 1.0 / 15 : 1.0 / 30
+        return isScrolling ? min(normal * 2, 1.0 / 15) : normal
+    }
 
     /// Nothing is drawn while the card is scrolled away or the app is not in
-    /// front, so the scene costs nothing when nobody is looking at it. It
-    /// holds still while the screen scrolls, too: a frame of the scene is
-    /// time the scroll needs, and a tree caught mid-sway for a moment is not
-    /// something anybody sees.
-    private var isPaused: Bool { paused || isScrolling || !isVisible || scenePhase != .active }
+    /// front, so the scene costs nothing when nobody is looking at it.
+    /// Scrolling no longer pauses it, it only slows the frame rate down
+    /// (`frameInterval`).
+    private var isPaused: Bool { paused || !isVisible || scenePhase != .active }
 
     // MARK: - Changes into motion
 
@@ -775,7 +782,7 @@ struct SceneSnapshot {
 
 extension EnvironmentValues {
     /// Whether the screen around this view is scrolling, for drawings that
-    /// hold still so the scroll keeps its frames.
+    /// drop to a lower frame rate so the scroll keeps its frames.
     @Entry public var isScrolling = false
 }
 
