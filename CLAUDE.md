@@ -1054,6 +1054,24 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   (`moderation:sweepReports`, daily 03:30, holds released first; open
   reports never), and `moderation:sweepHidden` (weekly) drops hides whose
   message or file is gone.
+- **Documents on money are rows, not arrays** (2.2.0, `moneyFiles.ts`,
+  lib/moneyFiles.ts; client `MoneyFilesFeature`, `MoneyFilesStrip`). The
+  invoice on a bill and a PDF receipt on an expense are `money_files` rows
+  (`parent` "bill" or "expense", `parent_id`, the file, a small copy, `image`
+  or `pdf`), six at most per parent. An expense's receipt *photos* stay in
+  `expenses.receipts`: builds before 2.2.0 draw that array as pictures, and a
+  PDF in it would be a broken image there. What a file is comes from the
+  content type storage recorded (pictures and PDFs only, 20 MB a PDF), never
+  from the phone. Attaching to a bill is a Plus write like every bill write;
+  to an expense it is free like a receipt photo; `remove` and `forParent`
+  never refuse. Rows go only through `detachMoneyFile` / `discardMoneyFiles`
+  (bill and expense deletes, the house purge, a moderator's delete), which
+  free the files through `discardFile`. One report kind, `moneyFile`, keyed on
+  the file's storage id and hidden as `issuePhoto` like the other photos.
+  `listBills` adds `file_count` for the row's paperclip. Budgets carry none on
+  purpose: a budget is a number, deleted without asking. A third parent is a
+  literal in `parent`, a case in `loadParent`, and its delete calling
+  `discardMoneyFiles`.
 - `convex/crons.ts` runs `finance:sweepReminders` daily at 08:00 UTC. It is
   idempotent by design — every nudge is recorded against
   `<due_date>:<daysBefore>` before it is sent, because a duplicate reminder is

@@ -34,7 +34,10 @@ export type FileKind =
   | "expense_thumb"
   // An appliance's or fixture's pictures (convex/assets.ts).
   | "asset_photo"
-  | "asset_thumb";
+  | "asset_thumb"
+  // A document on a bill or an expense (convex/moneyFiles.ts).
+  | "money_file"
+  | "money_thumb";
 
 export type FileOwner = {
   /** The house the row lives in. Absent for an avatar, which is a person's. */

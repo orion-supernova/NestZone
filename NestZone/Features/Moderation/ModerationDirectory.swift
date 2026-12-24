@@ -46,7 +46,7 @@ public final class ModerationDirectory {
             case .message, .calendarItem, .expenseComment: break
             // The server hides a comment's photo under `issuePhoto`; a row of
             // this kind is only ever in the moderators' queue.
-            case .issueCommentPhoto, .expenseReceipt, .assetPhoto: newPhotos.insert(item.targetID)
+            case .issueCommentPhoto, .expenseReceipt, .assetPhoto, .moneyFile: newPhotos.insert(item.targetID)
             }
         }
         // Convex re-publishes every query on any query-set change; writing an

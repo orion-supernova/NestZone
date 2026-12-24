@@ -85,7 +85,7 @@ struct ReceiptViewer: View {
 
 /// One receipt that can be pinched and double-tapped. Panning is only taken
 /// while zoomed in, so a swipe at normal size still pages to the next receipt.
-private struct ZoomablePhoto: View {
+struct ZoomablePhoto: View {
     let url: URL?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

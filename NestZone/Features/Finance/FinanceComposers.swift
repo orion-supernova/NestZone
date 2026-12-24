@@ -104,6 +104,7 @@ public struct ExpenseComposerFeature: Sendable {
             /// property unqualified.
             defaultCategory: SpendCategory? = nil
         ) {
+            self.documents = MoneyFilesFeature.State(homeID: homeID)
             self.eventID = eventID
             self.issueID = issueID
             self.homeID = homeID
@@ -188,6 +189,9 @@ public struct ExpenseComposerFeature: Sendable {
         /// Photos encoded and waiting to go up once the expense exists.
         public var receiptShots: [IssuePhotoUpload] = []
         public var isEncoding = false
+        /// Documents (a PDF receipt, an invoice) waiting the same way: they
+        /// are attached once the expense has an id, new or edited.
+        public var documents: MoneyFilesFeature.State
         public var presenceOn = false
         public var presenceFrom = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
         public var presenceTo = Date()
@@ -454,6 +458,7 @@ public struct ExpenseComposerFeature: Sendable {
         case itemToggled(Int, UserID)
         case itemRemoved(Int)
         case tripToggled(ShoppingItemID)
+        case documents(MoneyFilesFeature.Action)
         case binding(BindingAction<State>)
         case delegate(Delegate)
 
@@ -473,6 +478,7 @@ public struct ExpenseComposerFeature: Sendable {
     @Dependency(\.finance) var finance
     @Dependency(\.moneyPlus) var moneyPlus
     @Dependency(\.shopping) var shopping
+    @Dependency(\.moneyFiles) var moneyFiles
 
     public init() {}
 
@@ -487,6 +493,8 @@ public struct ExpenseComposerFeature: Sendable {
 
     public var body: some ReducerOf<Self> {
         BindingReducer()
+
+        Scope(state: \.documents, action: \.documents) { MoneyFilesFeature() }
 
         Reduce { state, action in
             if Self.writes(action), !MoneyPlan.allows(.expenses, pro: pro) {
@@ -530,6 +538,7 @@ public struct ExpenseComposerFeature: Sendable {
                 let payload = state.payload
                 let editing = state.editing?.id
                 let shots = state.receiptShots
+                let papers = state.documents.pending
                 let cycle = state.repeatCycle
                 let trip = Array(state.tripItems)
                 let home = state.homeID
@@ -539,7 +548,7 @@ public struct ExpenseComposerFeature: Sendable {
                     if let editing {
                         try await finance.updateExpense(editing, payload)
                         id = editing
-                    } else if shots.isEmpty, cycle == nil, trip.isEmpty {
+                    } else if shots.isEmpty, papers.isEmpty, cycle == nil, trip.isEmpty {
                         try await finance.createExpense(payload)
                         await send(.saved)
                         return
@@ -556,6 +565,10 @@ public struct ExpenseComposerFeature: Sendable {
                             if ids.count < shots.count { throw AppError.offline }
                             try await moneyPlus.attachReceipts(id, ids)
                         } catch { missed.append(String(localized: L10n.mpPartReceipt)) }
+                    }
+                    if !papers.isEmpty {
+                        do { try await moneyFiles.add(home, .expense(id), papers) }
+                        catch { missed.append(String(localized: L10n.mfPart)) }
                     }
                     if !trip.isEmpty {
                         do { try await moneyPlus.linkTrip(id, trip) } catch { missed.append(String(localized: L10n.mpPartTrip)) }
@@ -743,7 +756,7 @@ public struct ExpenseComposerFeature: Sendable {
                 }
                 return .none
 
-            case .binding, .delegate:
+            case .binding, .delegate, .documents:
                 return .none
             }
         }
@@ -832,6 +845,13 @@ public struct BillComposerFeature: Sendable {
         /// order they were tapped in is not information.
         public var reminders: Set<Int> = []
 
+        /// The invoice, the contract: live on a bill that exists, waiting for
+        /// the save on a new one.
+        public var documents: MoneyFilesFeature.State
+        /// The bill is written but its documents did not go up. Said once,
+        /// and the sheet cannot save a second bill.
+        public var partlySaved = false
+
         public var isSubmitting = false
         public var inlineError: String?
         public var shakes = 0
@@ -844,6 +864,9 @@ public struct BillComposerFeature: Sendable {
             knownCurrencies: [String] = [],
             editing: Bill? = nil
         ) {
+            self.documents = MoneyFilesFeature.State(
+                homeID: homeID, parent: editing.map { .bill($0.id) }
+            )
             self.homeID = homeID
             self.members = members
             self.currency = currency
@@ -897,6 +920,7 @@ public struct BillComposerFeature: Sendable {
 
         public var canSubmit: Bool {
             !isSubmitting
+                && !partlySaved
                 && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && amountMinor > 0
         }
@@ -959,7 +983,10 @@ public struct BillComposerFeature: Sendable {
         case weightChanged(UserID, Double)
         case deleteTapped
         case saved
+        /// The bill is written; its documents are not.
+        case savedPartly
         case failed(AppError)
+        case documents(MoneyFilesFeature.Action)
         case binding(BindingAction<State>)
         case alert(PresentationAction<Alert>)
         case delegate(Delegate)
@@ -979,6 +1006,7 @@ public struct BillComposerFeature: Sendable {
     @Shared(.pro) var pro: ProStatus
 
     @Dependency(\.finance) var finance
+    @Dependency(\.moneyFiles) var moneyFiles
 
     public init() {}
 
@@ -994,6 +1022,8 @@ public struct BillComposerFeature: Sendable {
     public var body: some ReducerOf<Self> {
         BindingReducer()
 
+        Scope(state: \.documents, action: \.documents) { MoneyFilesFeature() }
+
         Reduce { state, action in
             if Self.writes(action), !MoneyPlan.allows(.bills, pro: pro) {
                 return .run { _ in paywall.request(MoneyPlan.feature(for: .bills)) }
@@ -1005,16 +1035,37 @@ public struct BillComposerFeature: Sendable {
                 state.inlineError = nil
                 let payload = state.payload
                 let editing = state.editing?.id
+                // Picked before the bill had an id. On a bill that exists
+                // every pick went up as it was made, so there are none.
+                let waiting = state.documents.pending
+                let home = state.homeID
                 return .run { send in
                     if let editing {
                         try await finance.updateBill(editing, payload)
-                    } else {
+                    } else if waiting.isEmpty {
                         try await finance.createBill(payload)
+                    } else {
+                        let id = try await finance.createBillWithID(payload)
+                        // The bill is written; its papers are best effort and
+                        // can be added again from the bill itself.
+                        do {
+                            try await moneyFiles.add(home, .bill(id), waiting)
+                        } catch {
+                            await send(.savedPartly)
+                            return
+                        }
                     }
                     await send(.saved)
                 } catch: { error, send in
                     await send(.failed(AppError(error)))
                 }
+
+            case .savedPartly:
+                state.isSubmitting = false
+                state.partlySaved = true
+                state.documents.pending = []
+                state.inlineError = String(localized: L10n.mfSavedPartly)
+                return .none
 
             case let .participantToggled(id):
                 if state.participants.contains(id) {
@@ -1069,7 +1120,7 @@ public struct BillComposerFeature: Sendable {
                 state.shakes += 1
                 return .none
 
-            case .binding, .alert, .delegate:
+            case .binding, .alert, .delegate, .documents:
                 return .none
             }
         }

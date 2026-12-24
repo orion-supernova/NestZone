@@ -233,44 +233,48 @@ struct ExpensePageView: View {
         return GlassCard {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(L10n.mpReceipts, symbol: "receipt")
-                ScrollView(.horizontal) {
-                    HStack(spacing: 10) {
-                        ForEach(Array(photos.enumerated()), id: \.element.id) { position, photo in
-                            Button { store.send(.binding(.set(\.viewingReceipt, position))) } label: {
-                                RemoteImage(
-                                    url: photo.thumbURL.flatMap(URL.init(string:)),
-                                    targetSize: CGSize(width: 84, height: 112),
-                                    persistence: .disk
-                                )
-                                .frame(width: 84, height: 112)
-                                .clipShape(.rect(cornerRadius: 12, style: .continuous))
-                                .contentShape(.rect(cornerRadius: 12, style: .continuous))
+                // Photos first, then the documents (a PDF receipt, an invoice),
+                // then the two ways to add: one strip, so a receipt's pictures
+                // and its papers read as one row.
+                MoneyFilesStrip(
+                    store: store.scope(state: \.documents, action: \.documents),
+                    sources: [.files]
+                ) {
+                    ForEach(Array(photos.enumerated()), id: \.element.id) { position, photo in
+                        Button { store.send(.binding(.set(\.viewingReceipt, position))) } label: {
+                            RemoteImage(
+                                url: photo.thumbURL.flatMap(URL.init(string:)),
+                                targetSize: CGSize(width: 84, height: 112),
+                                persistence: .disk
+                            )
+                            .frame(width: 84, height: 112)
+                            .clipShape(.rect(cornerRadius: 12, style: .continuous))
+                            .contentShape(.rect(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(Text(L10n.mpReceiptOf(position + 1, photos.count)))
+                    }
+                    ForEach(0..<store.uploadingReceipts, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color.secondary.opacity(0.15))
+                            .frame(width: 84, height: 112)
+                            .overlay { ProgressView().controlSize(.small) }
+                            .accessibilityHidden(true)
+                    }
+                } trailing: {
+                    if room > 0 {
+                        PhotosPicker(selection: $picked, maxSelectionCount: room, matching: .images) {
+                            VStack(spacing: 6) {
+                                Image(systemName: "photo.badge.plus").font(.title3.weight(.semibold))
+                                Text(L10n.mfAddPhoto).font(.caption.weight(.medium)).lineLimit(1)
                             }
-                            .buttonStyle(.pressable)
-                            .accessibilityLabel(Text(L10n.mpReceiptOf(position + 1, photos.count)))
+                            .foregroundStyle(.accentText)
+                            .frame(width: 84, height: 112)
+                            .background(.quaternary, in: .rect(cornerRadius: 12, style: .continuous))
                         }
-                        ForEach(0..<store.uploadingReceipts, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(Color.secondary.opacity(0.15))
-                                .frame(width: 84, height: 112)
-                                .overlay { ProgressView().controlSize(.small) }
-                                .accessibilityHidden(true)
-                        }
-                        if room > 0 {
-                            PhotosPicker(selection: $picked, maxSelectionCount: room, matching: .images) {
-                                VStack(spacing: 6) {
-                                    Image(systemName: "plus").font(.title3.weight(.semibold))
-                                    Text(L10n.mpAddReceipt).font(.caption.weight(.medium)).multilineTextAlignment(.center)
-                                }
-                                .foregroundStyle(.accentText)
-                                .frame(width: 84, height: 112)
-                                .background(.quaternary, in: .rect(cornerRadius: 12, style: .continuous))
-                            }
-                            .buttonStyle(.pressable)
-                        }
+                        .buttonStyle(.pressable)
                     }
                 }
-                .scrollIndicators(.hidden)
                 .animation(reduceMotion ? nil : Motion.spring, value: photos.map(\.id))
             }
         }

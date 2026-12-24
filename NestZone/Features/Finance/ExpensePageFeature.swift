@@ -39,6 +39,8 @@ public struct ExpensePageFeature: Sendable {
         public var uploadingReceipts = 0
         public var removedReceipts: Set<String> = []
         public var viewingReceipt: Int?
+        /// Its documents: a PDF receipt, an invoice. Photos stay above.
+        public var documents: MoneyFilesFeature.State
 
         public var isPlus: Bool { pro.isPro }
         @Shared(.pro) var pro: ProStatus
@@ -51,6 +53,7 @@ public struct ExpensePageFeature: Sendable {
             self.homeID = homeID
             self.currentUserID = currentUserID
             self.expenseID = expenseID
+            self.documents = MoneyFilesFeature.State(homeID: homeID, parent: .expense(expenseID))
         }
 
         public func name(for id: UserID?) -> String {
@@ -128,6 +131,7 @@ public struct ExpensePageFeature: Sendable {
         case binding(BindingAction<State>)
         case compose(PresentationAction<ExpenseComposerFeature.Action>)
         case report(PresentationAction<ReportFeature.Action>)
+        case documents(MoneyFilesFeature.Action)
         case alert(PresentationAction<Alert>)
         case delegate(Delegate)
 
@@ -154,6 +158,7 @@ public struct ExpensePageFeature: Sendable {
 
     public var body: some ReducerOf<Self> {
         BindingReducer()
+        Scope(state: \.documents, action: \.documents) { MoneyFilesFeature() }
         Reduce { state, action in
             switch action {
             case .task:
@@ -444,7 +449,7 @@ public struct ExpensePageFeature: Sendable {
             case let .issueTapped(id):
                 return .send(.delegate(.openIssue(id)))
 
-            case .binding, .compose, .report, .alert, .delegate:
+            case .binding, .compose, .report, .alert, .delegate, .documents:
                 return .none
             }
         }

@@ -1030,6 +1030,12 @@ struct BillComposerSheet: View {
 
                     categoryRow
                     remindersCard
+                    if !store.partlySaved {
+                        MoneyFilesCard(
+                            store: store.scope(state: \.documents, action: \.documents),
+                            hint: L10n.mfBillHint
+                        )
+                    }
 
                     // A yearly subscription and the rent are not comparable
                     // until both are said per month. This is the line that

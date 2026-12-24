@@ -1219,6 +1219,34 @@ export default defineSchema({
     .index("by_home", ["home_id"])
     .index("by_home_category", ["home_id", "category"]),
 
+  // Documents on money (2.2.0, moneyFiles.ts): the invoice or contract on a
+  // bill, a PDF receipt on an expense. One row per file. An expense's receipt
+  // photos are not here: they stay in `expenses.receipts`, which builds before
+  // 2.2.0 draw as pictures. Rows are deleted only through lib/moneyFiles.ts,
+  // which frees the file with them.
+  money_files: defineTable({
+    home_id: v.id("homes"),
+    parent: v.union(v.literal("expense"), v.literal("bill")),
+    /** The bill's or expense's id. A string, so one index serves both. */
+    parent_id: v.string(),
+    file: v.id("_storage"),
+    /** A small picture of it: the photo at 320 px, or a PDF's first page. */
+    thumb: v.optional(v.id("_storage")),
+    /** Decided by the server from the uploaded content type. */
+    type: v.union(v.literal("image"), v.literal("pdf")),
+    /** The file's own name, when it had one ("Lease 2026.pdf"). */
+    name: v.optional(v.string()),
+    /** Bytes, as storage counted them. */
+    size: v.number(),
+    /** A PDF's page count, as the phone read it. */
+    pages: v.optional(v.number()),
+    uploaded_by: v.id("users"),
+    created: v.number(),
+  })
+    .index("by_parent", ["parent_id", "created"])
+    .index("by_home_parent", ["home_id", "parent"])
+    .index("by_file", ["file"]),
+
   // --- Calendar & Events -----------------------------------------------------
   //
   // One row is a *series*, not an appointment. A one-off event is a series of
@@ -2156,6 +2184,8 @@ export default defineSchema({
       v.literal("expenseComment"),
       // A photo of something the house owns (assets.ts, 2.1.0), by storage id.
       v.literal("assetPhoto"),
+      // A document on a bill or an expense (moneyFiles.ts, 2.2.0), by storage id.
+      v.literal("moneyFile"),
     ),
     /**
      * What the report is about: the message id, or the storage id of the

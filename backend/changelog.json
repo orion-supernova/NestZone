@@ -56,6 +56,41 @@
   ],
   "entries": [
     {
+      "slug": "2.2.0-fixes",
+      "version": "2.2.0",
+      "kind": "improvement",
+      "draft": true,
+      "title": "Fixes and improvements",
+      "body": "Keep the invoice with the bill, and PDF receipts with the expense.",
+      "highlights": [
+        "Added documents on bills: snap, scan or pick the invoice or the contract, and it stays with the bill",
+        "Added PDFs on expenses: the receipt a shop emailed you goes next to the photos",
+        "Added sharing for any document, so the invoice can go straight to whoever needs it"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Düzeltmeler ve iyileştirmeler",
+          "body": "Fatura artık faturanın yanında duruyor, PDF fişler de harcamanın yanında.",
+          "highlights": [
+            "Faturalara belge eklendi: faturayı ya da sözleşmeyi çek, tara ya da dosyadan seç, faturayla birlikte dursun",
+            "Harcamalara PDF eklendi: mağazanın mail attığı fiş, fotoğrafların yanına geliyor",
+            "Belgeleri paylaşma eklendi, fatura kime lazımsa direkt ona gidiyor"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Fixar och förbättringar",
+          "body": "Spara fakturan ihop med räkningen, och PDF-kvitton ihop med utgiften.",
+          "highlights": [
+            "Nu kan du lägga dokument på räkningar: fota, skanna eller välj fakturan eller avtalet, så ligger det kvar där",
+            "Nu kan du lägga PDF:er på utgifter: kvittot som butiken mejlade hamnar bredvid bilderna",
+            "Nu kan du dela ett dokument, så fakturan går direkt till den som behöver den"
+          ]
+        }
+      ]
+    },
+    {
       "slug": "2.1.0-live",
       "version": "2.1.0",
       "kind": "feature",

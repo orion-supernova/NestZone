@@ -84,6 +84,7 @@ extension ReportKind {
         switch self {
         case .message: "bubble.left.fill"
         case .issuePhoto, .issueCommentPhoto, .expenseReceipt, .assetPhoto: "photo.fill"
+        case .moneyFile: "doc.fill"
         case .expenseComment: "text.bubble.fill"
         case .avatar: "person.crop.circle.fill"
         case .calendarItem: "calendar"
@@ -94,6 +95,7 @@ extension ReportKind {
         switch self {
         case .message: L10n.moderationKindMessage
         case .issuePhoto, .issueCommentPhoto, .expenseReceipt, .assetPhoto: L10n.moderationKindPhoto
+        case .moneyFile: L10n.moderationKindDocument
         case .expenseComment: L10n.moderationKindMessage
         case .avatar: L10n.moderationKindFace
         case .calendarItem: L10n.moderationKindCalendar

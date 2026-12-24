@@ -1712,6 +1712,10 @@ private struct BillRow: View {
         if !bill.reminders.isEmpty {
             text = text + Text(" ") + Text(Image(systemName: "bell.fill"))
         }
+        // And a paperclip when the invoice or the contract is kept with it.
+        if bill.fileCount > 0 {
+            text = text + Text(" ") + Text(Image(systemName: "paperclip"))
+        }
         return text
     }
 

@@ -34,6 +34,7 @@ import { fingerprintEndsAt, itemFingerprint } from "./lib/calendarShare";
 import { refreshPreview } from "./messages";
 import { detachCommentPhoto, detachPhoto } from "./issues";
 import { detachReceipt } from "./finance";
+import { detachMoneyFile, moneyFileByStorage } from "./lib/moneyFiles";
 import { deleteExpenseComment } from "./expenseComments";
 import { detachAssetPhoto } from "./assets";
 
@@ -50,6 +51,8 @@ const reportKind = v.union(
   v.literal("expenseComment"),
   // A photo of something the house owns (assets.ts, 2.1.0), by storage id.
   v.literal("assetPhoto"),
+  // A document on a bill or an expense (moneyFiles.ts, 2.2.0), by storage id.
+  v.literal("moneyFile"),
 );
 const reportReason = v.union(
   v.literal("abuse"),
@@ -74,7 +77,8 @@ type ReportKind =
   | "issueCommentPhoto"
   | "expenseReceipt"
   | "expenseComment"
-  | "assetPhoto";
+  | "assetPhoto"
+  | "moneyFile";
 type ReportReason = "abuse" | "harassment" | "sexual" | "spam" | "other";
 
 /** Reports one person may file in a rolling day. */
@@ -273,6 +277,36 @@ async function resolveTarget(
         expense_title: expense?.title,
       },
       files: [],
+    };
+  }
+
+  if (args.kind === "moneyFile") {
+    // A document on a bill or an expense (2.2.0), filed under the file's own
+    // storage id, naming whoever attached it. A PDF is held like a photo.
+    const storageId = ctx.db.system.normalizeId("_storage", args.targetId);
+    if (!storageId) throw invalid("Not a storage id");
+    const row = await moneyFileByStorage(ctx, storageId);
+    if (!row) throw notFound();
+    await memberOrNotFound(ctx, row.home_id);
+    if (row.uploaded_by === caller._id) throw invalid("That is your own document");
+    const expenseId = row.parent === "expense" ? ctx.db.normalizeId("expenses", row.parent_id) : null;
+    const billId = row.parent === "bill" ? ctx.db.normalizeId("bills", row.parent_id) : null;
+    const on = expenseId ? await ctx.db.get(expenseId) : billId ? await ctx.db.get(billId) : null;
+    const where = `${row.parent === "bill" ? "Bill" : "Expense"}: ${on?.title ?? ""}`.trim();
+    return {
+      homeId: row.home_id,
+      targetId: row.file,
+      hideId: row.file,
+      targetUserId: row.uploaded_by,
+      snapshot: {
+        // What it was on and what it was called, for the queue's one line.
+        text: [where, row.name].filter(Boolean).join(" · "),
+        message_type: row.type,
+        storage_id: row.file,
+        thumb_id: row.thumb,
+        ...(expenseId ? { expense_id: expenseId, expense_title: on?.title } : {}),
+      },
+      files: [row.file, row.thumb],
     };
   }
 
@@ -505,7 +539,8 @@ export const report = mutation({
     // new kind there would fail the whole list on builds that predate it.
     // A receipt photo is hidden the same way, for the same reason.
     const hideKind =
-      args.kind === "issueCommentPhoto" || args.kind === "expenseReceipt" || args.kind === "assetPhoto"
+      args.kind === "issueCommentPhoto" || args.kind === "expenseReceipt" ||
+      args.kind === "assetPhoto" || args.kind === "moneyFile"
         ? "issuePhoto"
         : args.kind;
     await hideFor(ctx, caller._id, hideKind, target.hideId, target.conversationId);
@@ -582,12 +617,13 @@ const KIND_LABEL: Record<ReportKind, string> = {
   expenseComment: "a comment on an expense",
   expenseReceipt: "a receipt photo",
   assetPhoto: "a photo of something in the house",
+  moneyFile: "a document on a bill or an expense",
 };
 
 async function hideFor(
   ctx: MutationCtx,
   userId: Id<"users">,
-  kind: Exclude<ReportKind, "issueCommentPhoto" | "expenseReceipt" | "assetPhoto">,
+  kind: Exclude<ReportKind, "issueCommentPhoto" | "expenseReceipt" | "assetPhoto" | "moneyFile">,
   targetId: string,
   conversationId: Id<"conversations"> | undefined,
 ) {
@@ -850,6 +886,10 @@ async function contentStillThere(
     const asset = report.snapshot.asset_id ? await ctx.db.get(report.snapshot.asset_id) : null;
     return Boolean(asset && (asset.photos ?? []).some((p) => p === report.target_id));
   }
+  if (report.kind === "moneyFile") {
+    const storageId = ctx.db.system.normalizeId("_storage", report.target_id);
+    return Boolean(storageId && (await moneyFileByStorage(ctx, storageId)));
+  }
   if (report.kind === "calendarItem") {
     return (await sharedItemRows(ctx, report)).length > 0;
   }
@@ -983,6 +1023,13 @@ export const deleteContent = mutation({
       const storageId = ctx.db.system.normalizeId("_storage", report.target_id);
       if (asset && storageId) {
         removed = await detachAssetPhoto(ctx, asset, storageId);
+      }
+    } else if (report.kind === "moneyFile") {
+      const storageId = ctx.db.system.normalizeId("_storage", report.target_id);
+      const row = storageId ? await moneyFileByStorage(ctx, storageId) : null;
+      if (row) {
+        await detachMoneyFile(ctx, row);
+        removed = true;
       }
     } else if (report.kind === "expenseComment") {
       const id = ctx.db.normalizeId("expense_comments", report.target_id);

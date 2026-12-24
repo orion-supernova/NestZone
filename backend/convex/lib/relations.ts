@@ -14,6 +14,7 @@ import { Doc, Id, TableNames } from "../_generated/dataModel";
 import { MutationCtx, QueryCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { discardFile, discardHomeFile } from "./moderation";
+import { detachMoneyFile } from "./moneyFiles";
 
 /** Load a referenced document or throw. Use before storing any v.id(). */
 export async function requireRef<T extends TableNames>(
@@ -272,7 +273,8 @@ const PURGE_PARENTS = 5;
  * prep.ts). `issue_comments`
  * is not here: an entry can carry photos (2.1.0), so it goes in its own
  * smaller batch below, with its files; nor is `expenses`, whose receipt
- * photos (2.1.0) go the same way. `finance_exports` is not here either: its
+ * photos (2.1.0) go the same way, and `money_files` (2.2.0) with its files.
+ * `finance_exports` is not here either: its
  * file has to go with it, and both go within a day (financeExport.ts).
  */
 const HOME_TABLES = [
@@ -392,6 +394,15 @@ export async function purgeHomeBatch(
   }
   removed += expenses.length;
   if (expenses.length === PURGE_EXPENSES) more = true;
+
+  // Documents on bills and expenses (2.2.0): two files each at most.
+  const moneyFiles = await ctx.db
+    .query("money_files")
+    .withIndex("by_home_parent", (q) => q.eq("home_id", homeId))
+    .take(PURGE_EXPENSES);
+  for (const row of moneyFiles) await detachMoneyFile(ctx, row);
+  removed += moneyFiles.length;
+  if (moneyFiles.length === PURGE_EXPENSES) more = true;
 
   // Timeline entries, with the photos a comment carries.
   const entries = await ctx.db
