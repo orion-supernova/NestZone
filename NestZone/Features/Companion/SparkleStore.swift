@@ -52,7 +52,7 @@ extension SparkleStoreClient: DependencyKey {
         #if DEBUG
         return isTestStore ? .test : SparkleStoreKit.client
         #else
-        SparkleStoreKit.client
+        return SparkleStoreKit.client
         #endif
     }
 
