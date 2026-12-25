@@ -59,7 +59,7 @@
       "slug": "2.3.0-places",
       "version": "2.3.0",
       "kind": "feature",
-      "draft": true,
+      "draft": false,
       "title": "Your house came to life",
       "body": "Every screen is now a little place of its own, and Nestie got a proper window on Today and a room you can visit.",
       "highlights": [
@@ -110,15 +110,16 @@
     },
     {
       "slug": "2.2.0-fixes",
-      "version": "2.2.0",
+      "version": "2.3.0",
       "kind": "improvement",
-      "draft": true,
+      "draft": false,
       "title": "Fixes and improvements",
       "body": "Keep the invoice with the bill, and PDF receipts with the expense.",
       "highlights": [
         "Added documents on bills: snap, scan or pick the invoice or the contract, and it stays with the bill",
         "Added PDFs on expenses: the receipt a shop emailed you goes next to the photos",
-        "Added sharing for any document, so the invoice can go straight to whoever needs it"
+        "Added sharing for any document, so the invoice can go straight to whoever needs it",
+        "Fixed recipe pages that could slide sideways when the photo was very wide"
       ],
       "translations": [
         {
@@ -128,7 +129,8 @@
           "highlights": [
             "Faturalara belge eklendi: faturayı ya da sözleşmeyi çek, tara ya da dosyadan seç, faturayla birlikte dursun",
             "Harcamalara PDF eklendi: mağazanın mail attığı fiş, fotoğrafların yanına geliyor",
-            "Belgeleri paylaşma eklendi, fatura kime lazımsa direkt ona gidiyor"
+            "Belgeleri paylaşma eklendi, fatura kime lazımsa direkt ona gidiyor",
+            "Fotoğrafı çok geniş olan tariflerde sayfa yana kayıyordu, düzeldi"
           ]
         },
         {
@@ -138,7 +140,8 @@
           "highlights": [
             "Nu kan du lägga dokument på räkningar: fota, skanna eller välj fakturan eller avtalet, så ligger det kvar där",
             "Nu kan du lägga PDF:er på utgifter: kvittot som butiken mejlade hamnar bredvid bilderna",
-            "Nu kan du dela ett dokument, så fakturan går direkt till den som behöver den"
+            "Nu kan du dela ett dokument, så fakturan går direkt till den som behöver den",
+            "Fixat att receptsidor kunde glida i sidled när bilden var väldigt bred"
           ]
         }
       ]

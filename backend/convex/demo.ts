@@ -168,7 +168,7 @@ type Copy = {
   shopping: { name: string; category: NonNullable<Doc<"shopping_items">["category"]>; quantity?: number; bought?: boolean; by: number }[];
   eventItem: string;
   issueItem: string;
-  notes: { text: string; by: number; ago: number }[];
+  notes: { text: string; by: number; ago: number; color?: string }[];
   /** Recipe keys: tonight's, the party's menu, the rest of the week's cooking. */
   tonight: string;
   partyMenu: string[];
@@ -268,8 +268,11 @@ const TR: Copy = {
   issueItem: "Musluk contası",
   notes: [
     { text: "Wi-Fi: BizimEv_5G\nŞifre: kirmizi-kedi-42 🔑", by: 2, ago: 20 },
-    { text: "Ev sahibi Selim Bey: 0500 000 00 00\nKira her ayın 5'inde, aidat 10'unda.", by: 0, ago: 14 },
+    { text: "Ev sahibi Selim Bey: 0500 000 00 00\nKira her ayın 5'inde, aidat 10'unda.", by: 0, ago: 14, color: "orange" },
     { text: "Kuru fasulyeyi akşamdan ıslatmayı unutmayalım, bir tutam karbonat atınca çok daha çabuk pişiyor 👌", by: 1, ago: 3 },
+    { text: "Çöp günü: salı ve cuma, sabah 8'den önce 🗑️", by: 3, ago: 5, color: "green" },
+    { text: "Kargo gelirse komşu Hatice Abla alıyor 📦", by: 1, ago: 7, color: "pink" },
+    { text: "Kombi basıncı 1,5 olsun, altına düşerse su bas", by: 2, ago: 9, color: "blue" },
   ],
   tonight: "turkish_kuru_fasulye",
   partyMenu: ["authentic_carbonara", "greek_salad", "classic_brownies"],
@@ -415,8 +418,11 @@ const EN: Copy = {
   issueItem: "Tap washer",
   notes: [
     { text: "Wi-Fi: OurPlace_5G\nPassword: red-cat-42 🔑", by: 2, ago: 20 },
-    { text: "Landlord (Mr. Ellis): (555) 010-0000\nRent is due on the 1st.", by: 0, ago: 14 },
-    { text: "Soak the beans the night before — a pinch of baking soda makes them cook way faster 👌", by: 1, ago: 3 },
+    { text: "Landlord (Mr. Ellis): (555) 010-0000\nRent is due on the 1st.", by: 0, ago: 14, color: "orange" },
+    { text: "Soak the beans the night before. A pinch of baking soda and they cook way faster 👌", by: 1, ago: 3 },
+    { text: "Bin day: Tuesday and Friday, out before 8 🗑️", by: 3, ago: 5, color: "green" },
+    { text: "Parcels go to Rosa next door if we're out 📦", by: 1, ago: 7, color: "pink" },
+    { text: "Boiler pressure should sit at 1.5. Top it up if it drops", by: 2, ago: 9, color: "blue" },
   ],
   tonight: "thai_green_curry",
   partyMenu: ["authentic_carbonara", "greek_salad", "classic_brownies"],
@@ -564,8 +570,11 @@ const SV: Copy = {
   issueItem: "Packning till kranen",
   notes: [
     { text: "Wi-Fi: HemmaHosOss_5G\nLösenord: kanelbulle-42 🔑", by: 2, ago: 20 },
-    { text: "Hyresvärden, felanmälan: 08-000 00 00\nHyran ska vara betald senast den sista varje månad.", by: 0, ago: 14 },
+    { text: "Hyresvärden, felanmälan: 08-000 00 00\nHyran ska vara betald senast den sista varje månad.", by: 0, ago: 14, color: "orange" },
     { text: "Tvättstugan: vår tid är tisdag 17–21 🧺\nGlöm inte att torka ur luddfiltret efteråt!", by: 1, ago: 3 },
+    { text: "Sophämtning: tisdag och fredag, ut före 8 🗑️", by: 3, ago: 5, color: "green" },
+    { text: "Paket hamnar hos Britta bredvid om vi är borta 📦", by: 1, ago: 7, color: "pink" },
+    { text: "Elementen luftas i oktober. Nyckeln ligger i kökslådan", by: 2, ago: 9, color: "blue" },
   ],
   tonight: "kottbullar",
   partyMenu: ["authentic_carbonara", "greek_salad", "kladdkaka"],
@@ -1104,6 +1113,7 @@ export const seedHousehold = internalMutation({
       const created = now - n.ago * DAY;
       await ctx.db.insert("notes", {
         description: n.text,
+        color: n.color,
         created_by: who(n.by),
         home_id: homeId,
         created,

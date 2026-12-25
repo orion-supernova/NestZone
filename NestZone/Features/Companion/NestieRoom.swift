@@ -152,7 +152,8 @@ struct NestieRoom: View {
             $stagesSeen.withLock { $0 = StageSeen.write(now.stage, id: id, into: $0) }
         }
         if let new {
-            tool = nil
+            // Whatever a hand was holding is let go with it.
+            closeTool()
             withAnimation(Motion.fade) { grew = new }
         }
     }
@@ -343,6 +344,7 @@ struct NestieRoom: View {
 
     private func choose(_ act: CareAct) {
         felt += 1
+        pouredAt = nil
         stroked = 0
         caught = 0
         sun = 0.2

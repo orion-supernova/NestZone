@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Store screenshot, places</title>
+<style>
+  /* The 2.3 layout, in the app's own hand: a place's flat field, its wave and
+     its ground, a serif headline, and one big drawn iPhone. 1320 x 2868. */
+  @font-face { font-family: "Young Serif"; src: url("../../../../NestZone/Resources/Fonts/YoungSerif-Regular.ttf"); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1320px; height: 2868px; overflow: hidden; }
+  body { position: relative; background: var(--field); font-family: -apple-system, "SF Pro Display", sans-serif; }
+  .wave { position: absolute; left: 0; width: 1320px; height: 110px; top: 1790px; }
+  .ground { position: absolute; left: 0; right: 0; top: 1898px; bottom: 0; background: var(--ground); }
+  .copy { position: absolute; left: 70px; right: 70px; top: 150px; text-align: center; color: var(--ink); z-index: 5; }
+  h1 { font-family: "Young Serif"; font-weight: 400; font-size: 134px; line-height: 1.02; letter-spacing: -.02em; }
+  p.sub { margin-top: 34px; font-size: 53px; line-height: 1.22; font-weight: 560; opacity: .9; letter-spacing: -.01em; }
+  .ph { position: absolute; transform-origin: 50% 50%; }
+  .phone { position: absolute; left: 0; top: 0; width: 1296px; height: 2712px; transform-origin: 0 0; }
+  .phone .dev { position: absolute; inset: 0; filter: drop-shadow(0 70px 80px rgba(0,0,0,.34)) drop-shadow(0 12px 18px rgba(0,0,0,.28)); }
+  .btn { position: absolute; width: 17px; border-radius: 6px;
+    background: linear-gradient(90deg, #3a3835, #8a867f 45%, #5a5753); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+  .btn.l { left: -9px; }  .btn.r { right: -9px; transform: scaleX(-1); }
+  .action { top: 330px; height: 100px; } .volup { top: 520px; height: 170px; } .voldn { top: 730px; height: 170px; }
+  .power { top: 640px; height: 270px; }
+  .body { position: absolute; inset: 0; border-radius: 231px;
+    background:
+      linear-gradient(135deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 22%, rgba(255,255,255,0) 70%, rgba(255,255,255,.25) 100%),
+      linear-gradient(90deg, #35332f 0%, #8e8a83 5%, #55524d 14%, #44413d 50%, #55524d 86%, #8e8a83 95%, #35332f 100%);
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.28), inset 0 0 0 5px rgba(0,0,0,.35), inset 0 0 14px rgba(255,255,255,.18); }
+  .glass { position: absolute; inset: 22px; border-radius: 209px; background: #000; }
+  .screen { position: absolute; left: 45px; top: 45px; width: 1206px; height: 2622px; border-radius: 186px; overflow: hidden; background: #000; }
+  .screen img { display: block; width: 100%; height: 100%; }
+  .island { position: absolute; left: 50%; top: 34px; width: 378px; height: 112px; margin-left: -189px; border-radius: 56px; background: #000; }
+  .sheen { position: absolute; inset: 22px; border-radius: 209px; pointer-events: none;
+    background: linear-gradient(120deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 28%, rgba(255,255,255,0) 72%, rgba(255,255,255,.05) 100%); }
+
+
+  .cut { position: absolute; z-index: 6; background-repeat: no-repeat; filter: drop-shadow(0 26px 30px rgba(0,0,0,.32)); }
+  .cut i { display: block; background-repeat: no-repeat; width: 100%; height: 100%; border: 12px solid #fff; }
+</style>
+<svg class="wave" viewBox="0 0 1320 110" preserveAspectRatio="none"><path fill="var(--ground)" d="M0 60 C110 0 220 0 330 55 S550 110 660 60 S880 0 990 55 S1210 110 1320 55 L1320 111 L0 111 Z"/></svg>
+<div class="ground"></div><div class="copy" id="copy"></div><div id="stage"></div>
+<script>
+  // frame3.html#spec=<URI-encoded JSON>
+  // { t, s, field, ground, ink, phones: [{ img, x, y, w, rot, z }],
+  //   cuts: [{ img, crop: [x,y,w,h] in screen px, x, y, w, rot, r }] }
+  const spec = JSON.parse(new URLSearchParams(location.hash.slice(1)).get('spec'));
+  for (const k of ['field', 'ground', 'ink']) document.documentElement.style.setProperty('--' + k, spec[k]);
+  const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/\|/g, '<br>');
+  document.getElementById('copy').innerHTML = `<h1>${esc(spec.t)}</h1><p class="sub">${esc(spec.s)}</p>`;
+  if (spec.size) document.querySelector('h1').style.fontSize = spec.size + 'px';
+  const stage = document.getElementById('stage');
+  for (const p of spec.phones) {
+    const s = p.w / 1296, wrap = document.createElement('div'); wrap.className = 'ph';
+    Object.assign(wrap.style, { left: p.x + 'px', top: p.y + 'px', width: p.w + 'px', height: 2712 * s + 'px', zIndex: p.z || 1, transform: `rotate(${p.rot || 0}deg)` });
+    wrap.innerHTML = `<div class="phone" style="transform:scale(${s})"><div class="dev"><div class="btn l action"></div><div class="btn l volup"></div><div class="btn l voldn"></div>
+      <div class="btn r power"></div><div class="body"></div><div class="glass"></div><div class="screen"><img src="${p.img}"><div class="island"></div></div><div class="sheen"></div></div></div>`;
+    stage.appendChild(wrap);
+  }
+  for (const c of spec.cuts || []) {
+    const [cx, cy, cw, ch] = c.crop, k = c.w / cw, el = document.createElement('div'); el.className = 'cut';
+    Object.assign(el.style, { left: c.x + 'px', top: c.y + 'px', width: c.w + 'px', height: ch * k + 'px', transform: `rotate(${c.rot || 0}deg)` });
+    const i = document.createElement('i');
+    Object.assign(i.style, { backgroundImage: `url("${c.img}")`, backgroundSize: `${1206 * k}px ${2622 * k}px`, backgroundOrigin: 'border-box', backgroundPosition: `${-cx * k}px ${-cy * k}px`, borderRadius: (c.r ?? 60) + 'px' });
+    el.appendChild(i); stage.appendChild(el);
+  }
+</script>

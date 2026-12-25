@@ -1,0 +1,28 @@
+{
+ "en-US": {
+  "promo": "Your house came to life. Washing on the line, breakfast on the stove, and a window where Nestie grows as you get things done together.",
+  "new": "Your house came to life. Here's what's new in 2.3:\n\nEVERY SCREEN IS A LITTLE PLACE\n• Washing on the line in Tasks, breakfast on the stove in Meals, a cat on the roof in Problems\n• Touch it: the washing swings, the egg flips, the lamp goes out\n• Tick off a chore and it comes off the line. Buy something and the bowl fills up\n\nNESTIE HAS A ROOM\n• Half of Today is her window now, and it follows the time of day\n• Step inside to water, stroke and play by hand\n\nSCAN A RECEIPT\n• Take a photo of a receipt or a bill, check it, done. It's read on your phone (Plus)\n• Keep the invoice with the bill, and PDF receipts with the expense\n\nPRETTIER ALL OVER\n• Dinner on a plate, films in your hand, and proper sticky notes on the board\n• Recipes without a photo get a drawn plate, and you pick which one\n• The bar above the tabs shows what's on now. Swipe it for more\n\nALSO\n• The Plus tag now shows if a whole screen is Plus or just a few extras\n• Too much? Turn off Places in colour in Settings\n• Lots of smaller fixes",
+  "desc": [
+   ["TODAY\nWhat needs doing, what's for dinner and what's coming up, at a glance. Add anything from one field and it lands in the right place.", "A HOUSE THAT FEELS LIKE ONE\nEvery screen is a little place of its own: washing on the line, breakfast on the stove, a corkboard for your notes. Finish a chore and it comes off the line. Touch anything, it answers. Prefer it plain? One switch in Settings.\n\nTODAY\nWhat needs doing, what's for dinner and what's coming up, at a glance. Add anything from one field and it lands in the right place."],
+   ["• Shared expenses, receipts split line by line, bills", "• Shared expenses, receipts scanned on your phone and split line by line, bills with their invoices"],
+   ["Your home grows a plant or a pet as you get things done together. Decorate it,", "Your home grows a plant or a pet as you get things done together. She lives in a window on Today and has a room of her own, where you water, stroke and play by hand. Decorate it,"]
+  ]
+ },
+ "tr": {
+  "promo": "Evin canlandı: ipte çamaşırlar, ocakta kahvaltı, pencerede siz işleri bitirdikçe büyüyen Nestie. Herkes aynı listede, kimse \"haberim yoktu\" demiyor.",
+  "new": "Evin canlandı. 2.3'te neler var:\n\nHER EKRAN AYRI BİR KÖŞE\n• İşler'de ipte çamaşırlar, Yemek'te ocakta kahvaltı, Sorunlar'da çatıda bir kedi\n• Dokun bakalım: çamaşırlar sallanıyor, yumurta takla atıyor, lamba sönüyor\n• Bir işi bitir, çamaşır ipten insin. Bir şey al, kase dolsun\n\nNESTIE'NİN BİR ODASI VAR\n• Bugün'ün yarısı artık onun penceresi, günün saatine göre değişiyor\n• İçeri gir, elinle sula, sev, oyna\n\nFİŞİ TARA\n• Fişin ya da faturanın fotoğrafını çek, bir bak, tamam. Hepsi telefonunda okunuyor (Plus)\n• Fatura belgesi faturanın yanında, PDF fişler harcamanın yanında dursun\n\nHER YER DAHA GÜZEL\n• Akşam yemeği tabakta, filmler elinde, panoda gerçek yapışkan notlar\n• Fotoğrafı olmayan tariflerin çizilmiş bir tabağı var, istediğini seç\n• Sekmelerin üstündeki çubuk şu an ne varsa onu gösteriyor, devamı için kaydır\n\nBİR DE\n• Plus etiketi artık ekranın tamamı mı, birkaç ekstra mı Plus, onu gösteriyor\n• Fazla mı geldi? Ayarlar'dan Renkli ekranlar'ı kapat\n• Bir sürü küçük düzeltme",
+  "desc": [
+   ["BUGÜN\nGünün özeti", "EV GİBİ BİR UYGULAMA\nHer ekran ayrı bir köşe: ipte çamaşırlar, ocakta kahvaltı, notların için mantar pano. Bir işi bitir, çamaşır ipten insin. Neye dokunsan karşılık veriyor. Sade mi seversin? Ayarlar'da tek düğme.\n\nBUGÜN\nGünün özeti"],
+   ["ortak harcamalar, fişi kalem kalem bölme, faturalar, kim kime", "ortak harcamalar, fişi telefonunda tarayıp kalem kalem bölme, belgeleriyle faturalar, kim kime"],
+   ["yemek planladıkça büyüyor. Sula, süsle,", "yemek planladıkça büyüyor. Bugün'de bir penceresi, bir de kendi odası var: elinle sula, sev, oyna. Süsle,"]
+  ]
+ },
+ "sv": {
+  "promo": "Hemmet har fått liv: tvätt på linan, frukost på spisen och ett fönster där Nestie växer när ni får saker gjorda ihop.",
+  "new": "Hemmet har fått liv. Det här är nytt i 2.3:\n\nVARJE SKÄRM ÄR EN EGEN PLATS\n• Tvätt på linan i Sysslor, frukost på spisen i Mat, en katt på taket i Fel & fix\n• Rör vid den: tvätten gungar, ägget slår en volt, lampan släcks\n• Bocka av en syssla så åker tvätten ner. Köp något så fylls skålen\n\nNESTIE HAR ETT EGET RUM\n• Halva Idag är hennes fönster nu, och det följer dygnet\n• Gå in och vattna, klappa och lek för hand\n\nSKANNA KVITTOT\n• Fota ett kvitto eller en räkning, kolla, klart. Allt läses i din telefon (Plus)\n• Spara fakturan ihop med räkningen och PDF-kvitton ihop med utgiften\n\nFINARE ÖVERALLT\n• Middagen på en tallrik, filmerna i handen och riktiga klisterlappar på tavlan\n• Recept utan bild får en ritad tallrik, och du väljer vilken\n• Raden ovanför flikarna visar vad som händer nu. Svep för mer\n\nDESSUTOM\n• Plus-märket visar om hela skärmen är Plus eller bara några extra\n• Blir det för mycket? Stäng av Färgglada platser i Inställningar\n• Massor av mindre fixar",
+  "desc": [
+   ["IDAG\nDagen på en skärm", "ETT HEM SOM KÄNNS SOM ETT\nVarje skärm är en egen liten plats: tvätt på linan, frukost på spisen, en anslagstavla för era lappar. Gör klart en syssla så åker tvätten ner. Rör vid något så svarar det. Hellre enkelt? En knapp i Inställningar.\n\nIDAG\nDagen på en skärm"],
+   ["gemensamma utgifter, kvitton delade rad för rad, räkningar", "gemensamma utgifter, kvitton som skannas i telefonen och delas rad för rad, räkningar med sina fakturor"]
+  ]
+ }
+}

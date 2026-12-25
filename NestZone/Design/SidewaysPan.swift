@@ -78,19 +78,43 @@ struct SidewaysPan: UIGestureRecognizerRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var converter: CoordinateSpaceConverter
         var accepts: (CGFloat, CGPoint) -> Bool
+        private var landed: CGPoint?
 
         init(converter: CoordinateSpaceConverter, accepts: @escaping (CGFloat, CGPoint) -> Bool) {
             self.converter = converter
             self.accepts = accepts
         }
 
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            landed = touch.location(in: nil)
+            return true
+        }
+
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
-            // How far it has gone, not how fast: a slow drag has no speed to
-            // read a direction from.
-            let moved = pan.translation(in: pan.view)
+            // Measured from where the finger landed, in the window: the pan's
+            // own translation can still be zero when it is asked, which read
+            // as "not sideways" and refused every swipe. Not its speed either:
+            // a slow drag has none to read a direction from.
+            let now = pan.location(in: nil)
+            let from = landed ?? now
+            let moved = CGPoint(x: now.x - from.x, y: now.y - from.y)
             guard abs(moved.x) > abs(moved.y) * 1.2 else { return false }
             return accepts(moved.x, converter.localLocation)
+        }
+
+        /// The way back from anywhere on the page waits to hear whether this
+        /// drag is wanted here, or it takes every swipe to the right and a
+        /// message can't be pulled to reply. It waits for nothing when the
+        /// drag is refused above. The screen's edge always goes back, and the
+        /// page's own scrolling waits for nobody.
+        func gestureRecognizer(
+            _ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
+        ) -> Bool {
+            other is UIPanGestureRecognizer
+                && !(other is UIScreenEdgePanGestureRecognizer)
+                && !(other.view is UIScrollView)
+                && !(other.delegate is Coordinator)
         }
     }
 }

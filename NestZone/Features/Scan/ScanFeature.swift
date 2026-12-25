@@ -231,7 +231,10 @@ extension ScanFeature.State {
             composer.title = draft.merchant ?? ""
             composer.amountText = total
             if let date = draft.date { composer.spentAt = date }
-            composer.items = draft.lines.map { ExpenseItem(name: $0.name, amount: minor($0.amount)) }
+            // The server takes 200 lines at most (`MAX_ITEMS`); a longer receipt
+            // is kept whole as its total rather than split with some missing.
+            let lines = draft.lines.count <= 200 ? draft.lines : []
+            composer.items = lines.map { ExpenseItem(name: $0.name, amount: minor($0.amount)) }
             if let receipt { composer.receiptShots = [receipt] }
             expense = composer
             bill = nil

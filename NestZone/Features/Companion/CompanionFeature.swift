@@ -905,10 +905,16 @@ public struct CompanionFeature: Sendable {
             set(\.points, points)
             // A seed holds still as a seed while the house decides: it grows
             // (the server counts it) but is not drawn as anything yet.
-            let progress = undecided ? 0 : min(points / CompanionMath.graduateAt, 1)
+            var progress = undecided ? 0 : min(points / CompanionMath.graduateAt, 1)
+            #if DEBUG
+            if !undecided, let drawn = LabSlot.launchGrowth { progress = drawn }
+            #endif
             set(\.progress, progress)
             // The server's word on its stage and on being ready.
-            let stage = undecided ? 0 : current?.serverStage ?? CompanionMath.stage(progress: progress, isPet: isPet)
+            var stage = undecided ? 0 : current?.serverStage ?? CompanionMath.stage(progress: progress, isPet: isPet)
+            #if DEBUG
+            if LabSlot.launchGrowth != nil { stage = CompanionMath.stage(progress: progress, isPet: isPet) }
+            #endif
             set(\.stage, stage)
             set(\.isReady, !undecided && (current?.isReady ?? false))
             let mood: Mood = if let current {
