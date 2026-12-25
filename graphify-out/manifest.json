@@ -140,8 +140,8 @@
     "semantic_hash": ""
   },
   "CLAUDE.md": {
-    "mtime": 1798154539.2459838,
-    "ast_hash": "d0ee47f8c8579b9e9ea9e9c9dd2317b6",
+    "mtime": 1798218069.6877794,
+    "ast_hash": "87ce5e01b494e017bbb01408bad8144a",
     "semantic_hash": ""
   },
   "Docs/Convex-Migration/Backend-Deploy-Runbook.md": {
@@ -160,8 +160,8 @@
     "semantic_hash": ""
   },
   "backend/convex/lib/relations.ts": {
-    "mtime": 1796548627.11434,
-    "ast_hash": "6896c2fe95da5a64dc5a128c7191005d",
+    "mtime": 1798217337.9428952,
+    "ast_hash": "e42f259db8fffb7055cad5d3da52cabd",
     "semantic_hash": ""
   },
   "backend/convex/lib/apple.ts": {
@@ -690,8 +690,8 @@
     "semantic_hash": ""
   },
   "NestZone/Core/Models/Finance.swift": {
-    "mtime": 1796549030.6703713,
-    "ast_hash": "1462fdbca9a10f6875d2927999d07f48",
+    "mtime": 1798217337.9473343,
+    "ast_hash": "746cd71b04b33c15bdd7a8410bb40f1f",
     "semantic_hash": ""
   },
   "NestZone/Core/Network/Clients/FinanceClient.swift": {
@@ -705,8 +705,8 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Finance/FinanceComposers.swift": {
-    "mtime": 1796549132.7364526,
-    "ast_hash": "39ef28f98dfb3241282cd1aa95d65301",
+    "mtime": 1798217312.4064457,
+    "ast_hash": "2c92a1f3c9d4c73590f6a3a1476ddfe6",
     "semantic_hash": ""
   },
   "NestZone/Features/Finance/FinanceFeature.swift": {
@@ -715,18 +715,18 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Finance/FinanceSheets.swift": {
-    "mtime": 1796549060.9093199,
-    "ast_hash": "187758c4ea1be4271586753c8e86c483",
+    "mtime": 1798217312.4087715,
+    "ast_hash": "4ac4a14f0967c7a3f6ee2502409af73a",
     "semantic_hash": ""
   },
   "NestZone/Features/Finance/FinanceView.swift": {
-    "mtime": 1796549069.9144597,
-    "ast_hash": "48e8ffa2f866b4199ac26e9b495803e9",
+    "mtime": 1798217337.9484034,
+    "ast_hash": "8531c0280d0d6e68df8724de1b7d9d88",
     "semantic_hash": ""
   },
   "backend/convex/finance.ts": {
-    "mtime": 1796549316.9171548,
-    "ast_hash": "4e22e2a7469aa4d351f0e0d70af9abfb",
+    "mtime": 1798217337.9460776,
+    "ast_hash": "13de8e5297577eac53a85521fda90af7",
     "semantic_hash": ""
   },
   "backend/convex/crons.ts": {
@@ -6560,8 +6560,8 @@
     "semantic_hash": ""
   },
   "backend/convex/_generated/api.d.ts": {
-    "mtime": 1796334264.030391,
-    "ast_hash": "95ceadd1595aa1550ca3a051a4316092",
+    "mtime": 1798217445.6829917,
+    "ast_hash": "b90e34f4392179c4079b4913002eace6",
     "semantic_hash": ""
   },
   "backend/convex/_generated/api.js": {
@@ -7495,8 +7495,8 @@
     "semantic_hash": ""
   },
   "Docs/build-hub.py": {
-    "mtime": 1796326372.5249686,
-    "ast_hash": "8de53530bff811bc9558a04ee2d3308e",
+    "mtime": 1798217868.928238,
+    "ast_hash": "e2f4b38f3f2837abac90edb366d07930",
     "semantic_hash": ""
   },
   "NestZone/App/PaywallHost.swift": {
@@ -7595,13 +7595,13 @@
     "semantic_hash": ""
   },
   "Docs/Launch/index.html": {
-    "mtime": 1798155548.8414116,
-    "ast_hash": "c4243669d11fa177fdcddded02317933",
+    "mtime": 1798217962.3291738,
+    "ast_hash": "ac9c306d762e069293b3643a6b9265e9",
     "semantic_hash": ""
   },
   "Docs/index.html": {
-    "mtime": 1798155557.6685462,
-    "ast_hash": "e12f28f73c8c077d4aedb4b0d047b18b",
+    "mtime": 1798217967.1459827,
+    "ast_hash": "e64ef3abc94a9d13eb199ca241327236",
     "semantic_hash": ""
   },
   "NestZone/App/StoreDemo.swift": {
@@ -7645,8 +7645,8 @@
     "semantic_hash": ""
   },
   "NestZone/Core/Models/ServerRefusal.swift": {
-    "mtime": 1796326372.5513227,
-    "ast_hash": "7e99bbd29e30219845269da787382f16",
+    "mtime": 1798217312.4056969,
+    "ast_hash": "de7dbc987a1a19523bed70ededd9b6de",
     "semantic_hash": ""
   },
   "NestZone/Core/Network/Backoff.swift": {
@@ -10585,8 +10585,8 @@
     "semantic_hash": ""
   },
   "NestZone/Core/Network/Clients/MoneyFilesClient.swift": {
-    "mtime": 1796548860.3888493,
-    "ast_hash": "8b48aa740e3b4289bb79723513cc47e1",
+    "mtime": 1798217312.4051123,
+    "ast_hash": "274364303dbb1735694f2500bf4bf128",
     "semantic_hash": ""
   },
   "NestZone/Design/Components/MoneyFileUpload.swift": {
@@ -10595,13 +10595,13 @@
     "semantic_hash": ""
   },
   "NestZone/Features/Finance/MoneyFilesFeature.swift": {
-    "mtime": 1796548860.3935874,
-    "ast_hash": "909591594023a45775423ad30b7492b9",
+    "mtime": 1798217312.4045553,
+    "ast_hash": "20528d5198ecd5ee1756fb84dd73900d",
     "semantic_hash": ""
   },
   "NestZone/Features/Finance/MoneyFilesView.swift": {
-    "mtime": 1796549013.5777535,
-    "ast_hash": "8add75c736f37edd11e77d806985a35d",
+    "mtime": 1798217312.4081538,
+    "ast_hash": "127f00b25fb70ff0fd5d6f4c85f3ba86",
     "semantic_hash": ""
   },
   "NestZone/Features/Recipes/RecipePhotoFetcher.swift": {
@@ -10610,13 +10610,13 @@
     "semantic_hash": ""
   },
   "backend/convex/lib/moneyFiles.ts": {
-    "mtime": 1796548596.3991754,
-    "ast_hash": "83de920b82c3ee024963ce1324488706",
+    "mtime": 1798217337.9416456,
+    "ast_hash": "4eabadcc6671074800c04806828f1c90",
     "semantic_hash": ""
   },
   "backend/convex/moneyFiles.ts": {
-    "mtime": 1796548672.4920628,
-    "ast_hash": "0dd876cad09c88c451990b6b05bdc8f2",
+    "mtime": 1798217337.9439065,
+    "ast_hash": "c3bbec30aff7695fb9f50d69ee538197",
     "semantic_hash": ""
   },
   "Docs/Launch/screenshots/frame/frame2.html": {
@@ -11257,6 +11257,36 @@
   "NestZone/Design/EffectsBudget.swift": {
     "mtime": 1798154539.2179503,
     "ast_hash": "a629d79888f6a6064ee4e7cb71af8daf",
+    "semantic_hash": ""
+  },
+  "Docs/Immersive/care_sim.py": {
+    "mtime": 1798217868.6603262,
+    "ast_hash": "df58e655af3af8846bb12ac7f634f9f0",
+    "semantic_hash": ""
+  },
+  "NestZoneTests/MoneyFilesTests.swift": {
+    "mtime": 1798217402.0252786,
+    "ast_hash": "26199811290740661baf10f976d0b4e5",
+    "semantic_hash": ""
+  },
+  "Docs/Immersive/architecture.md": {
+    "mtime": 1798217868.6333609,
+    "ast_hash": "b110df406d963789928ad66fa398a8e2",
+    "semantic_hash": ""
+  },
+  "Docs/Immersive/care-loop.md": {
+    "mtime": 1798217868.645496,
+    "ast_hash": "abac452636db793caa5970a0fe2ac48f",
+    "semantic_hash": ""
+  },
+  "Docs/Immersive/experience.md": {
+    "mtime": 1798217868.6204636,
+    "ast_hash": "39deb0b121add8712da7790ff79fcf87",
+    "semantic_hash": ""
+  },
+  "Docs/Immersive/plan.html": {
+    "mtime": 1798217868.7249284,
+    "ast_hash": "b8f7215ce7eba36bb5134bffaa81e988",
     "semantic_hash": ""
   }
 }
