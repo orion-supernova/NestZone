@@ -1353,7 +1353,7 @@ private struct ExpenseRow: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    if expense.receiptThumbURL != nil {
+                    if expense.receiptThumbURL != nil || expense.fileCount > 0 {
                         Image(systemName: "paperclip")
                             .font(.caption2)
                             .foregroundStyle(.secondaryText)
@@ -1715,6 +1715,7 @@ private struct BillRow: View {
         // And a paperclip when the invoice or the contract is kept with it.
         if bill.fileCount > 0 {
             text = text + Text(" ") + Text(Image(systemName: "paperclip"))
+                .accessibilityLabel(Text(L10n.mfHasDocuments))
         }
         return text
     }

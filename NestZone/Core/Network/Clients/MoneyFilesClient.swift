@@ -11,7 +11,8 @@ public struct MoneyFilesClient: Sendable {
     public var files: @Sendable (MoneyFileParent)
         -> AsyncThrowingStream<[MoneyFile], any Error> = { _ in .never }
     /// Uploads each document (and its small copy) and attaches them in one
-    /// write, so either all of a pick lands or none of it does.
+    /// write. Throws when the server had no room for all of them, so a
+    /// document left out is said and never passed over.
     public var add: @Sendable (HomeID, MoneyFileParent, [MoneyFileUpload]) async throws -> Void
     public var remove: @Sendable (MoneyFileID) async throws -> Void
 }
@@ -53,10 +54,12 @@ extension MoneyFilesClient: DependencyKey {
                     pages: upload.pages.map(Double.init)
                 ))
             }
-            try await ConvexConnection.shared.mutate(
+            let answer = try await ConvexConnection.shared.mutate(
                 "moneyFiles:attach",
-                args: ["parent": parent.kind, "parentId": parent.rawID, "files": entries]
+                args: ["parent": parent.kind, "parentId": parent.rawID, "files": entries],
+                as: MoneyFilesAttached.self
             )
+            if answer.added < uploads.count { throw AppError.refused(.tooMany) }
         },
         remove: { id in
             try await ConvexConnection.shared.mutate("moneyFiles:remove", args: ["id": id])
@@ -70,6 +73,17 @@ extension DependencyValues {
     public var moneyFiles: MoneyFilesClient {
         get { self[MoneyFilesClient.self] }
         set { self[MoneyFilesClient.self] = newValue }
+    }
+}
+
+/// How many documents `moneyFiles:attach` kept.
+private struct MoneyFilesAttached: Decodable, Sendable {
+    let added: Int
+
+    enum CodingKeys: String, CodingKey { case added }
+
+    init(from decoder: any Decoder) throws {
+        added = try decoder.container(keyedBy: CodingKeys.self).decodeNumber(forKey: .added)
     }
 }
 

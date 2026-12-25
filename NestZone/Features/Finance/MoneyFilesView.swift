@@ -20,6 +20,9 @@ struct MoneyFilesStrip<Leading: View, Trailing: View>: View {
     @Bindable var store: StoreOf<MoneyFilesFeature>
     let sources: [MoneyFileSource]
     let tile: CGSize
+    /// Set when this house cannot add here: every add tile asks this instead,
+    /// so nobody picks and uploads a file only to be refused after it.
+    var onLocked: (() -> Void)?
     let leading: () -> Leading
     let trailing: () -> Trailing
 
@@ -27,12 +30,14 @@ struct MoneyFilesStrip<Leading: View, Trailing: View>: View {
         store: StoreOf<MoneyFilesFeature>,
         sources: [MoneyFileSource] = [.photos, .scan, .files],
         tile: CGSize = CGSize(width: 84, height: 112),
+        onLocked: (() -> Void)? = nil,
         @ViewBuilder leading: @escaping () -> Leading,
         @ViewBuilder trailing: @escaping () -> Trailing
     ) {
         self.store = store
         self.sources = sources
         self.tile = tile
+        self.onLocked = onLocked
         self.leading = leading
         self.trailing = trailing
     }
@@ -154,7 +159,7 @@ struct MoneyFilesStrip<Leading: View, Trailing: View>: View {
                 store.send(.encoded(uploads, tooLarge: tooLarge, unreadable: unreadable))
             }
         }
-        .fullScreenCover(isPresented: $store.viewing.isPresent()) {
+        .fullScreenCover(isPresented: $store.viewing.isPresent(), onDismiss: { store.send(.viewerDismissed) }) {
             MoneyFileViewer(
                 files: files,
                 index: files.firstIndex { $0.id == store.viewing } ?? 0,
@@ -170,20 +175,25 @@ struct MoneyFilesStrip<Leading: View, Trailing: View>: View {
 
     @ViewBuilder
     private var addTiles: some View {
-        if sources.contains(.photos) {
+        if sources.contains(.photos), let onLocked {
+            Button(action: onLocked) {
+                MoneyFileAddTile(symbol: "photo.badge.plus", title: L10n.mfAddPhoto, height: tile.height)
+            }
+            .buttonStyle(.pressable)
+        } else if sources.contains(.photos) {
             PhotosPicker(selection: $picked, maxSelectionCount: max(1, store.room), matching: .images) {
                 MoneyFileAddTile(symbol: "photo.badge.plus", title: L10n.mfAddPhoto, height: tile.height)
             }
             .buttonStyle(.pressable)
         }
         if sources.contains(.scan), ReceiptCamera.isAvailable {
-            Button { scanning = true } label: {
+            Button { if let onLocked { onLocked() } else { scanning = true } } label: {
                 MoneyFileAddTile(symbol: "doc.viewfinder", title: L10n.mfScan, height: tile.height)
             }
             .buttonStyle(.pressable)
         }
         if sources.contains(.files) {
-            Button { importing = true } label: {
+            Button { if let onLocked { onLocked() } else { importing = true } } label: {
                 MoneyFileAddTile(symbol: "doc.badge.plus", title: L10n.mfAddFile, height: tile.height)
             }
             .buttonStyle(.pressable)
@@ -195,9 +205,10 @@ extension MoneyFilesStrip where Leading == EmptyView, Trailing == EmptyView {
     init(
         store: StoreOf<MoneyFilesFeature>,
         sources: [MoneyFileSource] = [.photos, .scan, .files],
-        tile: CGSize = CGSize(width: 84, height: 112)
+        tile: CGSize = CGSize(width: 84, height: 112),
+        onLocked: (() -> Void)? = nil
     ) {
-        self.init(store: store, sources: sources, tile: tile, leading: { EmptyView() }, trailing: { EmptyView() })
+        self.init(store: store, sources: sources, tile: tile, onLocked: onLocked, leading: { EmptyView() }, trailing: { EmptyView() })
     }
 }
 
@@ -205,12 +216,13 @@ extension MoneyFilesStrip where Leading == EmptyView, Trailing == EmptyView {
 struct MoneyFilesCard: View {
     let store: StoreOf<MoneyFilesFeature>
     var hint: LocalizedStringResource?
+    var onLocked: (() -> Void)?
 
     var body: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(L10n.mfTitle, subtitle: hint, symbol: "paperclip")
-                MoneyFilesStrip(store: store, tile: CGSize(width: 72, height: 96))
+                MoneyFilesStrip(store: store, tile: CGSize(width: 72, height: 96), onLocked: onLocked)
             }
         }
     }
@@ -339,7 +351,7 @@ struct MoneyFileViewer: View {
                         case .image:
                             ZoomablePhoto(url: file.url.flatMap(URL.init(string:)))
                         case .pdf:
-                            MoneyPDFPage(file: file)
+                            MoneyPDFPage(file: file) { local[file.id] = $0 }
                                 // Under the controls, not behind them.
                                 .padding(.top, 64)
                         }
@@ -418,6 +430,8 @@ struct MoneyFileViewer: View {
 /// zooms, and asks for a password when the file has one.
 private struct MoneyPDFPage: View {
     let file: MoneyFile
+    /// The file on disk, for the viewer's Share: after a retry too.
+    let onReady: (URL) -> Void
 
     private enum Phase: Equatable { case loading, ready(URL), failed }
     @State private var phase: Phase = .loading
@@ -447,7 +461,9 @@ private struct MoneyPDFPage: View {
         .task(id: attempt) {
             phase = .loading
             do {
-                phase = .ready(try await MoneyFileCache.shared.localURL(for: file))
+                let url = try await MoneyFileCache.shared.localURL(for: file)
+                phase = .ready(url)
+                onReady(url)
             } catch is CancellationError {
                 // Paged away mid-load; the next visit starts again.
             } catch {

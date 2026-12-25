@@ -318,8 +318,8 @@ before changing anything here.
   Settings → Developer. A release build offers only what is drawn
   (`Species.onShelf`, `DecorItem.onShelf`), never the emoji stand-ins. At the
   release set the backend env: `APPLE_APP_ID=6749852085`,
-  `JAR_ENVIRONMENTS=Production,Sandbox` while the build is in review and then
-  `Production`, and `COMPANION_NOTIFY=on`.
+  `JAR_ENVIRONMENTS=Production,Sandbox` (Sandbox stays on: the owner tests from
+  TestFlight, 2026-12-25), and `COMPANION_NOTIFY=on`.
 - **The Lab (Debug only, `Features/Companion/Lab/`) has a master switch,
   "Pretend house", off by default.** Off, the card is the real house and the
   Lab only changes how it looks (`LabLook`: mood, hour and day, birthday,
@@ -884,9 +884,10 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
 #   npx convex env set APPLE_APP_ID <digits>
 # Which environments may credit a jar. Production is always in. Sandbox is
 # free to the buyer, so on this one deployment it mints Sparkles for anyone
-# with a sandbox account: on for a TestFlight round, off after. **While a
+# with a sandbox account. **While a
 # build is in App Review, JAR_ENVIRONMENTS must include Sandbox, or the
-# reviewer's purchase won't deliver; remove it after.** "Xcode" (the
+# reviewer's purchase won't deliver.** It stays on after too (owner, 2026-12-25:
+# they test from TestFlight). "Xcode" (the
 # StoreKit configuration file, signed by your own Mac, unverifiable) is
 # accepted only for the admins and JAR_TEST_USER_IDS, and is for development.
 #   npx convex env set JAR_ENVIRONMENTS "Production"
@@ -921,7 +922,8 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
 #                          notifications for a house without Pro. Unset: every gate is a no-op. Turn it
 #                          on only per DEPRECATIONS.md ("Switches that narrow").
 #   PRO_SANDBOX=on         sandbox purchases count (TestFlight, App Review);
-#                          off after, like JAR_ENVIRONMENTS.
+#                          stays on, like Sandbox in JAR_ENVIRONMENTS, by
+#                          the owner's decision (2026-12-25).
 #   PRO_COMP_USER_IDS      comma-separated user ids that are always Pro (the
 #                          owner's testing; never a sales channel).
 #   npx convex env set REVENUECAT_SECRET_KEY sk_...

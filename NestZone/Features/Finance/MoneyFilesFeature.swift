@@ -26,6 +26,9 @@ public struct MoneyFilesFeature: Sendable {
         /// Reported by this person just now, by storage id.
         public var reported: Set<String> = []
         public var viewing: MoneyFileID?
+        /// Asked for from the viewer, presented once the viewer has gone: a sheet
+        /// raised in the action that closes a cover can be dropped.
+        public var reportAfterViewer: MoneyFileID?
         /// Why a pick did not land, said under the strip.
         public var notice: String?
         @Presents public var report: ReportFeature.State?
@@ -40,6 +43,10 @@ public struct MoneyFilesFeature: Sendable {
             files.filter { !removed.contains($0.id) && !reported.contains($0.storageID) }
         }
 
+        /// A pick is being read or is on its way up. Saving now would leave it
+        /// behind, so a composer waits for it.
+        public var isBusy: Bool { isEncoding || uploading > 0 }
+
         /// How many more this bill or expense will take.
         public var room: Int {
             max(0, MoneyFileLimits.perParent - shown.count - pending.count - uploading)
@@ -52,12 +59,13 @@ public struct MoneyFilesFeature: Sendable {
         case encodingBegan
         /// What a pick came to, and how many of it were too large or unreadable.
         case encoded([MoneyFileUpload], tooLarge: Int, unreadable: Int)
-        case uploaded
+        case uploaded(Int)
         case uploadFailed(Int, AppError)
         case pendingRemoved(MoneyFileUpload.ID)
         case removeTapped(MoneyFileID)
         case removeFailed(MoneyFileID, AppError)
         case reportTapped(MoneyFileID)
+        case viewerDismissed
         case report(PresentationAction<ReportFeature.Action>)
         case binding(BindingAction<State>)
     }
@@ -117,16 +125,19 @@ public struct MoneyFilesFeature: Sendable {
                 state.uploading += batch.count
                 let homeID = state.homeID
                 return .run { send in
-                    try await moneyFiles.add(homeID, parent, batch)
-                    await send(.uploaded)
+                    // On a task of its own, so closing the sheet or leaving the
+                    // page does not cancel an upload the person has asked for.
+                    let upload = Task { try await moneyFiles.add(homeID, parent, batch) }
+                    try await upload.value
+                    await send(.uploaded(batch.count))
                 } catch: { error, send in
                     await send(.uploadFailed(batch.count, AppError(error)))
                 }
 
-            case .uploaded:
+            case let .uploaded(count):
                 // The placeholders go when the answer does; the live read has
                 // the rows, or brings them a moment later.
-                state.uploading = 0
+                state.uploading = max(0, state.uploading - count)
                 return .none
 
             case let .uploadFailed(count, error):
@@ -154,8 +165,14 @@ public struct MoneyFilesFeature: Sendable {
                 return .none
 
             case let .reportTapped(id):
-                guard let file = state.files.first(where: { $0.id == id }) else { return .none }
+                state.reportAfterViewer = id
                 state.viewing = nil
+                return .none
+
+            case .viewerDismissed:
+                guard let id = state.reportAfterViewer else { return .none }
+                state.reportAfterViewer = nil
+                guard let file = state.files.first(where: { $0.id == id }) else { return .none }
                 state.report = ReportFeature.State(
                     subject: ReportSubject(kind: .moneyFile, targetID: file.storageID)
                 )

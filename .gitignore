@@ -29,3 +29,6 @@ __pycache__/
 graphify-out/.graphify_python
 graphify-out/.graphify_root
 graphify-out/cost.json
+
+# Renders of the private design prototype; kept on this Mac only.
+Docs/Immersive/reference/

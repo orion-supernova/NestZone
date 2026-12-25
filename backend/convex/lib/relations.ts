@@ -315,6 +315,8 @@ const PURGE_ISSUES = 25;
  * two copies), so 100 expenses is at most 800 files; most carry none.
  */
 const PURGE_EXPENSES = 100;
+/** Documents on money per purge batch: two files each. */
+const PURGE_MONEY_FILES = 25;
 
 /**
  * Deletes one bounded batch of a deleted home's rows (about 6,000 writes at
@@ -399,10 +401,10 @@ export async function purgeHomeBatch(
   const moneyFiles = await ctx.db
     .query("money_files")
     .withIndex("by_home_parent", (q) => q.eq("home_id", homeId))
-    .take(PURGE_EXPENSES);
+    .take(PURGE_MONEY_FILES);
   for (const row of moneyFiles) await detachMoneyFile(ctx, row);
   removed += moneyFiles.length;
-  if (moneyFiles.length === PURGE_EXPENSES) more = true;
+  if (moneyFiles.length === PURGE_MONEY_FILES) more = true;
 
   // Timeline entries, with the photos a comment carries.
   const entries = await ctx.db

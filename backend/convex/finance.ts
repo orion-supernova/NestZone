@@ -616,7 +616,7 @@ async function withLinkTitles(
   // copy instead; that read is skipped when every row has a photo or there
   // are no rows.
   const bare = rows.filter((e) => !(e.receipt_thumbs?.[0] ?? e.receipts?.[0]));
-  const documents = new Map<string, { thumb: Id<"_storage"> | undefined }>();
+  const documents = new Map<string, { count: number; thumb: Id<"_storage"> | undefined }>();
   if (bare.length > 3) {
     for (const [id, summary] of await moneyFileSummary(ctx, homeId, "expense")) documents.set(id, summary);
   } else {
@@ -624,7 +624,7 @@ async function withLinkTitles(
     // depend on every other expense's documents.
     for (const e of bare) {
       const files = await moneyFilesOf(ctx, e._id);
-      documents.set(e._id, { thumb: files.find((f) => f.thumb)?.thumb });
+      documents.set(e._id, { count: files.length, thumb: files.find((f) => f.thumb)?.thumb });
     }
   }
   const thumbUrls = await Promise.all(
@@ -639,6 +639,9 @@ async function withLinkTitles(
     event_title: e.event_id ? (titles.get(e.event_id) ?? null) : null,
     issue_title: e.issue_id ? (repairs.get(e.issue_id) ?? null) : null,
     receipt_thumb_url: thumbUrls[i],
+    // Documents on an expense with no receipt photo (2.2.0): the row's
+    // paperclip when none of them has a small copy to show.
+    file_count: documents.get(e._id)?.count ?? 0,
   }));
 }
 

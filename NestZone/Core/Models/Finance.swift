@@ -336,12 +336,15 @@ public struct Expense: Codable, Identifiable, Hashable, Sendable {
     public var items: [ExpenseItem] = []
     /// A small copy of the first receipt photo, for the ledger row.
     public var receiptThumbURL: String?
+    /// Documents on an expense with no receipt photo, counted by the server.
+    public var fileCount = 0
     public var commentCount: Int = 0
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
         case title, amount, currency, category, splits, note, payers, items
         case receiptThumbURL = "receipt_thumb_url"
+        case fileCount = "file_count"
         case commentCount = "comment_count"
         case paidBy = "paid_by"
         case splitMode = "split_mode"
@@ -383,6 +386,7 @@ public struct Expense: Codable, Identifiable, Hashable, Sendable {
         payers = (try? c.decodeIfPresent([ExpensePayer].self, forKey: .payers)) ?? []
         items = (try? c.decodeIfPresent([ExpenseItem].self, forKey: .items)) ?? []
         receiptThumbURL = try? c.decodeIfPresent(String.self, forKey: .receiptThumbURL)
+        fileCount = c.decodeNumber(forKey: .fileCount)
         commentCount = c.decodeNumber(forKey: .commentCount)
     }
 

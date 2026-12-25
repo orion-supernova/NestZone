@@ -397,7 +397,7 @@ public struct ExpenseComposerFeature: Sendable {
         }
 
         public var canSubmit: Bool {
-            guard !isSubmitting, !partlySaved else { return false }
+            guard !isSubmitting, !partlySaved, !documents.isBusy else { return false }
             guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
             guard amountMinor > 0 else { return false }
             guard !preview.isEmpty else { return false }
@@ -921,6 +921,7 @@ public struct BillComposerFeature: Sendable {
         public var canSubmit: Bool {
             !isSubmitting
                 && !partlySaved
+                && !documents.isBusy
                 && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && amountMinor > 0
         }

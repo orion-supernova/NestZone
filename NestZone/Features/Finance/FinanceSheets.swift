@@ -1033,7 +1033,9 @@ struct BillComposerSheet: View {
                     if !store.partlySaved {
                         MoneyFilesCard(
                             store: store.scope(state: \.documents, action: \.documents),
-                            hint: L10n.mfBillHint
+                            hint: L10n.mfBillHint,
+                            onLocked: MoneyPlan.allows(.bills, pro: pro)
+                                ? nil : { paywall.request(MoneyPlan.feature(for: .bills)) }
                         )
                     }
 

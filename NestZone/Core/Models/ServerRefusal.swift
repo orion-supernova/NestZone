@@ -36,6 +36,10 @@ public enum ServerRefusal: String, Equatable, Sendable {
     case invalidPaymentDetail = "INVALID_PAYMENT_DETAIL"
     /// A bill whose date moved since the person looked at it.
     case billChanged = "BILL_CHANGED"
+    // A document on a bill or an expense (`moneyFiles:attach`).
+    case tooMany = "TOO_MANY"
+    case tooLarge = "TOO_LARGE"
+    case unsupported = "UNSUPPORTED"
 
     /// `nil` when the data is not one of these (a Plus refusal, a code a newer
     /// server added, plain text).
@@ -80,6 +84,9 @@ extension ServerRefusal {
         case .importNoRecipe: L10n.refusalImportNoRecipe
         case .invalidPaymentDetail: L10n.refusalInvalidPaymentDetail
         case .billChanged: L10n.refusalBillChanged
+        case .tooMany: L10n.mfFull(MoneyFileLimits.perParent)
+        case .tooLarge: L10n.mfTooLarge
+        case .unsupported: L10n.mfUnreadable
         }
     }
 }

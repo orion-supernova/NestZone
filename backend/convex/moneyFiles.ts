@@ -91,11 +91,12 @@ export const attach = mutation({
 
     const have = await moneyFilesOf(ctx, doc._id);
     let room = MAX_MONEY_FILES - have.length;
-    if (room <= 0) {
-      throw refuse("TOO_MANY", `At most ${MAX_MONEY_FILES} documents here`);
-    }
 
     const seen = new Set<string>(have.flatMap((row) => [row.file, ...(row.thumb ? [row.thumb] : [])]));
+    // A repeat of a write that landed is not one too many.
+    if (room <= 0 && files.some((entry) => !seen.has(entry.file))) {
+      throw refuse("TOO_MANY", `At most ${MAX_MONEY_FILES} documents here`);
+    }
     const now = Date.now();
     let added = 0;
     for (const entry of files) {

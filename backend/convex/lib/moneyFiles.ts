@@ -85,13 +85,16 @@ export async function moneyFileSummary(
   const rows = await ctx.db
     .query("money_files")
     .withIndex("by_home_parent", (q) => q.eq("home_id", homeId).eq("parent", parent))
+    // Newest first: past the bound it is the oldest that lose their count.
+    .order("desc")
     .take(600);
   const out = new Map<string, { count: number; thumb: Id<"_storage"> | undefined }>();
   for (const row of rows) {
     const kept = out.get(row.parent_id);
     if (kept) {
       kept.count += 1;
-      kept.thumb ??= row.thumb;
+      // Older as it goes, so the last one kept is the first document's.
+      if (row.thumb) kept.thumb = row.thumb;
     } else {
       out.set(row.parent_id, { count: 1, thumb: row.thumb });
     }
