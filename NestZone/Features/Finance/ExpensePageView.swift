@@ -485,9 +485,11 @@ struct ExpensePageView: View {
                 Button { store.send(.sendTapped) } label: {
                     Image(systemName: "arrow.up")
                         .font(.body.weight(.bold))
+                        .foregroundStyle(.onAccent)
                         .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
                 }
                 .buttonStyle(.glassProminent)
+                .tint(theme.accentFill)
                 .buttonBorderShape(.circle)
                 .disabled(!store.canSend)
                 .accessibilityLabel(Text(L10n.mpSend))

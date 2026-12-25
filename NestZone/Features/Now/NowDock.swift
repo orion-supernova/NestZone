@@ -8,6 +8,8 @@ import SwiftUI
 /// only its contents, and draws less of them when it is inline.
 public struct NowDock: View {
     let store: StoreOf<NowFeature>
+    /// Nestie, who keeps a face at the dock's leading edge on every tab.
+    private let nestie: StoreOf<CompanionFeature>?
 
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
     @Environment(\.theme) private var theme
@@ -22,14 +24,20 @@ public struct NowDock: View {
     /// Taps on Join: the person's own, so they tick.
     @State private var joins = 0
 
-    public init(store: StoreOf<NowFeature>) {
+    init(store: StoreOf<NowFeature>, nestie: StoreOf<CompanionFeature>? = nil) {
         self.store = store
+        self.nestie = nestie
     }
 
     private var isInline: Bool { placement == .inline }
 
     public var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
+            // Outside the menu: her face is its own way in.
+            if let nestie {
+                DockNestie(store: nestie)
+            }
+
             // A tap does the dock's own thing; a long press opens the menu in
             // place (no lifted preview, which let the tab item behind react
             // to the same touch). The `+` is outside it and keeps its tap.
@@ -117,7 +125,7 @@ public struct NowDock: View {
             .accessibilityLabel(Text(L10n.dockAddPlaceholder))
             .accessibilityIdentifier("DockAdd")
         }
-        .padding(.leading, 14)
+        .padding(.leading, nestie == nil ? 14 : 6)
         .padding(.trailing, 6)
         // The dock is a fixed-height accessory, so it cannot grow with the
         // type the way a row can; capped, its line fits in every language.

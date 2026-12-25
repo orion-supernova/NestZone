@@ -19,6 +19,40 @@ extension ScenePainter {
         }
     }
 
+    /// The floor carried on below the 360 units, for a window whose camera
+    /// stands Nestie above its foot: the last few units of the backdrop, which
+    /// are floor or sill front in every one, turned over and drawn out towards
+    /// the viewer. Continuous at the seam, and nothing that stands on the
+    /// floor is repeated.
+    func foot(_ context: GraphicsContext) {
+        let depth = frame.footroom
+        guard depth > 0 else { return }
+        guard scenery != nil else { return plainSill(context, depth: depth) }
+        let strip = 8.0
+        var apron = context
+        apron.clip(to: Path(CGRect(x: 0, y: SceneSpace.height, width: width, height: depth)))
+        apron.translateBy(x: 0, y: SceneSpace.height)
+        apron.scaleBy(x: 1, y: -max(depth / strip, 1))
+        apron.translateBy(x: 0, y: -SceneSpace.height)
+        backdrop(apron)
+        gloomWash(apron)
+    }
+
+    /// With no backdrop out there is only sky, so the pot (or the pet) gets a
+    /// ledge to stand on: its top under the floor line, its front running
+    /// down behind the name and the button.
+    private func plainSill(_ context: GraphicsContext, depth: Double) {
+        let lip = SceneSpace.floor - 4
+        let edge = SceneSpace.floor + 10
+        let front = CGRect(x: 0, y: edge, width: width, height: SceneSpace.height + depth - edge)
+        context.fill(Path(front), with: vertical(hue(0xA9814C), hue(0x8A6A41), in: front))
+        context.fill(Path(CGRect(x: 0, y: lip, width: width, height: edge - lip)), with: .color(hue(0xC9A06A).color()))
+        context.fill(Path(CGRect(x: 0, y: edge, width: width, height: 2.5)), with: .color(Color.black.opacity(0.18)))
+        var dimmed = context
+        dimmed.clip(to: Path(CGRect(x: 0, y: lip, width: width, height: SceneSpace.height + depth - lip)))
+        gloomWash(dimmed)
+    }
+
     /// A backdrop colour as the hour leaves it: dimmer and cooler by night,
     /// and warmed a little when the sun is low.
     func hue(_ hex: UInt32, dim: Double = 0.9, warm: Double = 0.22) -> RGB {
@@ -61,7 +95,7 @@ extension ScenePainter {
         for pane in panes { holes.addRect(pane) }
 
         // The wall: plaster, warmer at the top, with a scatter of faint dabs for the trowel.
-        var wall = Path(CGRect(x: 0, y: 0, width: W, height: SceneSpace.height))
+        var wall = Path(CGRect(x: 0, y: -frame.headroom, width: W, height: SceneSpace.height + frame.headroom))
         wall.addPath(holes)
         let wallRect = CGRect(x: 0, y: 0, width: W, height: SceneSpace.height)
         context.fill(wall, with: vertical(hue(0xEBDAC3), hue(0xDCC6A8), in: wallRect), style: FillStyle(eoFill: true))
@@ -76,7 +110,7 @@ extension ScenePainter {
         plaster.fill(dabsLight, with: .color(Color.white.opacity(0.1 + 0.05 * day)))
         plaster.fill(dabsDark, with: .color(Color.black.opacity(0.045)))
         // The room's side of the light: a wash on the wall nearest the sun.
-        plaster.fill(Path(wallRect), with: .linearGradient(
+        plaster.fill(Path(CGRect(x: 0, y: -frame.headroom, width: W, height: SceneSpace.height + frame.headroom)), with: .linearGradient(
             Gradient(colors: [lamp.rim.color(0.18 * day), .clear]),
             startPoint: CGPoint(x: L.x > 0 ? W : 0, y: 0), endPoint: CGPoint(x: c, y: 0)))
 

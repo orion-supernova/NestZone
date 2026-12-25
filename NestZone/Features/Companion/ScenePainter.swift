@@ -30,6 +30,11 @@ struct SceneFrame {
     /// What the card lays over the sky, in scene units: the sun and the moon
     /// keep their discs out of it. Nil where nothing is laid over the scene.
     var keepClear: SkyKeepClear?
+    /// Sky above the frame's own top, in scene units. Zero everywhere but the
+    /// window that runs under the status bar, and at zero nothing differs.
+    var headroom = 0.0
+    /// Floor under the 360 units, in scene units (`NestieFraming.footroom`).
+    var footroom: Double = 0
 
     static func dayness(_ hour: Double) -> Double {
         Ink.clamp((cos((hour - 13) / 24 * .pi * 2) + 0.4) / 1.1)
@@ -60,6 +65,19 @@ struct SkyKeepClear: Equatable, Sendable {
         leading = 170 / scale
         trailing = 130 / scale
         bottom = 56 / scale
+    }
+
+    private init(leading: Double, trailing: Double, bottom: Double) {
+        self.leading = leading
+        self.trailing = trailing
+        self.bottom = bottom
+    }
+
+    /// The card's chip and button, or, for a window under the bar, that bar.
+    static func of(scale: Double, headroom: Double, clearTop: Double?) -> SkyKeepClear {
+        let scale = max(scale, 0.001)
+        guard let clearTop else { return SkyKeepClear(scale: scale) }
+        return SkyKeepClear(leading: 170 / scale, trailing: 130 / scale, bottom: max(clearTop - headroom, 0) / scale)
     }
 
     /// Where the sun or moon rides in a card with a chip and a button over its
@@ -133,7 +151,9 @@ struct ScenePainter {
     // MARK: Sky
 
     func sky(_ context: GraphicsContext) {
-        let rect = CGRect(x: 0, y: 0, width: width, height: SceneSpace.height)
+        // Above the old top the gradients hold their first colour, so the
+        // picture inside it is the same to the pixel.
+        let rect = CGRect(x: 0, y: -frame.headroom, width: width, height: SceneSpace.height + frame.headroom + frame.footroom)
         // Day and night are two gradients, crossfaded by the clock.
         context.fill(Path(rect), with: .linearGradient(
             Gradient(colors: [SceneInk.nightSkyTop, SceneInk.nightSkyBottom]),
@@ -213,7 +233,8 @@ struct ScenePainter {
     func gloomWash(_ context: GraphicsContext) {
         let gloom = Ink.clamp((0.5 - frame.mood) / 0.5)
         guard gloom > 0 else { return }
-        context.fill(Path(CGRect(x: 0, y: 0, width: width, height: SceneSpace.height)), with: .color(Ink.color(0x201E30, gloom * 0.5)))
+        context.fill(Path(CGRect(x: 0, y: -frame.headroom, width: width, height: SceneSpace.height + frame.headroom + frame.footroom)),
+                     with: .color(Ink.color(0x201E30, gloom * 0.5)))
     }
 
     private var isDaytime: Bool { frame.hour >= 6 && frame.hour < 20 }
@@ -855,9 +876,10 @@ struct ScenePainter {
         for i in 0..<46 {
             let x0 = r.next(), y0 = r.next(), speed = r.between(14, 34), size = r.between(1, 2.4), sway = r.between(4, 14), phase = r.next() * 6
             let fall: Double = item == .snowfall ? 1 : item == .confetti ? 1.3 : item == .colourPowder ? -0.4 : 0.6
-            let y = frame.reduceMotion ? y0 * SceneSpace.height
-                : ((y0 * SceneSpace.height + time * speed * fall).truncatingRemainder(dividingBy: SceneSpace.height + 10) + SceneSpace.height + 10)
-                    .truncatingRemainder(dividingBy: SceneSpace.height + 10) - 5
+            let span = SceneSpace.height + frame.headroom
+            let y = frame.reduceMotion ? y0 * span - frame.headroom
+                : ((y0 * span + time * speed * fall).truncatingRemainder(dividingBy: span + 10) + span + 10)
+                    .truncatingRemainder(dividingBy: span + 10) - 5 - frame.headroom
             let x = x0 * width + (frame.reduceMotion ? 0 : sin(time * 0.8 + phase) * sway * (item == .petals ? 1.5 : 1))
             var c = context
             c.translateBy(x: x, y: y)

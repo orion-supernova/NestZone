@@ -29,27 +29,31 @@ public struct NotesView: View {
 
     public var body: some View {
         ScrollView {
-            if store.isLoading {
-                grid { SkeletonList(rows: 6, height: 120) }
-            } else if store.visibleNotes.isEmpty {
-                if store.searchText.isEmpty {
-                    EmptyStateView(
-                        title: L10n.notesEmptyStateTitle,
-                        message: L10n.notesEmptyStateSubtitle,
-                        symbol: "note.text",
-                        action: .init(title: L10n.notesAddFirst) { store.send(.composeTapped) }
-                    )
-                    .padding(.top, 60)
+            VStack(spacing: 0) {
+                NotesSceneryRow(store: store)
+
+                if store.isLoading {
+                    grid { SkeletonList(rows: 6, height: 120) }
+                } else if store.visibleNotes.isEmpty {
+                    if store.searchText.isEmpty {
+                        EmptyStateView(
+                            title: L10n.notesEmptyStateTitle,
+                            message: L10n.notesEmptyStateSubtitle,
+                            symbol: "note.text",
+                            action: .init(title: L10n.notesAddFirst) { store.send(.composeTapped) }
+                        )
+                        .padding(.top, 60)
+                    } else {
+                        EmptyStateView(
+                            title: L10n.notesSearchEmptyTitle,
+                            message: L10n.notesSearchEmptyMessage,
+                            symbol: "magnifyingglass"
+                        )
+                        .padding(.top, 60)
+                    }
                 } else {
-                    EmptyStateView(
-                        title: L10n.notesSearchEmptyTitle,
-                        message: L10n.notesSearchEmptyMessage,
-                        symbol: "magnifyingglass"
-                    )
-                    .padding(.top, 60)
+                    notesGrid
                 }
-            } else {
-                notesGrid
             }
         }
         .background(Backdrop(tint: theme.accent))
@@ -59,7 +63,7 @@ public struct NotesView: View {
             ToolbarItem(placement: .topBarLeading) { HouseStatsButton() }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { store.send(.composeTapped) } label: {
-                    Image(systemName: "square.and.pencil")
+                    Image(systemName: "square.and.pencil").barAddInk()
                 }
                 .accessibilityLabel(Text(L10n.notesComposeTitle))
             }
@@ -130,6 +134,32 @@ public struct NotesView: View {
             .padding(.bottom, Metrics.scrollBottomInset)
         }
         .animation(Motion.spring, value: store.visibleNotes)
+    }
+}
+
+/// The corkboard, with what the house has pinned.
+private struct NotesSceneryRow: View {
+    let store: StoreOf<NotesFeature>
+    @LivePlace private var place
+
+    var body: some View {
+        // Nothing at all in the plain look, not an empty row.
+        if place != nil {
+            PlaceScenery(CorkScenery.self, model: model)
+                .padding(.bottom, Metrics.stackSpacing)
+        }
+    }
+
+    private var model: CorkScenery.Model {
+        let pinned = store.notes
+            .filter(\.isPinned)
+            .sorted { Timestamp.newestFirst($0.created, $1.created) }
+        return CorkScenery.Model(
+            slips: pinned.prefix(CorkScenery.Model.capacity).map {
+                .init(seed: HomePaper.seed($0.id.rawValue), colour: StickyColor.parse($0.color).rawValue)
+            },
+            isLoaded: !store.isLoading
+        )
     }
 }
 

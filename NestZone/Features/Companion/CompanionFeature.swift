@@ -52,12 +52,40 @@ public struct CompanionFeature: Sendable {
         public var completions: [Completion] = []
         /// Bumped when a chore lands, so the scene can send a drop flying.
         public var choreTick = 0
-        /// Bumped when this phone cares for it.
+        /// Bumped when this phone cares for it with the first act: water or food.
         public var careTick = 0
+        /// The last of the other two acts (light, play, a stroke), for the
+        /// scene to answer; counted so the same act twice answers twice.
+        public var reaction: Reaction?
+
+        // MARK: Around the house
+        /// Nestie's room, over everything.
+        public var isRoomOpen = false
+        /// Whether Today is in front of a person. The room answers for itself.
+        public var isInView = true
+        /// A sheet pulled all the way up hides what is behind it.
+        public var sheetIsFull = false
+        /// Others' doings, turned into moments.
+        var events = HouseEventLog()
+        /// The one being shown.
+        public var arrival: HouseArrival?
+        var arrivalCooling = false
+        /// What happened while this phone was away, said once.
+        public var catchUp: CatchUp?
+        /// Who drops by, and when.
+        public var visits: [NestieVisit] = []
+        /// The last few things done, newest first, for the room.
+        public var recent: [HouseEvent] = []
+        /// The household, for the faces and names on what it did.
+        public var people: [User] = []
+        @Shared(.blockedPeople) var blockedPeople: [BlockedPerson]
+        @Shared(.nestieLastLooked) var lastLooked: String
         /// The finished chores seen so far, so a new one can be told from the
         /// first delivery of the list.
         var seen: Set<Completion> = []
         var hasLoaded = false
+        /// "While you were out" has been worked out, once per opening.
+        var hasLookedBack = false
         /// This phone's region: the house's own wins once it has one
         /// (`placeRegion`), and it is what a phone offers when the house has none.
         public var region: String?
@@ -103,7 +131,27 @@ public struct CompanionFeature: Sendable {
         /// Whether a sheet, the purchase card, the store or an alert of this
         /// feature is up (or about to be): what a notification tap has to clear.
         public var isCovering: Bool {
-            sheet != nil || pendingSheet != nil || card != nil || storeOpen || alert != nil
+            sheet != nil || pendingSheet != nil || card != nil || storeOpen || alert != nil || isRoomOpen
+        }
+
+        /// Whether a sheet hides the scene behind it. Half up, the lab's usual
+        /// height, it does not, and the scene keeps playing what it changes.
+        public var isSceneCovered: Bool {
+            guard let sheet else { return false }
+            return sheet == .decorate || sheet == .shop || sheet.isMoment || sheetIsFull
+        }
+
+        var careFamily: CareFamily {
+            CareFamily(species: species, isUndecided: isUndecided, stage: stage)
+        }
+
+        func person(_ id: UserID?) -> User? {
+            guard let id else { return nil }
+            return people.first { $0.id == id }
+        }
+
+        var canShowArrival: Bool {
+            (isInView || isRoomOpen) && sheet == nil && card == nil && !storeOpen && moment == nil
         }
 
         /// Closes all of it for a notification tap. Unlike a swipe, closing the
@@ -111,6 +159,7 @@ public struct CompanionFeature: Sendable {
         /// lost", so it is held and plays again after the destination settles.
         public mutating func closeForNavigation() {
             guard isCovering else { return }
+            isRoomOpen = false
             if moment != nil { momentHold = true }
             sheet = nil
             pendingSheet = nil
@@ -215,6 +264,8 @@ public struct CompanionFeature: Sendable {
         /// title need, so they are not redrawn by the points.
         public var hasCompanion = false
         public var species: Species?
+        /// What the house calls it.
+        public var name: String?
         /// The colourway of the one growing; `nil` is the original.
         public var colour: Int?
         /// The species the finale will show, once it is held or can be
@@ -237,6 +288,7 @@ public struct CompanionFeature: Sendable {
         public var southern = false
         public var activeHolidays: [Holiday] = []
         public var holidayToDress: Holiday?
+        var hasHolidayChip: Bool { holidayToDress != nil || !activeHolidays.isEmpty }
         public var visibleLayout = SceneLayout()
         /// The house has not chosen what the one growing is: it is drawn and
         /// called a seed, and `species` is nil (the server's is only the
@@ -268,6 +320,11 @@ public struct CompanionFeature: Sendable {
             var isMoment: Bool { self == .ceremony || self == .welcome }
         }
 
+        public struct Reaction: Equatable, Sendable {
+            public var act: CareAct
+            public var tick: Int
+        }
+
         public struct Payment: Equatable, Sendable {
             public var coins: Coins
             public var id: Int
@@ -281,6 +338,8 @@ public struct CompanionFeature: Sendable {
             public var graduatedAt: Date
             public var paid: Coins?
             public var colour: Int?
+            /// What the house called it.
+            public var name: String?
             /// This graduation finished every free species: the ceremony goes
             /// on to "You've grown them all", in the same cover.
             public var isFinale = false
@@ -404,8 +463,10 @@ public struct CompanionFeature: Sendable {
         /// until the server answers and the push shows it too, and each
         /// carries what putting the screen back needs.
         struct Writes: Equatable, Sendable {
-            /// Today's care, given.
-            var care: Care?
+            /// Care on its way, one entry per act, so each has its own way back.
+            var care: [CareAct: Care] = [:]
+            /// The name being given.
+            var rename: Rename?
             /// Purchases by request id: the coins taken and the thing given.
             var buys: [String: Buy] = [:]
             /// A companion being started.
@@ -420,14 +481,15 @@ public struct CompanionFeature: Sendable {
             var ballots: [String: Ballot] = [:]
 
             var isEmpty: Bool {
-                care == nil && buys.isEmpty && start == nil && graduating == nil && layout == nil && holidays == nil
+                care.isEmpty && rename == nil && buys.isEmpty && start == nil && graduating == nil && layout == nil && holidays == nil
                     && ballots.isEmpty
             }
 
             /// `nil` is an answer taken back.
             struct Ballot: Equatable, Sendable { var answer: Bool? }
 
-            struct Care: Equatable, Sendable { var day: String; var at: Date }
+            struct Care: Equatable, Sendable { var day: String; var at: Date; var userID: UserID? }
+            struct Rename: Equatable, Sendable { var token: Int; var value: String?; var companionID: String? }
             struct Buy: Equatable, Sendable { var item: ShopItem; var coins: Coins }
             struct Start: Equatable, Sendable {
                 var species: Species
@@ -611,12 +673,16 @@ public struct CompanionFeature: Sendable {
             for (species, ballot) in writes.ballots where served.vote?.mine[species] != ballot.answer {
                 house.vote?.answer(species, as: ballot.answer)
             }
-            if let care = writes.care, var current = house.current,
-               served.current?.careDays.contains(care.day) != true {
-                if !current.careDays.contains(care.day) { current.careDays.append(care.day) }
-                current.lastCareAt = care.at
+            for (act, care) in writes.care {
+                guard var current = house.current else { break }
+                if served.current?.careDays.contains(care.day) != true {
+                    if !current.careDays.contains(care.day) { current.careDays.append(care.day) }
+                    current.lastCareAt = care.at
+                }
+                current.mark(act, at: care.at, by: care.userID)
                 house.current = current
             }
+            if let rename = writes.rename, house.current?.id == rename.companionID { house.current?.name = rename.value }
             if let layout = writes.layout { house.layout = layout.value }
             if let holidays = writes.holidays { house.holidays = holidays.value }
         }
@@ -822,6 +888,7 @@ public struct CompanionFeature: Sendable {
             set(\.isOpeningVote, writes.graduating.map { $0.predictsSeed && !$0.noVote } ?? false)
             set(\.vote, house.vote)
             set(\.species, undecided ? nil : current?.species)
+            set(\.name, undecided ? nil : current?.name)
             // The colourway drawn: the Lab can preview another on the real house.
             let colour = undecided ? nil : (labColour ?? current?.colour)
             set(\.colour, colour)
@@ -916,6 +983,20 @@ public struct CompanionFeature: Sendable {
         /// The finished chores changed.
         case completionsUpdated([Completion])
         case careTapped
+        /// Any of the three: by hand in the room, or in one tap.
+        case care(CareAct)
+        /// The house's name for the one growing; empty takes it off.
+        case renameSubmitted(String, companionID: String?)
+        case roomOpened
+        case roomClosed
+        /// Today went in front of a person, or out of it.
+        case inViewChanged(Bool)
+        case sheetFullChanged(Bool)
+        case arrivalHidden
+        case arrivalDue
+        case catchUpHidden
+        /// The bell's to answer (`MainFeature`).
+        case catchUpTapped
         case chooseTapped
         /// The pause before a sheet that follows a closing presentation is over.
         case presentPending
@@ -1001,7 +1082,8 @@ public struct CompanionFeature: Sendable {
 
         // The server's answers to what was sent.
         case buyAnswered(String, Result<BuyOutcome, AppError>)
-        case careAnswered(Result<Bool, AppError>)
+        case careAnswered(CareAct, Result<Bool, AppError>)
+        case renameAnswered(token: Int, Result<String?, AppError>)
         case startAnswered(Result<StartOutcome, AppError>)
         case graduateAnswered(Result<GraduateOutcome, AppError>)
         /// `nil`: the server took it.
@@ -1016,7 +1098,7 @@ public struct CompanionFeature: Sendable {
         public enum Alert: Equatable {}
     }
 
-    enum CancelID { case served, album, grow, retry, moment, purchases, lab }
+    enum CancelID { case served, album, grow, retry, moment, purchases, lab, arrival }
 
     /// How long a write waits for the server before it is taken as failed.
     static let writeTimeout: Duration = .seconds(15)
@@ -1073,7 +1155,11 @@ public struct CompanionFeature: Sendable {
                 let incoming = Set(completions)
                 // A chore finished a moment ago, by anyone, anywhere in the
                 // app — not the first delivery of a month of Done list.
-                let fresh = incoming.subtracting(state.seen).contains { state.now.timeIntervalSince($0.at) < 180 }
+                // Only this person's own: a housemate's arrives as a moment
+                // (`HouseEventLog`), and each drop must fly once.
+                let fresh = incoming.subtracting(state.seen).contains {
+                    state.now.timeIntervalSince($0.at) < 180 && (state.userID == nil || $0.by == state.userID)
+                }
                 if state.hasLoaded, fresh { state.choreTick += 1 }
                 state.seen = incoming
                 state.hasLoaded = true
@@ -1081,41 +1167,92 @@ public struct CompanionFeature: Sendable {
                 return .none
 
             case .careTapped:
-                guard let current = state.current else { return .none }
-                // The house's real day and the container's clock, not the
-                // Lab's: this is what the server is told.
-                let key = State.dayKey(state.now, offset: state.served.tzOffset)
-                let at = state.now
-                state.careTick += 1
-                // Every tap gets a reaction; the server hears about the first
-                // care of the day, and about a later one a minute on, not
-                // about every tap of a happy burst.
-                let isNew = !current.careDays.contains(key)
-                let isStale = current.lastCareAt.map { at.timeIntervalSince($0) > 60 } ?? true
-                // Caring is coming back: it wakes up whatever the Lab said.
-                state.wakeFromLab()
-                guard isNew || isStale, state.writes.care == nil, state.served.current != nil else { return .none }
-                state.writes.care = State.Writes.Care(day: key, at: at)
-                let homeID = state.homeID
-                return .run { send in
-                    await send(.careAnswered(await attempt { try await companionClient.care(homeID) }))
-                }
+                return care(.nourish, state: &state)
 
-            case let .careAnswered(result):
+            case let .care(act):
+                return care(act, state: &state)
+
+            case let .careAnswered(act, result):
                 // A care that did not reach the house is not worth an alert
                 // over a water drop: the entry comes off and the button asks
                 // again. One that did is folded in, so the check stays.
-                if let care = state.writes.care {
+                if let care = state.writes.care[act] {
                     if case .success = result, var current = state.served.current {
                         if !current.careDays.contains(care.day) { current.careDays.insert(care.day, at: 0) }
                         current.lastCareAt = care.at
+                        current.mark(act, at: care.at, by: care.userID)
                         state.served.current = current
                     }
-                    state.writes.care = nil
+                    state.writes.care[act] = nil
                 }
                 if case let .failure(error) = result {
                     Self.log.error("companion:care failed: \(error.diagnostic, privacy: .public)")
                 }
+                return .none
+
+            case let .renameSubmitted(typed, companionID):
+                // The field was open for this one: if another has taken its
+                // place since, the name is not for the new one.
+                guard let current = state.served.current, current.id == companionID, !state.isUndecided else { return .none }
+                // The server's own limits (one line, 24 characters), so a long
+                // paste is cut here and not refused there.
+                let line = typed.split(whereSeparator: \.isNewline).joined(separator: " ")
+                let name = String(line.trimmingCharacters(in: .whitespaces).prefix(24))
+                guard name != (state.current?.name ?? "") else { return .none }
+                state.writeToken += 1
+                let token = state.writeToken
+                state.writes.rename = State.Writes.Rename(token: token, value: name.isEmpty ? nil : name, companionID: companionID)
+                let homeID = state.homeID
+                return .run { send in
+                    await send(.renameAnswered(token: token, await attempt { try await companionClient.rename(homeID, name, companionID) }))
+                }
+
+            case let .renameAnswered(token, result):
+                guard let rename = state.writes.rename, rename.token == token else { return .none }
+                state.writes.rename = nil
+                switch result {
+                case let .success(name):
+                    if state.served.current?.id == rename.companionID { state.served.current?.name = name }
+                    return .none
+                case let .failure(error):
+                    return failed(error, "companion:rename", state: &state)
+                }
+
+            case .roomOpened:
+                state.isRoomOpen = true
+                // A ceremony waiting out its pause waits for the room too.
+                state.momentScheduled = false
+                return .none
+
+            case .roomClosed:
+                state.isRoomOpen = false
+                state.momentScheduled = false
+                return .none
+
+            case let .inViewChanged(isInView):
+                state.isInView = isInView
+                if isInView { noteLooked(&state) }
+                return .none
+
+            case let .sheetFullChanged(isFull):
+                state.sheetIsFull = isFull
+                return .none
+
+            case .arrivalHidden:
+                state.arrival = nil
+                state.arrivalCooling = true
+                return .run { send in
+                    try await clock.sleep(for: .seconds(HouseEventLog.gap - 4))
+                    await send(.arrivalDue)
+                }
+                .cancellable(id: CancelID.arrival, cancelInFlight: true)
+
+            case .arrivalDue:
+                state.arrivalCooling = false
+                return .none
+
+            case .catchUpHidden, .catchUpTapped:
+                state.catchUp = nil
                 return .none
 
             case .chooseTapped:
@@ -1509,7 +1646,8 @@ public struct CompanionFeature: Sendable {
 
             case .momentReady:
                 state.momentScheduled = false
-                guard state.moment != nil, state.sheet == nil, state.placeOnOpen == nil, state.pendingSheet == nil else {
+                guard state.moment != nil, state.sheet == nil, state.placeOnOpen == nil, state.pendingSheet == nil,
+                      state.isInView || state.isRoomOpen else {
                     return .none
                 }
                 state.sheet = .ceremony
@@ -1690,22 +1828,33 @@ public struct CompanionFeature: Sendable {
         // never over one that is about to open.
         Reduce { state, _ in
             state.refresh()
+            var arriving: Effect<Action> = .none
+            if state.arrival == nil, !state.arrivalCooling, state.events.hasPending, state.canShowArrival,
+               let next = state.events.pop(now: currentDate) {
+                state.arrival = next
+                if next.kind == .chore { state.choreTick += 1 }
+                arriving = .run { send in
+                    try await clock.sleep(for: .seconds(4))
+                    await send(.arrivalHidden)
+                }
+                .cancellable(id: CancelID.arrival, cancelInFlight: true)
+            }
             guard state.moment != nil, !state.momentHold, state.sheet == nil,
-                  state.placeOnOpen == nil, state.pendingSheet == nil else {
+                  state.placeOnOpen == nil, state.pendingSheet == nil, state.isInView || state.isRoomOpen else {
                 // Something is open or about to be: a pause that is running
                 // is dropped, so every close starts a fresh one and a stale
                 // timer cannot fire into a sheet that is still closing.
-                guard state.momentScheduled else { return .none }
+                guard state.momentScheduled else { return arriving }
                 state.momentScheduled = false
-                return .cancel(id: CancelID.moment)
+                return .merge(arriving, .cancel(id: CancelID.moment))
             }
-            guard !state.momentScheduled else { return .none }
+            guard !state.momentScheduled else { return arriving }
             state.momentScheduled = true
-            return .run { send in
+            return .merge(arriving, .run { send in
                 try await clock.sleep(for: .milliseconds(450))
                 await send(.momentReady)
             }
-            .cancellable(id: CancelID.moment, cancelInFlight: true)
+            .cancellable(id: CancelID.moment, cancelInFlight: true))
         }
     }
 
@@ -1714,6 +1863,59 @@ public struct CompanionFeature: Sendable {
     /// A new delivery of the house. Assigns only what changed, so a delivery
     /// that moved the jar does not redraw the scene, and one that moved the
     /// mood does not redraw the jar.
+    /// Care, one of three ways. Every tap gets a reaction; the server hears
+    /// about the first care of the day, and about a later one of the same act a
+    /// minute on, not about every tap of a happy burst.
+    private func care(_ act: CareAct, state: inout State) -> Effect<Action> {
+        guard let current = state.current else { return .none }
+        // The house's real day and the container's clock, not the
+        // Lab's: this is what the server is told.
+        let key = State.dayKey(state.now, offset: state.served.tzOffset)
+        let at = state.now
+        if act == .nourish {
+            state.careTick += 1
+        } else {
+            state.reaction = State.Reaction(act: act, tick: (state.reaction?.tick ?? 0) + 1)
+        }
+        let isNew = !current.careDays.contains(key)
+        // A server from before the acts names none: then any recent care counts.
+        let last = current.acts?.isEmpty == false
+            ? current.acts?.first { $0.act == act && (state.userID == nil || $0.userID == state.userID) }?.at
+            : current.lastCareAt
+        let isStale = last.map { at.timeIntervalSince($0) > 60 } ?? true
+        // Caring is coming back: it wakes up whatever the Lab said.
+        state.wakeFromLab()
+        guard isNew || isStale, state.writes.care[act] == nil, state.served.current != nil else { return .none }
+        state.writes.care[act] = State.Writes.Care(day: key, at: at, userID: state.userID)
+        let homeID = state.homeID
+        return .run { send in
+            await send(.careAnswered(act, await attempt { try await companionClient.care(homeID, act) }))
+        }
+    }
+
+    /// Others' rows become moments, and the first delivery says once what
+    /// happened while this phone was away. Without knowing who is looking, a
+    /// person's own tap would come back as a housemate's, so nothing is done.
+    private func takeUp(_ rows: [HouseEvent], state: inout State) {
+        guard let me = state.userID else { return }
+        let blocked = Set(state.blockedPeople.map(\.id))
+        if !state.hasLookedBack {
+            state.hasLookedBack = true
+            if state.memberCount > 1, let since = LastLooked.read(state.lastLooked, home: state.homeID) {
+                state.catchUp = HouseEventLog.catchUp(rows, since: since, me: me, blocked: blocked)
+            }
+        }
+        state.events.take(rows, now: currentDate, me: me, blocked: blocked)
+        if state.isInView || state.isRoomOpen { noteLooked(&state) }
+    }
+
+    private func noteLooked(_ state: inout State) {
+        // A pretend house's looking says nothing about the real one.
+        guard !state.isPretend, state.userID != nil, state.hasLookedBack else { return }
+        let next = LastLooked.write(currentDate, home: state.homeID, into: state.lastLooked)
+        if next != state.lastLooked { state.$lastLooked.withLock { $0 = next } }
+    }
+
     /// Sparkles that just landed: said in the store, and, when they are enough
     /// for what sent the house there, a moment later back to the card.
     /// `isInJar` is whether the jar already shows them (the Lab's preview
@@ -1765,6 +1967,13 @@ public struct CompanionFeature: Sendable {
         if before != house { state.served = house }
         if state.activity != served.activity { state.activity = served.activity }
         if state.jarFeed != served.jarFeed { state.jarFeed = served.jarFeed }
+        if state.visits != served.visits { state.visits = served.visits }
+        let blocked = Set(state.blockedPeople.map(\.id))
+        let recent = HouseEventLog.daily(served.events
+            .filter { $0.kind != .other && !($0.by.map(blocked.contains) ?? false) }
+            .sorted { $0.at > $1.at }, calendar: .current, limit: 5)
+        if state.recent != recent { state.recent = recent }
+        takeUp(served.events, state: &state)
         let shown = state.served
         state.writes.settle(against: shown, now: state.now)
         takeUpMissed(served.missed, state: &state)
@@ -1918,11 +2127,12 @@ public struct CompanionFeature: Sendable {
         if missed.finale {
             var who = Companion(species: species, seed: missed.seed, startedAt: missed.startedAt)
             who.colour = missed.colour
+            who.name = missed.name
             moment = Self.finaleMoment(of: who, served: state.served, at: missed.graduatedAt, paid: coins, only: false)
         } else {
             moment = State.Moment(
                 species: species, seed: missed.seed, startedAt: missed.startedAt, graduatedAt: missed.graduatedAt,
-                paid: coins, colour: missed.colour
+                paid: coins, colour: missed.colour, name: missed.name
             )
         }
         moment.missedID = missed.id
@@ -1948,7 +2158,8 @@ public struct CompanionFeature: Sendable {
         var grown = served.grown
         grown.insert(who.species)
         var moment = State.Moment(
-            species: who.species, seed: who.seed, startedAt: who.startedAt, graduatedAt: now, paid: paid, colour: who.colour
+            species: who.species, seed: who.seed, startedAt: who.startedAt, graduatedAt: now, paid: paid, colour: who.colour,
+            name: who.name
         )
         moment.isFinale = true
         moment.isFinaleOnly = only
@@ -2030,7 +2241,7 @@ public struct CompanionFeature: Sendable {
                     } else {
                         state.moment = State.Moment(
                             species: graduated.species, seed: previous.seed, startedAt: previous.startedAt,
-                            graduatedAt: state.now, paid: graduated.paid, colour: previous.colour
+                            graduatedAt: state.now, paid: graduated.paid, colour: previous.colour, name: previous.name
                         )
                     }
                 }
@@ -2275,6 +2486,16 @@ extension AppError {
         case .offline, .server, .unknown: true
         case .notAuthenticated, .decoding, .validation, .noHomeSelected, .cancelled, .proRequired, .refused: false
         }
+    }
+}
+
+extension Companion {
+    /// The last time an act was done: one mark per act.
+    mutating func mark(_ act: CareAct, at: Date, by userID: UserID?) {
+        var marks = acts ?? []
+        marks.removeAll { $0.act == act }
+        marks.append(CareMark(act: act, at: at, userID: userID))
+        acts = marks
     }
 }
 

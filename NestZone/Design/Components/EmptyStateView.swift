@@ -23,6 +23,8 @@ public struct EmptyStateView: View {
     }
 
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @LivePlace private var place
 
     /// - Parameter isCompact: for an empty state sitting *inside* a scrolling
     ///   screen rather than owning it. `ContentUnavailableView` expands to fill
@@ -47,9 +49,13 @@ public struct EmptyStateView: View {
             Label {
                 Text(title)
             } icon: {
-                Image(systemName: symbol)
-                    .foregroundStyle(.accentText)
-                    .bounces()
+                if let picture {
+                    EmptyPictureView(picture: picture, isCompact: isCompact)
+                } else {
+                    Image(systemName: symbol)
+                        .foregroundStyle(.accentText)
+                        .bounces()
+                }
             }
         } description: {
             if let message { Text(message) }
@@ -62,5 +68,57 @@ public struct EmptyStateView: View {
         }
         .frame(maxHeight: isCompact ? 220 : .infinity)
         .transition(.opacity.combined(with: .scale(scale: 0.97)))
+    }
+
+    /// The paper picture a place has for "nothing here yet". "Nothing found"
+    /// keeps its glyph, which says what happened, and large text keeps the
+    /// room for words.
+    private var picture: EmptyPicture? {
+        guard let place, !typeSize.isAccessibilitySize,
+              symbol != "magnifyingglass", !symbol.hasPrefix("line.3.horizontal.decrease")
+        else { return nil }
+        return switch place {
+        case .today: .cup
+        case .tasks: .basket
+        case .shopping: .bag
+        case .calendar: .calendar
+        case .meals: .pot
+        case .movies: .popcorn
+        case .money: .envelope
+        case .problems: .toolbox
+        case .notes: .note
+        case .messages: .plane
+        }
+    }
+}
+
+/// An `EmptyPicture`, moving only while somebody can see it, on the same terms
+/// as `PlaceScenery`.
+private struct EmptyPictureView: View {
+    let picture: EmptyPicture
+    let isCompact: Bool
+
+    @LivePhase private var phase
+    @Environment(\.rootOnStage) private var rootOnStage
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isVisible = true
+
+    var body: some View {
+        let isDark = scheme == .dark
+        let isPaused = reduceMotion || !isVisible || !$phase.isLive || !rootOnStage || scenePhase != .active
+        let interval = EffectsBudget.interval(fps: EffectsBudget.shared.saver ? 15 : 30)
+        let scale = isCompact ? 0.8 : 1.1
+        TimelineView(.animation(minimumInterval: interval, paused: isPaused)) { timeline in
+            let time = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 86_400)
+            Canvas(rendersAsynchronously: true) { context, size in
+                context.scaleBy(x: size.width / EmptyPicture.size.width, y: size.width / EmptyPicture.size.width)
+                picture.draw(context, time: time, isDark: isDark)
+            }
+        }
+        .frame(width: EmptyPicture.size.width * scale, height: EmptyPicture.size.height * scale)
+        .onScrollVisibilityChange(threshold: 0.05) { isVisible = $0 }
+        .accessibilityHidden(true)
     }
 }

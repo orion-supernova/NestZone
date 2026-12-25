@@ -16,6 +16,7 @@ public struct CalendarView: View {
     /// they are done.
     @Shared(.calendarSyncActive) private var syncActive
     @Shared(.pro) private var pro: ProStatus
+    @LivePlace private var place
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var daySelection
@@ -42,6 +43,13 @@ public struct CalendarView: View {
     public var body: some View {
         ScrollView {
             LazyVStack(spacing: Metrics.sectionSpacing) {
+                // Asked here, not inside: an empty piece would still be spaced.
+                if place != nil {
+                    Staged(1) {
+                        CalendarSceneryStrip(store: store)
+                            .padding(.bottom, 12 - Metrics.sectionSpacing)
+                    }
+                }
                 if store.state.showsShareNudge { shareNudge }
                 Staged(1) {
                     monthScrubber
@@ -221,7 +229,7 @@ public struct CalendarView: View {
                 plusTool(L10n.calendarPlusAway, "airplane") { store.send(.awayTapped) }
             }
         } label: {
-            Image(systemName: "plus")
+            Image(systemName: "plus").barAddInk()
         }
         .accessibilityLabel(Text(L10n.calendarAddEvent))
     }
@@ -759,7 +767,7 @@ public struct CalendarView: View {
                         // A bar rather than dots: at week resolution the useful
                         // signal is "how much", not "what kind".
                         Capsule()
-                            .fill(isSelected ? Color.white.opacity(0.8) : theme.accent.opacity(0.6))
+                            .fill(isSelected ? theme.onAccent.opacity(0.8) : theme.accent.opacity(0.6))
                             .frame(width: 14, height: 3)
                             .opacity(count > 0 ? 1 : 0)
                     }
@@ -1230,5 +1238,54 @@ private struct PlusSheets: ViewModifier {
             )) { store in
                 AwaySheet(store: store)
             }
+    }
+}
+
+/// Today's sky at the top of the calendar. A view of its own, so that only it
+/// reads the events for the picture.
+private struct CalendarSceneryStrip: View {
+    let store: StoreOf<CalendarFeature>
+
+    /// Today's events as last seen. The screen only holds the month (or week)
+    /// being looked at, and scrubbing away must not take the flags down.
+    @State private var kept: [EventOccurrence] = []
+
+    var body: some View {
+        TimelineView(.everyMinute) { timeline in
+            let now = timeline.date
+            let window = store.state.window
+            // Not while loading: what is held then may be another window's.
+            let covers = !store.isLoading && window.from <= now && now < window.to
+            let today = Self.today(covers ? Array(store.occurrences) : kept, now: now)
+            PlaceScenery(SkyScenery.self, model: SkyScenery.Model(now: now, calendar: .current, events: today.map { item in
+                SkyScenery.Event(
+                    id: item.id.hashValue,
+                    minute: Self.minute(of: item.startsAt.date, on: now),
+                    isAllDay: item.isAllDay,
+                    isPast: !item.isAllDay && item.endsAt.date <= now
+                )
+            }))
+            .onChange(of: covers ? today : nil, initial: true) { _, seen in
+                if let seen { kept = seen }
+            }
+        }
+    }
+
+    /// What touches this day, in the order it starts.
+    private static func today(_ all: [EventOccurrence], now: Date) -> [EventOccurrence] {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: now)
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+        return all
+            .filter { $0.startsAt.date < end && ($0.endsAt.date > start || $0.startsAt.date >= start) }
+            .sorted { $0.startsAt < $1.startsAt }
+    }
+
+    /// Minutes past midnight; something that began before today stands at it.
+    private static func minute(of date: Date, on now: Date) -> Int {
+        let calendar = Calendar.current
+        guard date >= calendar.startOfDay(for: now) else { return 0 }
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 }

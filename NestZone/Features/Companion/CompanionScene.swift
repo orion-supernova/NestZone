@@ -33,6 +33,24 @@ struct CompanionScene: View {
     /// after the finale (`Companion.colour ?? 0`). Not read until the
     /// painters take it.
     var colourway = 0
+    /// Sky (and wall) above the 360 the painters draw, in points, for a window
+    /// that runs up under the status bar. The companion stands where it would
+    /// in a frame that much shorter.
+    var headroom: CGFloat = 0
+    /// Floor below the 360 units, points: the camera's clearance for what
+    /// lies over the foot of the window.
+    var footroom: CGFloat = 0
+    /// How far down from the top the sun and moon must stay, in points: the
+    /// bar and its buttons lie over that much sky. `nil` keeps the card's rule.
+    var clearTop: CGFloat?
+    /// Light, play or a stroke, to answer.
+    var reaction: CompanionFeature.State.Reaction?
+    /// Who is dropping by.
+    var visits: [NestieVisit] = []
+    /// A lean a hand is giving it (a sunbeam dragged about), read once a frame.
+    var hand: HandLean?
+    /// A tap that was not on a visitor.
+    var onTap: (() -> Void)?
 
     /// The companion as it is painted: in the colourway the card was handed, else its own.
     private var painted: Companion {
@@ -71,6 +89,8 @@ struct CompanionScene: View {
     @State private var didSettle = false
     @State private var viewSize = CGSize(width: 360, height: 360)
     @State private var crowns = CrownCache()
+    /// The visitor last tapped, for its little answer.
+    @State private var tappedVisitor: VisitorTap?
 
     /// One tap's water: when it was poured, and a little to one side of the
     /// last, so two pours in a row don't fall as one.
@@ -103,7 +123,7 @@ struct CompanionScene: View {
                     // fiftieth of the mood easing in); the companion is drawn
                     // over it every frame. Its stars do not twinkle: nothing
                     // that moves is behind a backdrop.
-                    SceneryLayer(state: scenery)
+                    SceneryLayer(state: scenery, headroom: headroom, footroom: footroom, clearTop: clearTop)
                         .equatable()
                     Canvas(rendersAsynchronously: true) { context, size in SceneTiming.measure("back") { snapshot.drawBack(context, size: size, at: date, layered: true) } }
                 } else {
@@ -115,6 +135,8 @@ struct CompanionScene: View {
                     if SleepCozy.amount(mood: asleep.mood) > 0.01 {
                         CozyLayer(seed: asleep.seed, mood: asleep.mood, day: asleep.day)
                             .equatable()
+                            .padding(.top, headroom)
+                            .padding(.bottom, footroom)
                     }
                 }
                 if let canopy, companion.species.art == .tree {
@@ -130,6 +152,8 @@ struct CompanionScene: View {
                     }
                     .transformEffect(wind.bend)
                     .scaleEffect(x: 1 - wind.bounce * 0.35, y: 1 + wind.bounce, anchor: SceneSpace.root)
+                    .padding(.top, headroom)
+                    .padding(.bottom, footroom)
                 } else if companion.species.art == .plant, let plan = PlantPlan.of(companion.species, colourway: painted.colourway) {
                     // The same wind and bounce as the tree, over a plant.
                     let wind = snapshot.wind(viewSize, at: date)
@@ -144,6 +168,8 @@ struct CompanionScene: View {
                     }
                     .transformEffect(wind.bend)
                     .scaleEffect(x: 1 - wind.bounce * 0.35, y: 1 + wind.bounce, anchor: SceneSpace.root)
+                    .padding(.top, headroom)
+                    .padding(.bottom, footroom)
                 } else if companion.species.art == .sketch, !companion.species.isPet {
                     // A sketched plant has no crown yet; its lights and
                     // baubles go round the emoji instead.
@@ -151,6 +177,8 @@ struct CompanionScene: View {
                     if !state.decor.isEmpty {
                         DecorLayer(state: state, anchors: snapshot.sketchAnchors(at: date), twinkle: snapshot.twinkle(state, at: date))
                             .equatable()
+                            .padding(.top, headroom)
+                            .padding(.bottom, footroom)
                     }
                 }
                 Canvas(rendersAsynchronously: true) { context, size in SceneTiming.measure("front") { snapshot.drawFront(context, size: size, at: date) } }
@@ -158,7 +186,7 @@ struct CompanionScene: View {
         }
         .contentShape(.rect)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewSize = $0 }
-        .onTapGesture(coordinateSpace: .local) { location in pet(at: location) }
+        .onTapGesture(coordinateSpace: .local) { location in tapped(at: location) }
         .onScrollVisibilityChange(threshold: 0.05) { isVisible = $0 }
         .onAppear(perform: settle)
         .task(id: "\(companion.species.rawValue)-\(painted.colourway)-\(stage)") {
@@ -176,6 +204,9 @@ struct CompanionScene: View {
         .onChange(of: companion.species) { _, _ in canopy = nil; settle() }
         .onChange(of: companion.seed) { _, _ in canopy = nil; settle() }
         .onChange(of: painted.colourway) { _, _ in canopy = nil; settle() }
+        .onChange(of: reaction) { _, new in
+            if let new { react(to: new) }
+        }
         .onChange(of: mood) { old, new in moodChanged(from: old, to: new) }
         .onChange(of: progress) { _, new in
             progressFrom = shownProgress(at: Date())
@@ -205,6 +236,36 @@ struct CompanionScene: View {
                 petSide = -petSide
             }
         }
+    }
+
+    private func react(to reaction: CompanionFeature.State.Reaction) {
+        let now = Date()
+        pettedAt = now
+        petSide = -petSide
+        guard !reduceMotion else { return }
+        let height = companion.species.isPet ? SceneSpace.floor - 120 : SceneSpace.soil - 120
+        bursts.append(Burst(kind: reaction.act == .delight ? .sparkles : .hearts,
+                            x: viewSize.width / 2 / sceneScale, y: height, at: now, seed: UInt32.random(in: 0...UInt32.max)))
+        if reaction.act == .delight, companion.species.isPet { landedAt = now }
+        trim()
+    }
+
+    private var sceneScale: Double { max((viewSize.height - headroom - footroom) / SceneSpace.height, 0.001) }
+
+    /// A visitor under the finger answers for itself; anything else is a pet
+    /// for the companion.
+    private func tapped(at location: CGPoint) {
+        let scale = sceneScale
+        let point = CGPoint(x: location.x / scale, y: (location.y - headroom) / scale)
+        let hour = Double(Calendar.current.component(.hour, from: now))
+        if !compact, let visit = VisitorSpot.hit(
+            point, visits: visits, at: now, width: viewSize.width / scale, dark: SceneFrame.dayness(hour) <= 0.35
+        ) {
+            tappedVisitor = VisitorTap(id: visit.id, from: visit.from, at: Date())
+            return
+        }
+        pet(at: location)
+        onTap?()
     }
 
     /// Thirty frames a second is plenty for swaying leaves; the small one on
@@ -272,7 +333,8 @@ struct CompanionScene: View {
             progressFrom: progressFrom, progressTo: progressTo, progressAt: progressAt,
             revivedAt: revivedAt, revivedFromDozing: revivedFromDozing, stageUpAt: stageUpAt,
             dropAt: dropAt, landedAt: landedAt, pettedAt: pettedAt, pours: pours, petSide: petSide, bursts: bursts,
-            crowns: crowns, hatsOnLayer: true
+            crowns: crowns, hatsOnLayer: true, headroom: headroom, footroom: footroom, clearTop: clearTop,
+            visits: visits, tappedVisitor: tappedVisitor, hand: hand
         )
     }
 
@@ -289,10 +351,10 @@ struct CompanionScene: View {
     /// A tap: hearts where the finger was, and a sway away from it. Kept in
     /// scene units, which is what the canvas draws in.
     private func pet(at location: CGPoint) {
-        let scale = max(viewSize.height / SceneSpace.height, 0.001)
+        let scale = sceneScale
         pettedAt = Date()
         petSide = location.x < viewSize.width / 2 ? -1 : 1
-        bursts.append(Burst(kind: .hearts, x: location.x / scale, y: location.y / scale, at: Date(), seed: 0))
+        bursts.append(Burst(kind: .hearts, x: location.x / scale, y: (location.y - headroom) / scale, at: Date(), seed: 0))
         trim()
     }
 
@@ -327,6 +389,12 @@ struct SceneSnapshot {
     /// Whether a hat on a plant is drawn by the tree's layer, under its wind
     /// (the live scene), and not in front of it (a portrait, one canvas).
     var hatsOnLayer = false
+    var headroom: CGFloat = 0
+    var footroom: CGFloat = 0
+    var clearTop: CGFloat?
+    var visits: [NestieVisit] = []
+    var tappedVisitor: VisitorTap?
+    var hand: HandLean?
 
     /// How long the mood takes to change on screen. Waking up is slower and
     /// overshoots — leaves lifting past where they rest, then settling.
@@ -355,7 +423,7 @@ struct SceneSnapshot {
     }
 
     func moment(_ size: CGSize, at date: Date) -> Moment {
-        let scale = size.height / SceneSpace.height
+        let scale = max(size.height - headroom - footroom, 1) / SceneSpace.height
         let seconds = date.timeIntervalSince(epoch)
         let hour = Double(Calendar.current.component(.hour, from: now)) + Double(Calendar.current.component(.minute, from: now)) / 60
         let revive = revivedAt.map { date.timeIntervalSince($0) }
@@ -369,7 +437,9 @@ struct SceneSnapshot {
             mood: shownMood(at: date), progress: shownProgress(at: date),
             reduceMotion: reduceMotion, bounce: motion.bounce, wobble: motion.wobble,
             layout: compact ? SceneLayout() : layout, southern: southern, domeLift: domeLift,
-            keepClear: compact ? nil : SkyKeepClear(scale: max(scale, 0.001))
+            keepClear: compact ? nil : SkyKeepClear.of(scale: scale, headroom: headroom, clearTop: clearTop.map(Double.init)),
+            headroom: headroom / max(scale, 0.001),
+            footroom: footroom / max(scale, 0.001)
         )
         return Moment(frame: frame, scale: scale, width: size.width / scale, seconds: seconds, revive: revive)
     }
@@ -449,7 +519,8 @@ struct SceneSnapshot {
         let t = moment.seconds, droop = Ink.smooth((0.66 - moment.frame.mood) / 0.56)
         let gust = max(0, (sin(t * 0.7) + 0.5 * sin(t * 1.9 + 1) + 0.8 * sin(t * 0.23 + 2)) / 2.3)
         let lean = strength * (sin(t * 1.25) * 0.025 + gust * 0.045) * (1 - 0.5 * droop) + motion.wobble * 0.4
-        return Wind(root: CGPoint(x: size.width / 2, y: SceneSpace.soil * moment.scale), lean: lean, bounce: motion.bounce)
+        return Wind(root: CGPoint(x: size.width / 2, y: SceneSpace.soil * moment.scale),
+                    lean: lean + (hand?.lean(at: date) ?? 0), bounce: motion.bounce)
     }
 
     /// Where decorations hang on the crown as it stands.
@@ -491,10 +562,12 @@ struct SceneSnapshot {
         let frame = moment.frame, center = moment.center
         let painter = ScenePainter(frame: frame, width: moment.width, seed: companion.seed)
         var c = context
+        c.translateBy(x: 0, y: headroom)
         c.scaleBy(x: moment.scale, y: moment.scale)
         if !layered {
             painter.sky(c)
             painter.backdrop(c)
+            painter.foot(c)
         }
         if layered { painter.shootingStar(c) }
         painter.above(c)
@@ -609,6 +682,7 @@ struct SceneSnapshot {
         let painter = ScenePainter(frame: frame, width: moment.width, seed: companion.seed)
         let crown = crown(moment)
         var c = context
+        c.translateBy(x: 0, y: headroom)
         c.scaleBy(x: moment.scale, y: moment.scale)
         painter.floor(c)
         painter.fireflies(c)
@@ -637,6 +711,7 @@ struct SceneSnapshot {
             if frame.mood < 0.2, moment.revive == nil, stage > 1 { painter.zees(c, x: crown.maxX - 4, y: crown.minY + 26) }
         }
 
+        if !compact, !visits.isEmpty { painter.visitors(c, visits, now: now, at: date, since: epoch, tapped: tappedVisitor) }
         flights(c, at: date, center: center, width: moment.width)
         waking(c, at: date, revive: moment.revive, center: center)
         stageUp(c, at: date, crown: crown)
@@ -974,21 +1049,29 @@ struct SceneryState: Equatable, Sendable {
 /// brightening a fiftieth), and between those the same picture is reused.
 struct SceneryLayer: View, Equatable {
     let state: SceneryState
+    var headroom: CGFloat = 0
+    var footroom: CGFloat = 0
+    var clearTop: CGFloat?
 
     var body: some View {
         Canvas { context, size in
             SceneTiming.measure("scenery") {
-                let scale = size.height / SceneSpace.height
+                let scale = max(size.height - headroom - footroom, 1) / SceneSpace.height
                 var c = context
+                c.translateBy(x: 0, y: headroom)
                 c.scaleBy(x: scale, y: scale)
                 var layout = SceneLayout()
                 layout.sky = state.item.rawValue
                 let frame = SceneFrame(time: 0, day: SceneFrame.dayness(state.hour), hour: state.hour, mood: state.mood, progress: 1,
-                                       reduceMotion: true, layout: layout, southern: false)
+                                       reduceMotion: true, layout: layout, southern: false,
+                                       keepClear: clearTop.map { SkyKeepClear.of(scale: scale, headroom: headroom, clearTop: $0) },
+                                       headroom: headroom / max(scale, 0.001),
+                                       footroom: footroom / max(scale, 0.001))
                 let painter = ScenePainter(frame: frame, width: size.width / scale, seed: state.seed)
                 painter.sky(c)
                 painter.backdrop(c)
                 painter.gloomWash(c)
+                painter.foot(c)
             }
         }
         .drawingGroup(opaque: true)

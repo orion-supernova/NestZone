@@ -274,6 +274,7 @@ extension CompanionFeature.State {
         var fresh = CompanionFeature.State(homeID: homeID, now: now, region: region)
         fresh.userID = userID
         fresh.memberCount = memberCount
+        fresh.people = people
         fresh.birthdays = birthdays
         fresh.completions = completions
         fresh.seen = seen
@@ -293,6 +294,8 @@ extension CompanionFeature.State {
             fresh.retry = retry
             fresh.startAttempt = startAttempt
         }
+        fresh.isRoomOpen = isRoomOpen
+        fresh.isInView = isInView
         // The switch is in the Lab, and the Lab stays open.
         fresh.sheet = sheet == .lab ? .lab : nil
         self = fresh

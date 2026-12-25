@@ -12,6 +12,7 @@ public struct FinanceView: View {
 
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @LivePlace private var place
     @Namespace private var glass
     /// The row with its delete button showing, if any. Held here rather than in
     /// each row so opening one closes the last, as the system list does.
@@ -43,6 +44,13 @@ public struct FinanceView: View {
     public var body: some View {
         ScrollView {
             LazyVStack(spacing: Metrics.sectionSpacing) {
+                if place != nil {
+                    Staged(1) {
+                        MoneySceneryStrip(store: store)
+                            .padding(.bottom, 12 - Metrics.sectionSpacing)
+                    }
+                }
+
                 Staged(1) {
                     monthScrubber
                     if store.hasSeveralCurrencies {
@@ -91,7 +99,8 @@ public struct FinanceView: View {
         #endif
         .background(Backdrop(tint: theme.accent))
         .scrollDismissesKeyboard(.interactively)
-        .scrollEdgeEffectStyle(.hard, for: .top)
+        // A hard edge would draw a band across the scenery's field.
+        .scrollEdgeEffectStyle(place == nil ? .hard : .soft, for: .top)
         .navigationTitle(Text(L10n.managementModuleFinanceTitle))
         .navigationBarTitleDisplayMode(.inline)
         .segmentToolbar {
@@ -259,7 +268,7 @@ public struct FinanceView: View {
             }
 
         } label: {
-            Image(systemName: "plus")
+            Image(systemName: "plus").barAddInk()
         }
         .accessibilityLabel(Text(L10n.commonAdd))
     }
@@ -440,8 +449,7 @@ public struct FinanceView: View {
 
     private var overviewSkeleton: some View {
         VStack(spacing: Metrics.sectionSpacing) {
-            RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-                .fill(.quaternary)
+            SkeletonBlock(cornerRadius: Metrics.cardRadius)
                 .frame(height: 168)
             SkeletonList(rows: 3, height: 96)
         }
@@ -2102,5 +2110,43 @@ private struct MoneyExtraSheets: ViewModifier {
                     PaymentRequestSheet(requestID: id, me: store.currentUserID)
                 }
             }
+    }
+}
+
+/// The shelf of bills at the top of Money. A view of its own, so that only it
+/// is redrawn for a change in what the picture says.
+private struct MoneySceneryStrip: View {
+    let store: StoreOf<FinanceFeature>
+
+    /// Bills paid from this screen. A one-off bill leaves the list once paid,
+    /// so this is all that says its envelope was paid and not deleted.
+    @State private var paidHere: Set<BillID> = []
+
+    var body: some View {
+        PlaceScenery(BillShelfScenery.self, model: model)
+            .onChange(of: store.paying) { old, paying in
+                paidHere.formUnion(paying)
+                // Still listed: either the payment failed, or it recurs and
+                // its own `lastPaidAt` says it was paid.
+                for id in old.subtracting(paying) where store.bills[id: id] != nil {
+                    paidHere.remove(id)
+                }
+            }
+    }
+
+    private var model: BillShelfScenery.Model {
+        let now = Date()
+        let envelopes = store.state.billsNeedingAttention.prefix(4).map { bill in
+            BillShelfScenery.Envelope(
+                id: [bill.id.hashValue, bill.dueDate.hashValue].hashValue,
+                bill: bill.id.hashValue,
+                isOverdue: bill.urgency(now: now) == .overdue
+            )
+        }
+        let lately = store.bills.filter { bill in
+            bill.lastPaidAt.map { now.timeIntervalSince($0.date) < 3600 } ?? false
+        }
+        let paid = paidHere.union(store.paying).union(lately.map(\.id))
+        return BillShelfScenery.Model(envelopes: envelopes, paid: Set(paid.map(\.hashValue)))
     }
 }

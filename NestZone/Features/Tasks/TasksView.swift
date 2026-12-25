@@ -29,6 +29,8 @@ public struct TasksView: View {
     /// Recipes went the same way for the same reason.
     public var body: some View {
         List {
+            TasksSceneryRow(store: store)
+
             InnerSwitch(
                 options: Array(TasksFeature.State.Filter.allCases),
                 selected: store.filter,
@@ -71,7 +73,7 @@ public struct TasksView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { store.send(.composeTapped) } label: {
-                    Image(systemName: "plus")
+                    Image(systemName: "plus").barAddInk()
                 }
                 .accessibilityLabel(Text(L10n.tasksComposeTitle))
             }
@@ -477,5 +479,41 @@ struct ComposeTaskSheet: View {
             }
         }
         .presentationDetents([.large])
+    }
+}
+
+/// The washing line, from the chores this screen already holds. Its own view,
+/// so only a change to them redraws the picture.
+private struct TasksSceneryRow: View {
+    let store: StoreOf<TasksFeature>
+    @LivePlace private var place
+
+    var body: some View {
+        // Nothing at all in the plain look, not an empty row.
+        if place != nil {
+            PlaceScenery(LaundryScenery.self, model: model)
+                .padding(.bottom, Metrics.stackSpacing)
+                .sceneryRow()
+        }
+    }
+
+    /// One garment for every open chore that is late or due today, the
+    /// longest waiting first.
+    private var model: LaundryScenery.Model {
+        let due = store.tasks
+            .compactMap { task -> (id: TaskID, date: Date, isLate: Bool)? in
+                guard !task.isCompleted, !store.hidden.contains(task.id),
+                      let date = task.dueDate?.date,
+                      task.isOverdue || Calendar.current.isDateInToday(date)
+                else { return nil }
+                return (task.id, date, task.isOverdue)
+            }
+            .sorted { $0.date != $1.date ? $0.date < $1.date : $0.id.rawValue < $1.id.rawValue }
+        return LaundryScenery.Model(
+            garments: due.prefix(LaundryScenery.Model.capacity).map {
+                .init(seed: HomePaper.seed($0.id.rawValue), isLate: $0.isLate)
+            },
+            isLoaded: !store.isLoading
+        )
     }
 }

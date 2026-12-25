@@ -86,8 +86,7 @@ public struct SkeletonList: View {
     public var body: some View {
         VStack(spacing: Metrics.stackSpacing) {
             ForEach(0..<rows, id: \.self) { index in
-                RoundedRectangle(cornerRadius: Metrics.tightRadius, style: .continuous)
-                    .fill(.quaternary)
+                SkeletonBlock(cornerRadius: Metrics.tightRadius)
                     .frame(height: height)
                     .opacity(1 - Double(index) * 0.13)
             }

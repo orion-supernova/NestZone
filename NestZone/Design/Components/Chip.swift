@@ -55,10 +55,7 @@ public struct Chip: View {
                     Capsule().fill(theme.accentFill)
                 }
             }
-            .glassEffect(
-                isSelected ? .identity : .regular.interactive(),
-                in: .capsule
-            )
+            .modifier(ChipSurface(isSelected: isSelected))
             // An unselected chip draws no background, so without a content
             // shape only the label glyphs are tappable.
             .contentShape(.capsule)
@@ -72,6 +69,21 @@ public struct Chip: View {
         .animation(Motion.spring, value: isSelected)
         .sensoryFeedback(.selection, trigger: taps)
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
+    }
+}
+
+/// An unselected chip: glass over a wash, paper on a place's ground.
+private struct ChipSurface: ViewModifier {
+    let isSelected: Bool
+    @LivePlace private var place
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if place != nil {
+            content.background { if !isSelected { Capsule().fill(PlacePalette.paper) } }
+        } else {
+            content.glassEffect(isSelected ? .identity : .regular.interactive(), in: .capsule)
+        }
     }
 }
 

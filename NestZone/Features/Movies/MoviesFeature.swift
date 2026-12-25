@@ -10,6 +10,9 @@ public struct MoviesFeature: Sendable {
         public var homeID: HomeID
         public var lists: IdentifiedArrayOf<MovieList> = []
         public var isLoading = true
+        /// The movie night under way, if any: the lamp, the mugs and the popcorn
+        /// at the top. `NowFeature` holds the subscription; this is handed down.
+        public var round: Poll?
         /// The system search in the bar: matches a watchlist's name.
         public var searchText = ""
         @Presents public var destination: Destination.State?

@@ -8,12 +8,14 @@ import SwiftUI
 /// when it has something in it, unless it was set to Always — and a short row
 /// of ways into everything else. No section draws an empty state: "nothing
 /// here" is what the sentence is for.
-public struct HomeView<Companion: View>: View {
+public struct HomeView<Companion: View, Face: View>: View {
     @Bindable var store: StoreOf<HomeFeature>
-    /// The companion, drawn under the sentence — small on a day when something
-    /// is wrong, so the alarm stays the first thing on the screen. Handed in by
-    /// the tab container: Today does not own it.
-    private let companion: (_ compact: Bool) -> Companion
+    /// Nestie's window across the top of the page, and its still face for the
+    /// bar once that has scrolled away. Handed in by the tab container: Today
+    /// does not own them.
+    private let showsCompanion: Bool
+    private let companion: (_ safeTop: CGFloat, _ headroom: CGFloat) -> Companion
+    private let face: () -> Face
 
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -32,29 +34,146 @@ public struct HomeView<Companion: View>: View {
     /// Taps on a meeting's Join: the person's own, so they tick.
     @State private var joins = 0
     @State private var allClears = 0
+    /// How tall the screen is, and its status bar: the window is a share of it.
+    @State private var screen = ScreenMetrics()
+    /// The window has scrolled up under the bar.
+    @State private var isCollapsed = false
+    @Shared(.nestieSizes) private var sizes: NestieSizes
+    @Shared(.placesInColour) private var inColour: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Whether something was urgent the last time the day was known, so the
+    /// window loads at the height it is about to have.
+    @Shared(.nestieWasUrgent) private var wasUrgent: Bool
+    /// What the window's contents ask for when they don't fit their share.
+    @State private var neededHeight: CGFloat = 0
 
-    public init(store: StoreOf<HomeFeature>, @ViewBuilder companion: @escaping (_ compact: Bool) -> Companion) {
+    public init(
+        store: StoreOf<HomeFeature>,
+        showsCompanion: Bool,
+        @ViewBuilder companion: @escaping (_ safeTop: CGFloat, _ headroom: CGFloat) -> Companion,
+        @ViewBuilder face: @escaping () -> Face
+    ) {
         self.store = store
+        self.showsCompanion = showsCompanion
         self.companion = companion
+        self.face = face
     }
 
+    private var size: NestieSize { sizes[store.homeID] }
+
+    /// `nil` is no window: Nestie is off, and Today opens on its own header.
+    private var stageHeight: CGFloat? {
+        guard showsCompanion else { return nil }
+        return size.height(container: screen.height, urgent: urgent, accessibility: typeSize.isAccessibilitySize)
+            .map { max($0, neededHeight) }
+    }
+
+    private var dayIsKnown: Bool { store.loaded.contains([.tasks, .bills, .issues]) }
+
+    private var urgent: Bool { dayIsKnown ? store.hero != nil : wasUrgent }
+
     public var body: some View {
+        let stage = stageHeight
         ScrollView {
+            VStack(spacing: 0) {
+                if let stage {
+                    window(height: stage)
+                }
+                page(overWindow: stage != nil)
+            }
+        }
+        .onScrollPhaseChange { _, phase in isScrolling = phase.isScrolling }
+        // The window has gone once the page has travelled its height less the
+        // bar's. Measured as distance from rest, so at the top it is never gone,
+        // whatever a half-finished layout says about where things are.
+        .onScrollGeometryChange(for: Bool.self) { [gone = max((stage ?? 0) - screen.top - WaveEdge.depth, 40)] geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top >= gone
+        } action: { _, gone in isCollapsed = gone }
+        .scrollPosition($position)
+        .ignoresSafeArea(edges: stage == nil ? [] : .top)
+        #if DEBUG || MEASURE
+        .task { await flickForever() }
+        #endif
+        .background(Backdrop(tint: theme.accent))
+        .onGeometryChange(for: ScreenMetrics.self) { proxy in
+            ScreenMetrics(
+                height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom,
+                top: proxy.safeAreaInsets.top
+            )
+        } action: { screen = $0 }
+        .onChange(of: dayIsKnown ? store.hero != nil : nil, initial: true) { _, urgent in
+            guard let urgent, urgent != wasUrgent else { return }
+            $wasUrgent.withLock { $0 = urgent }
+        }
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        // Over the window the bar is bare: nothing greys the sky.
+        .scrollEdgeEffectHidden(stage != nil && !isCollapsed, for: .top)
+        .toolbarBackgroundVisibility(stage != nil && !isCollapsed ? .hidden : .automatic, for: .navigationBar)
+        // Its items are drawn for the sky of the hour, not for the appearance.
+        .toolbarColorScheme(stage != nil && !isCollapsed ? ColorScheme.ofSky(at: store.now) : nil, for: .navigationBar)
+        .navigationTitle(Text(L10n.tabBarHome))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if stage != nil {
+                // In the title's place: nothing over the window, the face once
+                // it is gone.
+                ToolbarItem(placement: .principal) {
+                    if isCollapsed {
+                        Button {
+                            withAnimation(reduceMotion ? nil : Motion.spring) { position.scrollTo(edge: .top) }
+                        } label: {
+                            face()
+                                .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+                        }
+                        .accessibilityLabel(Text(L10n.nestieBackToTop))
+                    } else {
+                        Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+                    }
+                }
+            }
+        }
+        .environment(\.place, inColour ? .today : nil)
+        .task { await store.send(.task).finish() }
+        .alert($store.scope(state: \.alert, action: \.alert))
+    }
+
+    /// The window: a fixed height, stretched by a transform when the page is
+    /// pulled down, so its frame never changes while a finger is on it.
+    private func window(height: CGFloat) -> some View {
+        let small = size == .small
+        let headroom = NestieSize.headroom(height: height, container: screen.height, top: screen.top)
+        return companion(screen.top, headroom)
+            .environment(\.isScrolling, isScrolling)
+            .environment(\.stageNeededHeight, $neededHeight)
+            .frame(height: height)
+            .id(small)
+            .transition(.opacity)
+            .animation(Motion.fade, value: small)
+            .visualEffect { [reduceMotion] content, proxy in
+                let pulled = max(proxy.frame(in: .scrollView).minY, 0)
+                return content.scaleEffect(
+                    reduceMotion || proxy.size.height <= 0 ? 1 : 1 + pulled / proxy.size.height, anchor: .bottom
+                )
+            }
+    }
+
+    private func page(overWindow: Bool) -> some View {
             VStack(alignment: .leading, spacing: 22) {
                 if store.user.map({ !$0.hasName }) == true {
                     NameReminderRow { store.send(.delegate(.openEditName)) }
                         .appear(0)
                 }
                 header.appear(0)
-                if store.showsSetup {
+                if store.showsSetup, !overWindow {
                     setupCard.appear(1)
                 }
+                // The urgent thing sits right under the window's edge.
                 if let hero = store.hero {
                     heroCard(hero).appear(1)
                 }
-                companion(false)
-                    .environment(\.isScrolling, isScrolling)
-                    .appear(1)
+                if store.showsSetup, overWindow {
+                    setupCard.appear(1)
+                }
                 ForEach(Array(store.layout.shown.enumerated()), id: \.element) { index, section in
                     self.section(section).appear(index + 2)
                 }
@@ -64,18 +183,18 @@ public struct HomeView<Companion: View>: View {
             .animation(Motion.spring, value: store.hero)
             .padding(.horizontal, Metrics.screenPadding)
             .padding(.bottom, Metrics.scrollBottomInset)
-        }
-        .onScrollPhaseChange { _, phase in isScrolling = phase.isScrolling }
-        .scrollPosition($position)
-        #if DEBUG || MEASURE
-        .task { await flickForever() }
-        #endif
-        .background(Backdrop(tint: theme.accent))
-        .scrollEdgeEffectStyle(.soft, for: .top)
-        .navigationTitle(Text(L10n.tabBarHome))
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await store.send(.task).finish() }
-        .alert($store.scope(state: \.alert, action: \.alert))
+            .padding(.top, overWindow ? WaveEdge.depth : 0)
+            // The page is a sheet of paper laid over the foot of the window.
+            .background(alignment: .top) {
+                if overWindow {
+                    if inColour {
+                        WaveEdge().fill(HousePlace.today.ground)
+                    } else {
+                        WaveEdge().fill(Color(.systemBackground)).frame(height: WaveEdge.depth + 4)
+                    }
+                }
+            }
+            .padding(.top, overWindow ? -WaveEdge.depth : 0)
     }
 
     #if DEBUG || MEASURE
@@ -1086,8 +1205,20 @@ private struct SuggestedDinnerCard: View {
     }
 }
 
-extension HomeView where Companion == EmptyView {
+extension HomeView where Companion == EmptyView, Face == EmptyView {
     public init(store: StoreOf<HomeFeature>) {
-        self.init(store: store) { _ in EmptyView() }
+        self.init(store: store, showsCompanion: false, companion: { _, _ in EmptyView() }, face: { EmptyView() })
     }
+}
+
+/// The screen's height and status bar, as the window's share is worked from.
+private struct ScreenMetrics: Equatable {
+    var height: CGFloat = 844
+    /// Where the navigation bar ends: inside a stack the top safe area is
+    /// the status bar and the bar together.
+    var top: CGFloat = 103
+}
+
+extension SharedKey where Self == AppStorageKey<Bool>.Default {
+    static var nestieWasUrgent: Self { Self[.appStorage("appNestieWasUrgent"), default: false] }
 }

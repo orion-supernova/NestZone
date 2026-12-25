@@ -46,7 +46,7 @@ public struct RecipesView: View {
                             Label { Text(L10n.recipesAddFindOnWeb) } icon: { Image(systemName: "globe") }
                         }
                     } label: {
-                        Image(systemName: "plus")
+                        Image(systemName: "plus").barAddInk()
                     }
                     .accessibilityLabel(Text(L10n.commonAdd))
                 }
@@ -81,6 +81,8 @@ public struct RecipesView: View {
     /// the cards no longer reach for one another. Glass rows, separate shapes.
     private var content: some View {
         List {
+            MealsSceneryRow(store: store)
+
             tonightCard
                 .glassListRow(insets: .init(
                     top: 0,
@@ -273,6 +275,32 @@ extension RecipesFeature.State.OriginFilter {
         case .saved: L10n.recipesFilterSaved
         case .imported: L10n.recipesFilterImported
         }
+    }
+}
+
+/// The hob and the table, saying what tonight is.
+private struct MealsSceneryRow: View {
+    let store: StoreOf<RecipesFeature>
+    @LivePlace private var place
+
+    var body: some View {
+        // Nothing at all in the plain look, not an empty row.
+        if place != nil {
+            PlaceScenery(SupperScenery.self, model: model)
+                .padding(.bottom, Metrics.stackSpacing)
+                .sceneryRow()
+        }
+    }
+
+    private var model: SupperScenery.Model {
+        guard let plan = store.tonight else { return SupperScenery.Model() }
+        let dinner: SupperScenery.Model.Dinner = switch plan.kind {
+        case .cook: .cook
+        case .order: .order
+        case .out: .out
+        }
+        let dish = plan.recipe?.id.rawValue ?? plan.title ?? ""
+        return SupperScenery.Model(dinner: dinner, seed: HomePaper.seed(dish))
     }
 }
 

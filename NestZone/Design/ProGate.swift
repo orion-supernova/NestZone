@@ -121,6 +121,7 @@ enum PlusStyle {
     /// as half full rather than as a fade.
     static func halfWash(_ theme: AppTheme) -> LinearGradient {
         switch theme {
+        case .paper: halfPaper
         case .basic: halfViolet
         case .cyberpunk: halfMagenta
         case .retroWave: halfPink
@@ -132,6 +133,7 @@ enum PlusStyle {
     /// The full tag's fill: the half tag's wash, end to end.
     static func fullWash(_ theme: AppTheme) -> Color {
         switch theme {
+        case .paper: fullPaper
         case .basic: fullViolet
         case .cyberpunk: fullMagenta
         case .retroWave: fullPink
@@ -143,6 +145,7 @@ enum PlusStyle {
     /// The tags' hairline: the accent, soft enough to sit under the ink.
     static func outline(_ theme: AppTheme) -> Color {
         switch theme {
+        case .paper: outlinePaper
         case .basic: outlineViolet
         case .cyberpunk: outlineMagenta
         case .retroWave: outlinePink
@@ -161,17 +164,20 @@ enum PlusStyle {
     }
 
     private static let halfOpacity = 0.6
+    private static let halfPaper = half(Palette.amber.opacity(halfOpacity))
     private static let halfViolet = half(Palette.violet.opacity(halfOpacity))
     private static let halfMagenta = half(Palette.magenta.opacity(halfOpacity))
     private static let halfPink = half(Palette.hotPink.opacity(halfOpacity))
     private static let halfEmerald = half(Palette.emeraldFill.opacity(halfOpacity))
     private static let halfBlue = half(Palette.oceanBlue.opacity(halfOpacity))
+    private static let fullPaper = Palette.amber.opacity(halfOpacity)
     private static let fullViolet = Palette.violet.opacity(halfOpacity)
     private static let fullMagenta = Palette.magenta.opacity(halfOpacity)
     private static let fullPink = Palette.hotPink.opacity(halfOpacity)
     private static let fullEmerald = Palette.emeraldFill.opacity(halfOpacity)
     private static let fullBlue = Palette.oceanBlue.opacity(halfOpacity)
     private static let outlineOpacity = 0.7
+    private static let outlinePaper = Palette.amber.opacity(outlineOpacity)
     private static let outlineViolet = Palette.violet.opacity(outlineOpacity)
     private static let outlineMagenta = Palette.magenta.opacity(outlineOpacity)
     private static let outlinePink = Palette.hotPink.opacity(outlineOpacity)
@@ -188,20 +194,21 @@ struct PlusTag: View {
     /// Tighter padding for the superscript, where the tag is a few points
     /// shorter than a line of `caption2`.
     var padding: EdgeInsets = PlusStyle.tagPadding
+    @Environment(\.fieldInk) private var ink
     @Environment(\.theme) private var theme
 
     var body: some View {
         Text(L10n.plusTag)
             .font(font)
             .tracking(PlusStyle.tagTracking)
-            .foregroundStyle(.accentText)
+            .foregroundStyle(ink.map(AnyShapeStyle.init) ?? AnyShapeStyle(.accentText))
             .lineLimit(1)
             .fixedSize()
             .padding(padding)
             // The same outlined tag as `PlusExtrasMark`, filled end to end:
             // all of it is Plus.
-            .background(PlusStyle.fullWash(theme), in: .capsule)
-            .overlay { Capsule().strokeBorder(PlusStyle.outline(theme), lineWidth: 1) }
+            .background(ink?.opacity(0.18) ?? PlusStyle.fullWash(theme), in: .capsule)
+            .overlay { Capsule().strokeBorder(ink?.opacity(0.55) ?? PlusStyle.outline(theme), lineWidth: 1) }
             .accessibilityLabel(Text(L10n.proName))
     }
 }
@@ -299,6 +306,7 @@ private struct PlusBadgeModifier: ViewModifier {
 /// stays at its size and sits on the baseline like a word.
 struct PlusMark: View {
     let isLocked: Bool
+    @Environment(\.fieldInk) private var ink
     /// The text style of the label this follows.
     var style: Font.TextStyle = .body
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -322,7 +330,7 @@ struct PlusMark: View {
             if isLocked {
                 Image(systemName: PlusStyle.lockedSymbol)
                     .font(.system(size: lockSize, weight: .bold))
-                    .foregroundStyle(.secondaryText)
+                    .foregroundStyle(ink.map(AnyShapeStyle.init) ?? AnyShapeStyle(.secondaryText))
                     .transition(.opacity)
             } else {
                 PlusTag(font: .system(size: tagSize, weight: .heavy), padding: PlusStyle.superscriptPadding)
@@ -504,6 +512,7 @@ enum PlusArea: Identifiable {
 /// `PlusExtrasSheet` when the chosen name is tapped again.
 struct PlusExtrasMark: View {
     var style: Font.TextStyle = .body
+    @Environment(\.fieldInk) private var ink
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric private var capHeight: CGFloat
@@ -519,12 +528,12 @@ struct PlusExtrasMark: View {
         Text(L10n.plusTag)
             .font(.system(size: tagSize, weight: .heavy))
             .tracking(PlusStyle.tagTracking)
-            .foregroundStyle(.accentText)
+            .foregroundStyle(ink.map(AnyShapeStyle.init) ?? AnyShapeStyle(.accentText))
             .lineLimit(1)
             .fixedSize()
             .padding(PlusStyle.superscriptPadding)
-            .background(PlusStyle.halfWash(theme), in: .capsule)
-            .overlay { Capsule().strokeBorder(PlusStyle.outline(theme), lineWidth: 1) }
+            .background(ink.map { AnyShapeStyle($0.opacity(0.1)) } ?? AnyShapeStyle(PlusStyle.halfWash(theme)), in: .capsule)
+            .overlay { Capsule().strokeBorder(ink?.opacity(0.55) ?? PlusStyle.outline(theme), lineWidth: 1) }
             .padding(.leading, PlusStyle.superscriptGap)
             .alignmentGuide(.firstTextBaseline) { d in
                 typeSize.isAccessibilitySize ? d[.bottom] : capHeight

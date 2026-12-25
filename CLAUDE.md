@@ -263,7 +263,8 @@ each tab on the segment you name, to measure a first build of any of them.
 - **The dock** (`NowFeature`, drawn by `NowDock` as the tab bar's bottom
   accessory) shows the one live thing — an event under way or within three
   hours, tonight's dinner after 16:00, an open movie round — and always a `+`
-  for Add anything. It lives for the whole tab bar, so its subscriptions do
+  for Add anything. Nestie's face is at its leading edge (`DockNestie`, gone
+  when her size is Off) and opens her room. It lives for the whole tab bar, so its subscriptions do
   too. `tabViewBottomAccessory(isEnabled:)` is 26.1, behind `#available`: the
   app's floor stays 26.0.
 - **Invites are links and QR codes; the typed code still works**
@@ -309,10 +310,25 @@ each tab on the segment you name, to measure a first build of any of them.
 
 ## Nestie (the companion)
 
-A plant or pet the house grows from what it already does, on Today. The plan,
+A plant or pet the house grows from what it already does, at the top of
+Today. The plan,
 the decisions and what's next are in `Docs/Companion/HANDOFF.md` — read it
 before changing anything here.
 
+- **A window and a room (2.3.0).** Today opens on `NestieStage`, the live
+  scene full bleed under the status bar (`NestieSize`: Big, Small or Off per
+  phone and house, `appNestieSizes`, set in Customize Today), with one care
+  button; its height never moves per frame. Tapping her or the dock face opens
+  `NestieRoom`, a full-screen cover with the hand care, growth, what the house
+  did, Decorate, Album, Holidays and the jar. There is exactly one live scene:
+  the stage holds still under the room, under covering sheets and off stage
+  (`rootOnStage`), and draws nothing then. Everything Nestie presents is in
+  `CompanionPresentations`, attached to the tab bar and to the room, and only
+  the top one presents. Care has three acts (`CareAct`); one write per act,
+  and every hand gesture has a one-tap twin. Housemates' doings become moments
+  through `HouseEventLog` (baseline first, others only, under three minutes,
+  one line per burst, one per ten seconds); only this person's own completions
+  and the log move the drop, so nothing plays twice.
 - **Ships from 1.12.0, free** (`CompanionFlag` is on in every build). The Lab,
   the bench and every launch-argument hook stay Debug-only, reached from
   Settings → Developer. A release build offers only what is drawn
@@ -492,7 +508,7 @@ before changing anything here.
 embedded in the app, same team and automatic signing). `NestZoneShared/` is
 compiled into **both** targets and must stay free of TCA and of anything from
 the app's design system: the activity's attributes, its intents, the channel
-the buttons use, `CookingAccent` (the five themes' accent by value, copied from
+the buttons use, `CookingAccent` (the six themes' accent by value, copied from
 `Palette`; change both together) and `CookingActivity.xcstrings`. The extension
 cannot see `L10n`, so its words are `CookingActivityText` over that catalog
 (same rules: no literals, Turkish written as Turkish), each built for the
@@ -811,6 +827,27 @@ makes fixing a typo in an old note free.
   lookups; those are listed in Up next.)
 - **Colours** are `static let` constants in `Palette`. Never build a `Color` or
   gradient inside a `body`.
+- **The theme colours what you touch; the place colours where you are**
+  (2.3.0, `Design/Place/`). Each module is a `HousePlace` with a field (behind
+  the bar and the segment names) and a flat ground; `\.place` is set by
+  `SegmentedRoot`, `PlaceField` and Today, and is `nil` when "Places in colour"
+  (`appPlacesInColour`) is off, which is the plain look: wash and glass cards.
+  Read it through `@LivePlace`, which is also `nil` in anything presented. In a
+  place, cards are paper (`GlassCardSurface` switches by itself), headings are
+  Young Serif (`displayFont`, headings only, never body text or numbers), the
+  bar's add uses `barAddInk()` and loading blocks are `SkeletonBlock`.
+- **Scenery is a pure painter** (`SceneryPainter`, `Design/Place/Scenery/`):
+  model, previous model and time in, shapes out, no state and no store. It is
+  the exception to "nothing runs continuously at rest", because
+  `PlaceScenery` stops it when the segment, tab, a sheet, scrolling, the
+  background or Reduce Motion hides it, and runs at 15 fps on a phone saving
+  power. What changes while unseen plays when it is seen. Anything new that
+  covers the tab bar goes into `MainFeature.State.isInFront`, or the scenery
+  and Nestie keep moving under it. The scenery says nothing the list does not,
+  so it is hidden from VoiceOver.
+- **On an accent fill write `theme.onAccent`, never white.** Paper, the default
+  theme, has a cream fill in the dark. A prominent glass button needs both
+  `.tint(theme.accentFill)` and `.foregroundStyle(.onAccent)`.
 - **Glass goes on things that float** — cards, controls, bars. Never on a
   full-screen background. Sibling glass belongs in a `GlassGroup`.
 - **Shared settings** are `@Shared` app-storage keys in `Design/AppSettings.swift`.

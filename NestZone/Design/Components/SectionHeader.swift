@@ -29,7 +29,7 @@ public struct SectionHeader<Trailing: View>: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.title3.weight(.semibold))
+                    .modifier(HeadingFont())
                 if let subtitle {
                     Text(subtitle)
                         .font(.footnote)
@@ -51,5 +51,20 @@ extension SectionHeader where Trailing == EmptyView {
         symbol: String? = nil
     ) {
         self.init(title, subtitle: subtitle, symbol: symbol) { EmptyView() }
+    }
+}
+
+/// A section heading's type: the display voice in a place, the system's in the
+/// plain look.
+private struct HeadingFont: ViewModifier {
+    @LivePlace private var place
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if place != nil {
+            content.displayFont(.title3)
+        } else {
+            content.font(.title3.weight(.semibold))
+        }
     }
 }

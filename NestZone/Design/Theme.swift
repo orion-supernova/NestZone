@@ -13,13 +13,15 @@ import UIKit
 /// Every colour here is a stored constant, so switching themes allocates nothing
 /// and a `body` never parses a hex string.
 public enum AppTheme: String, CaseIterable, Sendable, Codable, Identifiable {
-    case basic, cyberpunk, retroWave, neonNight, deepOcean
+    // `paper` is what a phone that never chose a theme wears.
+    case paper, basic, cyberpunk, retroWave, neonNight, deepOcean
 
     public var id: String { rawValue }
 
     /// The primary tint: buttons, selected states, symbols, glass tinting.
     public var accent: Color {
         switch self {
+        case .paper: Palette.aubergine
         case .basic: Palette.violet
         case .cyberpunk: Palette.magenta
         case .retroWave: Palette.hotPink
@@ -38,6 +40,7 @@ public enum AppTheme: String, CaseIterable, Sendable, Codable, Identifiable {
     /// through `.foregroundStyle(.accentText)`.
     public var ink: Color {
         switch self {
+        case .paper: Palette.inkAubergine
         case .basic: Palette.inkViolet
         case .cyberpunk: Palette.inkMagenta
         case .retroWave: Palette.inkPink
@@ -56,6 +59,7 @@ public enum AppTheme: String, CaseIterable, Sendable, Codable, Identifiable {
     /// dark ink, return `accent` here and `Palette.onAccentDark` below.
     public var accentFill: Color {
         switch self {
+        case .paper: Palette.fillAubergine
         case .basic: Palette.fillViolet
         case .cyberpunk: Palette.fillMagenta
         case .retroWave: Palette.fillPink
@@ -64,12 +68,14 @@ public enum AppTheme: String, CaseIterable, Sendable, Codable, Identifiable {
         }
     }
 
-    /// What is written on `accentFill`: white, on every theme.
-    public var onAccent: Color { Palette.onAccentLight }
+    /// What is written on `accentFill`: white, but for Paper, whose fill turns
+    /// to warm cream in the dark.
+    public var onAccent: Color { self == .paper ? Palette.onAubergine : Palette.onAccentLight }
 
     /// The second hue, for two-stop gradients on hero elements only.
     public var support: Color {
         switch self {
+        case .paper: Palette.tomato
         case .basic: Palette.indigo
         case .cyberpunk: Palette.neonGreen
         case .retroWave: Palette.ultraviolet
@@ -82,7 +88,7 @@ public enum AppTheme: String, CaseIterable, Sendable, Codable, Identifiable {
     /// badge, a "new" pip. Never for body text.
     public var highlight: Color {
         switch self {
-        case .basic, .retroWave, .neonNight: Palette.amber
+        case .paper, .basic, .retroWave, .neonNight: Palette.amber
         case .cyberpunk: Palette.lemon
         case .deepOcean: Palette.mint
         }
@@ -90,6 +96,7 @@ public enum AppTheme: String, CaseIterable, Sendable, Codable, Identifiable {
 
     public var displayName: LocalizedStringResource {
         switch self {
+        case .paper: L10n.themePaper
         case .basic: L10n.themeBasic
         case .cyberpunk: L10n.themeCyberpunk
         case .retroWave: L10n.themeRetrowave
@@ -101,6 +108,7 @@ public enum AppTheme: String, CaseIterable, Sendable, Codable, Identifiable {
     /// Two-stop gradient for hero surfaces. Built once per theme, not per frame.
     public var gradient: LinearGradient {
         switch self {
+        case .paper: Palette.paperGradient
         case .basic: Palette.basicGradient
         case .cyberpunk: Palette.cyberpunkGradient
         case .retroWave: Palette.retroWaveGradient
@@ -118,6 +126,12 @@ public enum Palette {
     public static let onAccentDark = Color(hex: "12091F")
     /// Each theme's accent as a fill under white words (`AppTheme.accentFill`):
     /// 5.7, 4.6, 4.6, 4.6 and 6.7:1, and 7.1 or better under Increase Contrast.
+    /// Paper: aubergine ink on paper, warm cream in the dark.
+    public static let aubergine = adaptive("5B2A66", "F3DFC1", "45194F", "FFEFD8")
+    public static let inkAubergine = adaptive("4A1F55", "F3DFC1", "2A1730", "FFEFD8")
+    public static let fillAubergine = adaptive("2A1730", "F3DFC1", "1A0D1F", "FFEFD8")
+    public static let onAubergine = adaptive("FFFFFF", "2A1730", "FFFFFF", "1A0D1F")
+    public static let tomato = Color(hex: "C2391F")
     public static let fillViolet = adaptive("7C3AED", "7C3AED", "681CEA", "681CEA")
     public static let fillMagenta = adaptive("E5006D", "E5006D", "AF0054", "AF0054")
     public static let fillPink = adaptive("E80053", "E80053", "B10040", "B10040")
@@ -429,6 +443,7 @@ public enum Palette {
     /// circle before they commit to it.
     public static let cropScrim = Color.black.opacity(0.55)
 
+    static let paperGradient = gradient(Color(hex: "2A1730"), Color(hex: "C2391F"))
     static let basicGradient = gradient(violet, indigo)
     static let cyberpunkGradient = gradient(magenta, neonGreen)
     static let retroWaveGradient = gradient(hotPink, ultraviolet)

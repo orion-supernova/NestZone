@@ -76,6 +76,13 @@ extension Route.State {
         self = .recipes(s)
     }
 
+    /// Hands the open movie round to the one screen that sets a table for it.
+    mutating func apply(movieRound: Poll?) {
+        guard case var .movies(s) = self, s.round != movieRound else { return }
+        s.round = movieRound
+        self = .movies(s)
+    }
+
     /// Whether two destinations are the same screen, ignoring their contents.
     ///
     /// Compared by case name rather than by value: two `ShoppingFeature.State`

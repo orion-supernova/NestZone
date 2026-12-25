@@ -56,6 +56,53 @@
   ],
   "entries": [
     {
+      "slug": "2.3.0-places",
+      "version": "2.3.0",
+      "kind": "feature",
+      "draft": true,
+      "title": "Your house came to life",
+      "body": "Every screen is now a little place of its own, and Nestie got a proper window on Today and a room you can visit.",
+      "highlights": [
+        "Tick off a chore and the washing comes off the line. Buy something and the fruit bowl fills up",
+        "The kitchen cooks what you picked for tonight, and the calendar has the real sun and moon",
+        "Nestie is always there: big on Today, small above the tabs on every screen",
+        "Look after Nestie with your hands: hold to pour, rub to stroke, drag the sun over",
+        "See what the others just did, the moment they do it",
+        "Give your Nestie a name",
+        "Too much? Turn off Places in colour in Settings, or make Nestie smaller in Edit Today"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Evin canlandı",
+          "body": "Artık her ekran ayrı bir köşe. Nestie'nin de Bugün'de kocaman bir penceresi ve ziyaret edebileceğin bir odası var.",
+          "highlights": [
+            "Bir işi bitir, çamaşır ipten insin. Bir şey al, meyve kasesi dolsun",
+            "Mutfakta bu akşam ne seçtiysen o pişiyor, takvimde de gerçek güneş ve ay var",
+            "Nestie hep yanında: Bugün'de büyük, diğer ekranlarda sekmelerin üstünde küçük",
+            "Nestie'ye kendi ellerinle bak: basılı tutup sula, ovalayıp sev, güneşi üstüne sürükle",
+            "Evdekiler bir şey yaptığı anda gör",
+            "Nestie'ne bir isim ver",
+            "Fazla mı geldi? Ayarlar'dan Renkli ekranlar'ı kapat ya da Bugün'ü düzenle'den Nestie'yi küçült"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Hemmet har fått liv",
+          "body": "Varje skärm är nu en egen liten plats, och Nestie har fått ett riktigt fönster på Idag och ett rum att hälsa på i.",
+          "highlights": [
+            "Bocka av en syssla så åker tvätten ner från linan. Köp något så fylls fruktskålen",
+            "Köket lagar det ni valt till kvällen, och kalendern har den riktiga solen och månen",
+            "Nestie är alltid med: stor på Idag, liten ovanför flikarna på alla skärmar",
+            "Ta hand om Nestie med händerna: håll för att vattna, gnugga för att klappa, dra dit solen",
+            "Se vad de andra gör, i samma stund som de gör det",
+            "Ge din Nestie ett namn",
+            "Blir det för mycket? Stäng av Färgglada platser i Inställningar, eller gör Nestie mindre i Redigera Idag"
+          ]
+        }
+      ]
+    },
+    {
       "slug": "2.2.0-fixes",
       "version": "2.2.0",
       "kind": "improvement",

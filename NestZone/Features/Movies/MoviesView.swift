@@ -5,6 +5,7 @@ public struct MoviesView: View {
     @Bindable var store: StoreOf<MoviesFeature>
 
     @Environment(\.theme) private var theme
+    @LivePlace private var place
 
     /// Which custom list has its delete button out — one at a time, as the
     /// other stack-based lists in the app do.
@@ -49,6 +50,10 @@ public struct MoviesView: View {
     public var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
+                if place != nil {
+                    MovieNightRow(round: store.round)
+                        .padding(.bottom, 12 - Metrics.sectionSpacing)
+                }
                 if store.isLoading {
                     SkeletonList(rows: 3, height: 76)
                         .padding(.horizontal, Metrics.screenPadding)
@@ -73,7 +78,7 @@ public struct MoviesView: View {
                     }
                 }
             }
-            .padding(.top, Metrics.stackSpacing)
+            .padding(.top, place == nil ? Metrics.stackSpacing : 0)
             .padding(.bottom, Metrics.scrollBottomInset)
         }
         .background(Backdrop(tint: theme.accent))
@@ -83,7 +88,7 @@ public struct MoviesView: View {
         .segmentToolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { store.send(.createListTapped) } label: {
-                    Image(systemName: "plus")
+                    Image(systemName: "plus").barAddInk()
                 }
                 .accessibilityLabel(Text(L10n.moviesNewListTitle))
                 .proLocked(.customMovieLists, placement: .inset)
@@ -716,5 +721,19 @@ struct CreateMovieListSheet: View {
         }
         .presentationDetents([.height(320)])
         .presentationBackground(.regularMaterial)
+    }
+}
+
+/// The living room at the top: the lamp is on while a round is open, a mug per
+/// person who has finished swiping, and popcorn when the house agrees.
+private struct MovieNightRow: View {
+    let round: Poll?
+
+    var body: some View {
+        PlaceScenery(MovieNightScenery.self, model: MovieNightScenery.Model(
+            isLampLit: round != nil,
+            finished: round?.finishedIDs?.count ?? 0,
+            isMatched: round?.isDecided == true && round?.result != nil
+        ))
     }
 }

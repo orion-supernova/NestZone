@@ -15,7 +15,7 @@ import SwiftUI
 /// which is both slower and less accurate across processes.
 extension SharedKey where Self == AppStorageKey<AppTheme>.Default {
     public static var theme: Self {
-        Self[.appStorage("appTheme"), default: .basic]
+        Self[.appStorage("appTheme"), default: .paper]
     }
 }
 
@@ -129,6 +129,12 @@ extension SharedKey where Self == AppStorageKey<Bool>.Default {
     /// `ShoppingFeature.State.effectiveGrouped`.
     public static var shoppingGrouped: Self {
         Self[.appStorage("appShoppingGrouped"), default: false]
+    }
+
+    /// Each place in its own colour, with scenery at its top. Off is the plain
+    /// look: the theme's wash and glass cards.
+    public static var placesInColour: Self {
+        Self[.appStorage("appPlacesInColour"), default: true]
     }
 
     /// Set once Today's getting-started checklist has been finished or put

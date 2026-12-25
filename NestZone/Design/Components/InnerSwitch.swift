@@ -64,12 +64,12 @@ struct InnerSwitch<Option: Hashable>: View {
                     }
                     .clipShape(.capsule)
                     .padding(3)
-                    .glassEffect(.regular, in: .capsule)
+                    .modifier(SwitchTrack())
             }
         } else {
             slots(style, scrolls: false, compact: compact)
                 .padding(3)
-                .glassEffect(.regular, in: .capsule)
+                .modifier(SwitchTrack())
         }
     }
 
@@ -129,6 +129,20 @@ struct InnerSwitch<Option: Hashable>: View {
                     CubicKeyframe(1.25, duration: 0.14)
                     SpringKeyframe(1, duration: 0.28, spring: .init(duration: 0.3, bounce: 0.3))
                 }
+        }
+    }
+}
+
+/// The switch's track: glass over a wash, a flat groove on a place's ground.
+private struct SwitchTrack: ViewModifier {
+    @LivePlace private var place
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if place != nil {
+            content.background(PlacePalette.track, in: .capsule)
+        } else {
+            content.glassEffect(.regular, in: .capsule)
         }
     }
 }

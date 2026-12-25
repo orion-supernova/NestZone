@@ -6,6 +6,7 @@ public struct ShoppingView: View {
 
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @LivePlace private var place
     @FocusState private var isComposerFocused: Bool
     /// Aisles are Plus: a house without it gets the flat list with the
     /// Categories option locked, and no picker. The server writes the plain
@@ -101,7 +102,10 @@ public struct ShoppingView: View {
     /// heading that sticks over a card it no longer belongs to is worse than
     /// one that scrolls away.
     public var body: some View {
-        List { content }
+        List {
+            ShoppingSceneryRow(store: store)
+            content
+        }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .contentMargins(.bottom, 120, for: .scrollContent)
@@ -172,8 +176,43 @@ public struct ShoppingView: View {
         store.send(.addTapped)
     }
 
-    /// How much of the shop is done, at a glance.
+    /// How much of the shop is done, at a glance. Where the counter is drawn
+    /// its bowl shows the share, so only the numbers are left to write.
+    @ViewBuilder
     private var header: some View {
+        if place == nil {
+            progressCard
+        } else {
+            tally
+        }
+    }
+
+    private var tally: some View {
+        HStack(spacing: 4) {
+            AnimatedNumber(store.leftCount)
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+            Text(L10n.shoppingStatsLeft)
+                .font(.subheadline)
+                .foregroundStyle(.secondaryText)
+            Spacer(minLength: 8)
+            AnimatedNumber(store.doneCount)
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(Palette.successText)
+            Text(L10n.shoppingStatsDone)
+                .font(.subheadline)
+                .foregroundStyle(.secondaryText)
+        }
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
+        .glassListRow(insets: .init(
+            top: 0,
+            leading: Metrics.screenPadding,
+            bottom: Metrics.stackSpacing,
+            trailing: Metrics.screenPadding
+        ))
+    }
+
+    private var progressCard: some View {
         HStack(spacing: 16) {
             ZStack {
                 Circle()
@@ -576,6 +615,25 @@ public struct ShoppingView: View {
         .glassEffect(.regular.interactive(), in: .capsule)
         .padding(.horizontal, Metrics.screenPadding)
         .padding(.bottom, 8)
+    }
+}
+
+/// The counter and its bowl, from the list this screen already holds.
+private struct ShoppingSceneryRow: View {
+    let store: StoreOf<ShoppingFeature>
+    @LivePlace private var place
+
+    var body: some View {
+        // Nothing at all in the plain look, not an empty row.
+        if place != nil {
+            PlaceScenery(CounterScenery.self, model: model)
+                .padding(.bottom, Metrics.stackSpacing)
+                .sceneryRow()
+        }
+    }
+
+    private var model: CounterScenery.Model {
+        CounterScenery.Model(bought: store.doneCount, total: store.totalCount)
     }
 }
 

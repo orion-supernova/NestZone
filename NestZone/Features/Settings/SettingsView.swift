@@ -13,6 +13,7 @@ public struct SettingsView: View {
     @Bindable var store: StoreOf<SettingsFeature>
     /// Handed down by the tab bar from the server's admin flag.
     private let canPreviewFirstRun: Bool
+    @Shared(.placesInColour) private var placesInColour
 
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -450,6 +451,19 @@ public struct SettingsView: View {
                 }
             }
             .pickerStyle(.navigationLink)
+
+            Toggle(isOn: Binding($placesInColour)) {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.settingsPlacesColour)
+                        Text(L10n.settingsPlacesColourFooter)
+                            .font(.footnote)
+                            .foregroundStyle(.secondaryText)
+                    }
+                } icon: {
+                    Image(systemName: "photo.artframe")
+                }
+            }
 
             Picker(selection: Binding(
                 get: { store.language },

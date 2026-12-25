@@ -49,10 +49,38 @@ private struct GlassCardSurface: ViewModifier {
     let tinted: Color?
     let interactive: Bool
 
+    @LivePlace private var place
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        // On a place's flat ground a card is paper: glass there has nothing to
+        // bend. What floats (bars, chips over pictures, the dock) stays glass.
+        if place != nil {
+            content
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    shape.fill(PlacePalette.paper)
+                        .overlay { if let tinted { shape.fill(tinted) } }
+                }
+                .contentShape(.rect(cornerRadius: cornerRadius, style: .continuous))
+                .overlay { edge }
+        } else {
+            glass(content)
+        }
+    }
+
+    @ViewBuilder
+    private var edge: some View {
+        if contrast == .increased {
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(Palette.accessory, lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func glass(_ content: Content) -> some View {
         content
             .background {
                 if reduceTransparency {
@@ -66,13 +94,7 @@ private struct GlassCardSurface: ViewModifier {
                 .regular.tint(tinted ?? Palette.glassFloor).interactive(interactive),
                 in: .rect(cornerRadius: cornerRadius, style: .continuous)
             )
-            .overlay {
-                if contrast == .increased {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(Palette.accessory, lineWidth: 1)
-                        .allowsHitTesting(false)
-                }
-            }
+            .overlay { edge }
     }
 }
 

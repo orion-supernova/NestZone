@@ -147,12 +147,13 @@ struct MainView: View {
         )) {
             Tab(value: MainFeature.Tab.today) {
                 RouteStackView(store: store.scope(state: \.today, action: \.today)) {
-                    HomeView(store: store.scope(state: \.homeTab, action: \.home)) { compact in
-                        if CompanionFlag.isEnabled {
-                            CompanionCard(store: store.scope(state: \.companion, action: \.companion), compact: compact)
-                        }
+                    HomeView(store: store.scope(state: \.homeTab, action: \.home), showsCompanion: CompanionFlag.isEnabled) { safeTop, headroom in
+                        NestieStage(store: store.scope(state: \.companion, action: \.companion), safeTop: safeTop, headroom: headroom)
+                    } face: {
+                        NestieFace(store: store.scope(state: \.companion, action: \.companion), side: 34)
                     }
                     .sessionToolbar(store)
+                    .modifier(RootStage(store: store, tab: .today))
                 }
             } label: {
                 Label { Text(L10n.tabBarHome) } icon: { Image(systemName: "sun.max.fill") }
@@ -168,6 +169,8 @@ struct MainView: View {
             Tab(value: MainFeature.Tab.messages) {
                 MessagesStack(store: store.scope(state: \.messages, action: \.messages)) {
                     MessagesView(store: store.scope(state: \.messages, action: \.messages))
+                        .modifier(PlaceField(place: .messages, title: L10n.messagesScreenTitle))
+                        .modifier(RootStage(store: store, tab: .messages))
                 }
             } label: {
                 Label {
@@ -190,7 +193,10 @@ struct MainView: View {
             if #available(iOS 26.1, *), let page = store.pageAction {
                 PageActionBar(page: page) { store.send(page.action) }
             } else {
-                NowDock(store: store.scope(state: \.now, action: \.now))
+                NowDock(
+                    store: store.scope(state: \.now, action: \.now),
+                    nestie: CompanionFlag.isEnabled ? store.scope(state: \.companion, action: \.companion) : nil
+                )
             }
         }
         // One panel and one Settings sheet for the whole tab bar, whichever
@@ -223,6 +229,20 @@ struct MainView: View {
         }
         // Over the tabs otherwise: Today's own link.
         .customizeSheet(store, when: false)
+        // Nestie's sheets and ceremonies live here, on a host that is always
+        // there, until her room is up; then the room hosts them.
+        .modifier(CompanionPresentations(
+            store: store.scope(state: \.companion, action: \.companion),
+            isTop: !store.companion.isRoomOpen, runsTasks: true
+        ))
+        // The room is its own screen, closed by its own button and never by a drag.
+        .fullScreenCover(isPresented: Binding(
+            get: { store.companion.isRoomOpen },
+            set: { if !$0 { store.send(.companion(.roomClosed)) } }
+        )) {
+            NestieRoom(store: store.scope(state: \.companion, action: \.companion))
+        }
+        .modifier(NestieInView(store: store))
         .nowSheets(store.scope(state: \.now, action: \.now))
         .hostedSheet(item: $store.scope(state: \.editName, action: \.editName)) {
             EditNameSheet(store: $0)
@@ -318,6 +338,14 @@ struct MainView: View {
         // `-calendarMode`: see StoreDemoLaunch.
         .task { await StoreDemoLaunch.run(store) }
         #endif
+        // `-nestieRoom 1` opens the room once the house has arrived.
+        #if DEBUG || MEASURE
+        .task {
+            guard UserDefaults.standard.bool(forKey: "nestieRoom") else { return }
+            try? await Task.sleep(for: .seconds(2.5))
+            store.send(.companion(.roomOpened))
+        }
+        #endif
         // The house's companion is shared, so it is read for the life of the
         // tab bar too; Release builds draw none of it and never ask.
         .task { if CompanionFlag.isEnabled { await store.send(.companion(.task)).finish() } }
@@ -351,6 +379,7 @@ struct MainView: View {
         Tab(value: MainFeature.Tab(group)) {
             RouteStackView(store: stack) {
                 SegmentedRoot(group: group, store: stack)
+                    .modifier(RootStage(store: store, tab: MainFeature.Tab(group)))
             }
         } label: {
             Label { Text(group.title) } icon: { Image(systemName: group.symbol) }
@@ -374,6 +403,8 @@ private struct SegmentedRoot: View {
     @Environment(\.theme) private var theme
     /// Read for `isLoaded` alone, to hold a Plus module back (see `body`).
     @Shared(.pro) private var pro
+    @Shared(.placesInColour) private var inColour
+    @Environment(\.colorScheme) private var scheme
     /// The modules whose screens have been shown, and so are built and kept.
     /// A module nobody opens is never built.
     @State private var visited: Set<HubModule> = []
@@ -407,6 +438,7 @@ private struct SegmentedRoot: View {
                         phase: phase(of: module),
                         isSelected: module == store.selected
                     )
+                    .environment(\.place, inColour ? module.place : nil)
                 }
             }
         }
@@ -470,11 +502,25 @@ private struct SegmentedRoot: View {
         .safeAreaBar(edge: .top) {
             SegmentSwitch(
                 modules: group.modules,
-                selected: store.selected ?? group.defaultModule
+                selected: store.selected ?? group.defaultModule,
+                place: place
             ) { store.send(.segmentPicked($0)) }
             .padding(.horizontal, Metrics.screenPadding)
             .padding(.bottom, 4)
+            // The place's field runs up behind the bar and the status bar.
+            .background {
+                if let place {
+                    place.field
+                        .ignoresSafeArea(edges: .top)
+                        .animation(Motion.fade, value: place)
+                }
+            }
         }
+        .toolbarColorScheme(place?.barScheme(scheme), for: .navigationBar)
+    }
+
+    private var place: HousePlace? {
+        inColour ? (store.selected ?? group.defaultModule).place : nil
     }
 
     /// The phase follows the stage, not the tap, and that is safe because
@@ -534,9 +580,12 @@ private struct SegmentPage: View {
 private struct SegmentSwitch: View {
     let modules: [HubModule]
     let selected: HubModule
+    /// What the names are written on, or `nil` for the plain look.
+    let place: HousePlace?
     let pick: (HubModule) -> Void
 
     @Environment(\.theme) private var theme
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Calendar and Money wear a small lock for a house without Plus.
     @Shared(.pro) private var pro
@@ -576,6 +625,10 @@ private struct SegmentSwitch: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // The Plus marks beside the names take the faces drawn for a field as
+        // dark as this one.
+        .environment(\.colorScheme, place?.barScheme(scheme) ?? scheme)
+        .environment(\.fieldInk, place?.onField)
         .animation(Motion.spring, value: selected)
         .onChange(of: selected) { _, _ in
             // Under Reduce Motion the underline only moves; it does not also
@@ -613,8 +666,7 @@ private struct SegmentSwitch: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline, spacing: 0) {
                             Text(module.title)
-                                .font(.system(style, design: .rounded, weight: .bold))
-                                .foregroundStyle(isSelected ? .primary : Palette.textSecondary)
+                                .modifier(SegmentName(style: style, place: place, isSelected: isSelected))
                                 .lineLimit(1)
                             if module.needsPlus {
                                 PlusMark(isLocked: !pro.isPro, style: style)
@@ -638,7 +690,7 @@ private struct SegmentSwitch: View {
                         ZStack {
                             if isSelected {
                                 Capsule()
-                                    .fill(theme.accent)
+                                    .fill(place?.onField ?? theme.accent)
                                     // Inside the matched frame, so it stretches
                                     // about its own centre as it slides rather
                                     // than being thrown wider off course.
@@ -665,6 +717,79 @@ private struct SegmentSwitch: View {
         }
         .fixedSize(horizontal: true, vertical: false)
         .animation(Motion.fade, value: pro.isLoaded)
+    }
+}
+
+/// A module's name: the display voice on its place's field, or the plain look.
+private struct SegmentName: ViewModifier {
+    let style: Font.TextStyle
+    let place: HousePlace?
+    let isSelected: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let place {
+            content.displayFont(style == .title3 ? .title2 : style)
+                .foregroundStyle(isSelected ? place.onField : place.onFieldDim)
+        } else {
+            content.font(.system(style, design: .rounded, weight: .bold))
+                .foregroundStyle(isSelected ? .primary : Palette.textSecondary)
+        }
+    }
+}
+
+/// The field for a tab with no segments (Messages): the same colour behind the
+/// bar, and the place for the screen under it.
+private struct PlaceField: ViewModifier {
+    let place: HousePlace
+    /// Set in the display voice where the other tabs have their segment names.
+    let title: LocalizedStringResource
+    @Shared(.placesInColour) private var inColour
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.place, inColour ? place : nil)
+            .safeAreaBar(edge: .top, spacing: 0) {
+                if inColour {
+                    Text(title)
+                        .displayFont(.title2)
+                        .foregroundStyle(place.onField)
+                        .accessibilityAddTraits(.isHeader)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Metrics.screenPadding)
+                        .padding(.bottom, 10)
+                        .background { place.field.ignoresSafeArea(edges: .top) }
+                }
+            }
+            .navigationBarTitleDisplayMode(inColour ? .inline : .large)
+            .toolbar(removing: inColour ? .title : nil)
+            .toolbarColorScheme(inColour ? place.barScheme(scheme) : nil, for: .navigationBar)
+    }
+}
+
+/// Tells Nestie whether Today is in front of a person, so a ceremony or a
+/// housemate's moment waits for them. A modifier of its own, so only this
+/// reads what that takes.
+private struct NestieInView: ViewModifier {
+    let store: StoreOf<MainFeature>
+
+    func body(content: Content) -> some View {
+        content.onChange(of: store.state.isInFront(.today), initial: true) { _, isInFront in
+            store.send(.companion(.inViewChanged(isInFront)))
+        }
+    }
+}
+
+/// Tells a tab's root whether it is in front of a person: its tab chosen,
+/// nothing pushed on it and no sheet over the tab bar. Read here, in a few
+/// lines of its own, so a push does not redraw the tab bar's body.
+private struct RootStage: ViewModifier {
+    let store: StoreOf<MainFeature>
+    let tab: MainFeature.Tab
+
+    func body(content: Content) -> some View {
+        content.environment(\.rootOnStage, store.state.isOnStage(tab))
     }
 }
 

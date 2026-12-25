@@ -527,7 +527,7 @@ private struct AlbumView: View {
                                 .frame(height: 150)
                                 .clipShape(.rect(cornerRadius: 6))
                                 .accessibilityHidden(true)
-                            (graduate.colour.map { Text(L10n.companionColoured(String(localized: graduate.species.title), String(localized: graduate.species.colourName($0)))) } ?? Text(graduate.species.title))
+                            (graduate.name.map { Text(verbatim: $0) } ?? graduate.colour.map { Text(L10n.companionColoured(String(localized: graduate.species.title), String(localized: graduate.species.colourName($0)))) } ?? Text(graduate.species.title))
                                 .font(.subheadline.weight(.semibold))
                                 .oneLineUnlessAccessibility()
                             Text(verbatim: "\(String(localized: L10n.albumDays(graduate.days))) · \(graduate.graduatedAt.formatted(Date.FormatStyle().month(.abbreviated).year().locale(L10n.locale)))")
@@ -568,6 +568,8 @@ struct CeremonyView: View {
         var stage: Int
         var days: Int
         var paid: Coins?
+        /// The house's name for it, else what it is.
+        var calledBy: String
     }
 
     private var subject: Subject? {
@@ -578,11 +580,15 @@ struct CeremonyView: View {
                 stage: CompanionMath.stageCount(isPet: isPet) - 1,
                 days: Graduate(id: UUID(), species: moment.species, seed: moment.seed,
                                startedAt: moment.startedAt, graduatedAt: moment.graduatedAt).days,
-                paid: moment.paid
+                paid: moment.paid,
+                calledBy: moment.name ?? String(localized: moment.species.title)
             )
         }
         guard let current = store.look else { return nil }
-        return Subject(companion: current, stage: store.stage, days: store.day, paid: Rewards.graduation)
+        return Subject(
+            companion: current, stage: store.stage, days: store.day, paid: Rewards.graduation,
+            calledBy: store.name ?? String(localized: current.species.title)
+        )
     }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var beat = 0
@@ -629,7 +635,7 @@ struct CeremonyView: View {
                         .opacity(beat >= 2 ? 1 : 0)
                         .accessibilityHidden(beat < 2)
                         .accessibilityAddTraits(.isHeader)
-                    Text(L10n.ceremonyGrownIn(String(localized: subject.companion.species.title), subject.days))
+                    Text(L10n.ceremonyGrownIn(subject.calledBy, subject.days))
                         .font(.body)
                         .foregroundStyle(SheetInk.caption)
                         .multilineTextAlignment(.center)
@@ -674,7 +680,7 @@ struct CeremonyView: View {
                 // Said once, when the words arrive: the picture and the
                 // confetti cannot tell anyone what happened.
                 if step == 2, let subject {
-                    let line = "\(String(localized: L10n.companionReady)) \(String(localized: L10n.ceremonyGrownIn(String(localized: subject.companion.species.title), subject.days)))"
+                    let line = "\(String(localized: L10n.companionReady)) \(String(localized: L10n.ceremonyGrownIn(subject.calledBy, subject.days)))"
                     AccessibilityNotification.Announcement(line).post()
                 }
             }

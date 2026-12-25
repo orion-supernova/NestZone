@@ -92,9 +92,13 @@ extension CompanionClient {
                 guard !PretendRoute.isOn else { throw PretendRoute.refuse("start") }
                 return try await self.start(id, species, place, request, colour)
             },
-            care: { id in
+            care: { id, act in
                 guard !PretendRoute.isOn else { throw PretendRoute.refuse("care") }
-                return try await self.care(id)
+                return try await self.care(id, act)
+            },
+            rename: { id, name, companion in
+                guard !PretendRoute.isOn else { throw PretendRoute.refuse("rename") }
+                return try await self.rename(id, name, companion)
             },
             graduate: { id, companion in
                 guard !PretendRoute.isOn else { throw PretendRoute.refuse("graduate") }

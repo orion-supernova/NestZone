@@ -5,6 +5,7 @@ public struct MessagesView: View {
     @Bindable var store: StoreOf<MessagesFeature>
 
     @Environment(\.theme) private var theme
+    @LivePlace private var place
 
     public init(store: StoreOf<MessagesFeature>) {
         self.store = store
@@ -21,7 +22,7 @@ public struct MessagesView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { store.send(.composeTapped) } label: {
-                        Image(systemName: "square.and.pencil")
+                        Image(systemName: "square.and.pencil").barAddInk()
                     }
                     .accessibilityLabel(Text(L10n.messagesNewMessageButton))
                     .proLocked(.messages, placement: .inset)
@@ -44,38 +45,74 @@ public struct MessagesView: View {
     @ViewBuilder
     private var list: some View {
         if store.isLoading {
-            SkeletonList(rows: 5, height: 68)
-                .padding(.horizontal, Metrics.screenPadding)
-                .frame(maxHeight: .infinity, alignment: .top)
+            VStack(spacing: 0) {
+                scenery
+                SkeletonList(rows: 5, height: 68)
+                    .padding(.horizontal, Metrics.screenPadding)
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
         } else if store.conversations.isEmpty {
-            EmptyStateView(
-                title: L10n.messagesEmptyStateTitle,
-                message: L10n.messagesEmptyStateSubtitle,
-                symbol: "bubble.left.and.bubble.right",
-                action: .init(title: L10n.messagesCreateGroupChatButton) {
-                    store.send(.composeTapped)
-                }
-            )
+            VStack(spacing: 0) {
+                scenery
+                EmptyStateView(
+                    title: L10n.messagesEmptyStateTitle,
+                    message: L10n.messagesEmptyStateSubtitle,
+                    symbol: "bubble.left.and.bubble.right",
+                    action: .init(title: L10n.messagesCreateGroupChatButton) {
+                        store.send(.composeTapped)
+                    }
+                )
+            }
         } else {
             ScrollView {
-                GlassList {
-                    ForEach(Array(store.sorted.enumerated()), id: \.element.id) { index, conversation in
-                        ConversationRow(
-                            title: store.state.title(for: conversation),
-                            preview: conversation.lastMessage,
-                            timestamp: conversation.lastMessageAt,
-                            members: store.state.avatarMembers(for: conversation)
-                        ) { store.send(.conversationTapped(conversation)) }
-                            // Only the first screenful staggers; a row further
-                            // down waiting out its capped delay read as the list
-                            // lagging behind the finger.
-                            .appearInPlace(index < 8 ? index : 0)
+                VStack(spacing: 0) {
+                    scenery
+                    GlassList {
+                        ForEach(Array(store.sorted.enumerated()), id: \.element.id) { index, conversation in
+                            ConversationRow(
+                                title: store.state.title(for: conversation),
+                                preview: conversation.lastMessage,
+                                timestamp: conversation.lastMessageAt,
+                                members: store.state.avatarMembers(for: conversation)
+                            ) { store.send(.conversationTapped(conversation)) }
+                                // Only the first screenful staggers; a row further
+                                // down waiting out its capped delay read as the list
+                                // lagging behind the finger.
+                                .appearInPlace(index < 8 ? index : 0)
+                        }
                     }
+                    .padding(.horizontal, Metrics.screenPadding)
+                    .padding(.bottom, Metrics.scrollBottomInset)
                 }
-                .padding(.horizontal, Metrics.screenPadding)
-                .padding(.bottom, Metrics.scrollBottomInset)
             }
         }
+    }
+
+    /// The table above the list, never inside a thread.
+    @ViewBuilder
+    private var scenery: some View {
+        if place != nil {
+            MessagesSceneryStrip(store: store)
+                .padding(.bottom, 12)
+        }
+    }
+}
+
+/// A mug for each chat. There is no unread count per chat on this screen, so a
+/// mug is warm when something was said in the last day.
+private struct MessagesSceneryStrip: View {
+    let store: StoreOf<MessagesFeature>
+
+    var body: some View {
+        let dayAgo = Date().addingTimeInterval(-86_400)
+        PlaceScenery(EveningTableScenery.self, model: EveningTableScenery.Model(
+            mugs: store.state.sorted.prefix(4).map { conversation in
+                EveningTableScenery.Mug(
+                    id: conversation.id.hashValue,
+                    isWarm: conversation.lastMessageAt.map { $0.date > dayAgo } ?? false
+                )
+            }
+        ))
     }
 }
 

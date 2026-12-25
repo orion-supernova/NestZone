@@ -71,7 +71,8 @@ actor FakeNestieServer {
             album: { _ in self.albumStream() },
             setPlace: { _, place in try await self.setPlace(place) },
             start: { _, species, place, requestID, colour in try await self.start(species, place, requestID, colour) },
-            care: { _ in try await self.care() },
+            care: { _, act in try await self.care(act) },
+            rename: { _, name, _ in try await self.rename(name) },
             graduate: { _, id in try await self.graduate(id) },
             // The pretend house has one person: nothing is ever missed.
             celebrated: { _, _ in },
@@ -342,7 +343,15 @@ actor FakeNestieServer {
         return .chosen(winner: winner)
     }
 
-    private func care() async throws -> Bool {
+    private func rename(_ name: String) async throws -> String? {
+        try await wait("rename")
+        guard state.current != nil else { throw AppError.server("Nothing is growing here yet") }
+        state.current?.name = name.isEmpty ? nil : name
+        publish()
+        return state.current?.name
+    }
+
+    private func care(_ act: CareAct) async throws -> Bool {
         try await wait("care")
         guard var c = state.current else { return false }
         let now = clock()
@@ -350,6 +359,9 @@ actor FakeNestieServer {
         let counted = !c.careDays.contains(day)
         if counted { c.careDays.insert(day, at: 0); c.points += PretendRules.carePoints }
         c.lastCare = now
+        var acts = c.acts ?? [:]
+        acts[act.rawValue] = now
+        c.acts = acts
         state.current = c
         if counted { state.settleStages(now: now) }
         publish()

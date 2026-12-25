@@ -123,7 +123,9 @@ struct TimePollContent: View {
                         Spacer(minLength: 0)
                     }
                     if isBest {
-                        pickButton(option).buttonStyle(.glassProminent)
+                        pickButton(option).foregroundStyle(.onAccent)
+                            .buttonStyle(.glassProminent)
+                            .tint(theme.accentFill)
                     } else {
                         pickButton(option).buttonStyle(.glass)
                     }

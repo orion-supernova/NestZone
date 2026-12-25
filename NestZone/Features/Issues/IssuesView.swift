@@ -28,7 +28,10 @@ public struct IssuesView: View {
     public var body: some View {
         ScrollView {
             LazyVStack(spacing: Metrics.sectionSpacing) {
-                Staged(1) { sectionPicker }
+                VStack(spacing: 0) {
+                    IssuesSceneryRow(store: store)
+                    Staged(1) { sectionPicker }
+                }
 
                 Staged(2, fades: false) {
                     Group {
@@ -78,13 +81,13 @@ public struct IssuesView: View {
                             Label { Text(L10n.recContactNewTitle) } icon: { Image(systemName: "person.crop.circle.badge.plus") }
                         }
                     } label: {
-                        Image(systemName: "plus")
+                        Image(systemName: "plus").barAddInk()
                     }
                     .accessibilityLabel(Text(L10n.recAddToHome))
                     .proLocked(.issues, placement: .inset)
                 } else {
                     Button { store.send(.addTapped) } label: {
-                        Image(systemName: "plus")
+                        Image(systemName: "plus").barAddInk()
                     }
                     .accessibilityLabel(Text(L10n.issuesReport))
                     .proLocked(.issues, placement: .inset)
@@ -188,8 +191,7 @@ public struct IssuesView: View {
 
     private var boardSkeleton: some View {
         VStack(spacing: Metrics.sectionSpacing) {
-            RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-                .fill(.quaternary)
+            SkeletonBlock(cornerRadius: Metrics.cardRadius)
                 .frame(height: 210)
             SkeletonList(rows: 3, height: 72)
         }
@@ -875,6 +877,39 @@ public struct IssuesView: View {
     }
 }
 
+/// The street, with a window lit for everything that is wrong.
+private struct IssuesSceneryRow: View {
+    let store: StoreOf<IssuesFeature>
+    @LivePlace private var place
+
+    var body: some View {
+        // Nothing at all in the plain look, not an empty row.
+        if place != nil {
+            PlaceScenery(RooftopScenery.self, model: model)
+                .padding(.bottom, Metrics.stackSpacing)
+        }
+    }
+
+    /// One window for each room with something open. A problem with no room of
+    /// its own gets a window to itself.
+    private var model: RooftopScenery.Model {
+        var urgent: [String: Bool] = [:]
+        for issue in store.issues where issue.isOpen {
+            let room = issue.area == .other ? issue.id.rawValue : issue.area.rawValue
+            urgent[room] = urgent[room] == true || issue.severity == .urgent
+        }
+        let rooms = urgent.sorted {
+            $0.value != $1.value ? $0.value : $0.key < $1.key
+        }
+        return RooftopScenery.Model(
+            windows: rooms.prefix(RooftopScenery.Model.capacity).map {
+                .init(seed: HomePaper.seed($0.key), isUrgent: $0.value)
+            },
+            isLoaded: store.hasLoaded
+        )
+    }
+}
+
 // MARK: - One problem
 
 /// One thing that is wrong with the house.
@@ -963,17 +998,10 @@ private struct IssueRow: View {
                     }
                 }
 
-                HStack(spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Image(systemName: issue.area.symbol)
                         .font(.system(size: 9))
-                    Text(issue.area.title)
-                    Text(verbatim: "·")
-                    Text(issue.status.title)
-                        .foregroundStyle(.primary)
-                    if let assigneeName {
-                        Text(verbatim: "·")
-                        Text(assigneeName).lineLimit(1)
-                    }
+                    whereItStands
                 }
                 .font(.caption)
                 .foregroundStyle(.secondaryText)
@@ -1013,6 +1041,14 @@ private struct IssueRow: View {
         .contentShape(.rect)
         .glassEffectID(issue.id.rawValue, in: glass)
         .accessibilityElement(children: .combine)
+    }
+
+    /// "Kitchen · Booked · Oskar" as one text, so a narrow row breaks between
+    /// the words: side by side, Turkish came out as "Mutfa / k".
+    private var whereItStands: Text {
+        let status = Text(issue.status.title).foregroundStyle(.primary)
+        guard let assigneeName else { return Text("\(Text(issue.area.title)) · \(status)") }
+        return Text("\(Text(issue.area.title)) · \(status) · \(Text(verbatim: assigneeName))")
     }
 
     /// The photo when there is one, and the category on its severity colour
