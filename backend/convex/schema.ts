@@ -1877,6 +1877,12 @@ export default defineSchema({
      * hemisphere can't be flipped to bring a season's species round early.
      */
     region_set_at: v.optional(v.number()),
+    /**
+     * Nestie's pushes in the last 7 house days, one row each: what the cap
+     * reads (`mayNudge`, lib/companionVote.ts). Written with the push, and
+     * pruned to the week on every write.
+     */
+    notes_sent: v.optional(v.array(v.object({ day: v.string(), key: v.string() }))),
     created: v.number(),
     updated: v.number(),
   }).index("by_home", ["home_id"]),
@@ -1954,6 +1960,21 @@ export default defineSchema({
      * existed, which nobody is shown late.
      */
     uncelebrated: v.optional(v.array(v.id("users"))),
+    /**
+     * The last time each of the three acts was done, and by whom: how fresh a
+     * wish looks. At most one entry per act. Never read by growth.
+     */
+    care_acts: v.optional(
+      v.array(
+        v.object({
+          act: v.union(v.literal("nourish"), v.literal("delight"), v.literal("cuddle")),
+          at: v.number(),
+          user_id: v.id("users"),
+        }),
+      ),
+    ),
+    /** What the house calls this one (`companion:rename`), kept on its album card. Absent: no name. */
+    name: v.optional(v.string()),
   })
     // The album: `eq(status, "graduated")`, newest first.
     .index("by_home_status_graduated", ["home_id", "status", "graduated_at"])
@@ -2041,6 +2062,8 @@ export default defineSchema({
     weight: v.number(),
     /** For chores: the title, normalised, to spot the same chore twice in a day. */
     title_key: v.optional(v.string()),
+    /** Care rows only: which acts this person did that day, each once. Growth never reads it. */
+    acts: v.optional(v.array(v.union(v.literal("nourish"), v.literal("delight"), v.literal("cuddle")))),
   })
     .index("by_companion_key", ["companion_id", "key"])
     // Recounting one day.

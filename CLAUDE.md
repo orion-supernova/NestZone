@@ -352,6 +352,20 @@ before changing anything here.
   part. The MVP's one-phone file is offered once per person and home to
   `importLocal` and kept. `-nestieBench 1` runs it signed out against a
   stand-in server (`-nestieOrder pushFirst|answerFirst`).
+- **Three acts, one care.** `companion:care` takes an optional `act`
+  (`nourish`, `delight`, `cuddle`; absent is what the old button drew,
+  `defaultAct`). An act is only a record (`acts` on the day's care row,
+  `care_acts` on the companion, ten minutes apart): growth, `counted` and the
+  ledger keys never read it. A companion's `name` (`companion:rename`, 24
+  characters as a person counts them) goes with it to the album and never into
+  a push.
+- **Visitors are computed, never stored** (`visitsFor`, lib/visitors.ts): the
+  house's id and day alone, six a fortnight, no reward. Its table is in dated
+  editions: add one, never edit one.
+- **Nestie's ordinary pushes are capped** (`mayNudge`, `notes_sent`): one a
+  house day, two in seven days, giving way to ready, vote and arrived. A care
+  is pushed only when it woke Nestie up. `node backend/scripts/test-companion.mjs`
+  runs the real handlers in memory, without the deployment.
 - **A graduation is never lost.** When `start` graduates a ready companion in
   the same write (`graduated`), the moment is held in `State.moment` (memory
   only: after a relaunch the album card is the record) and plays once, 450 ms

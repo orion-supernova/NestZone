@@ -51,8 +51,10 @@ import {
   availableDecor,
   bankAfterGap,
   bankStep,
+  careAct,
   careGrowth,
   cleanLayout,
+  cleanName,
   cleanOffset,
   cleanRegion,
   colourKey,
@@ -61,7 +63,9 @@ import {
   dayStart,
   dayTally,
   daysBetween,
+  defaultAct,
   ensureHouse,
+  freshenActs,
   growthKind,
   growthSource,
   grownAllFree,
@@ -92,12 +96,16 @@ import {
   VOTE_MS,
   VOTE_ROWS_MAX,
   answeredAll,
+  mayNudge,
   ranking,
   tally,
   voteHow,
   voteOptions,
+  withNote,
   type NoteKey,
+  type NudgeKey,
 } from "./lib/companionVote";
+import { visitsAround } from "./lib/visitors";
 
 const HOUR_MS = 3_600_000;
 
@@ -226,6 +234,13 @@ const currentValue = v.object({
   undecided: v.boolean(),
   /** The colourway, 1–3, or `null` for the original. */
   colour: v.union(v.number(), v.null()),
+  /**
+   * When each act was last done and by whom, at most one entry per act, in no
+   * order. An act nobody has done yet is absent.
+   */
+  acts: v.array(v.object({ act: careAct, at: v.number(), userId: v.id("users") })),
+  /** What the house calls it, or `null`. */
+  name: v.union(v.string(), v.null()),
 });
 
 const voteOptionValue = v.object({
@@ -273,6 +288,8 @@ const graduateValue = v.object({
   graduatedAt: v.number(),
   /** The colourway it grew in, 1–3, or `null` for the original. */
   colour: v.union(v.number(), v.null()),
+  /** What the house called it, or `null`. */
+  name: v.union(v.string(), v.null()),
 });
 
 /**
@@ -292,6 +309,8 @@ const missedValue = v.object({
   finale: v.boolean(),
   /** What it put in the house's jar. */
   paid: coinsValue,
+  /** What the house called it, or `null`: the ceremony names it on this phone too. */
+  name: v.union(v.string(), v.null()),
 });
 
 /** A graduation older than this is the album's, not a moment to play. */
@@ -301,6 +320,19 @@ const recentValue = v.object({
   kind: growthKind,
   at: v.number(),
   userId: v.union(v.id("users"), v.null()),
+  /** Care rows only: what that person did that day. Absent on a care from before the acts. */
+  acts: v.optional(v.array(careAct)),
+});
+
+/** Somebody dropping by for one of the house's days (lib/visitors.ts). Gives nothing. */
+const visitValue = v.object({
+  /** Which visitor. One a build doesn't know draws nothing. */
+  id: v.string(),
+  /** The house's day, start and end. The firefly's too: the phone knows when its own sky is dark. */
+  from: v.number(),
+  until: v.number(),
+  /** Seeds the drawing: a whole number under 2^32. */
+  seed: v.number(),
 });
 
 const jarEntryValue = v.object({
@@ -341,6 +373,11 @@ export const forHome = query({
     vote: v.union(voteValue, v.null()),
     /** A graduation the caller has not seen yet, to play once. Absent from older builds' reading. */
     missed: v.union(missedValue, v.null()),
+    /**
+     * Visitors from yesterday to a week ahead, soonest first, the same for
+     * everybody in the house. Empty until the house has a place (`setPlace`).
+     */
+    visits: v.array(visitValue),
   }),
   handler: async (ctx, { homeId }) => {
     const user = await requireUser(ctx);
@@ -354,6 +391,7 @@ export const forHome = query({
       jar: [],
       vote: null,
       missed: null,
+      visits: [],
     };
     const house = await houseFor(ctx, homeId);
     if (!house) return empty;
@@ -377,6 +415,7 @@ export const forHome = query({
             colour: newest.colour ?? null,
             finale: house.finale_at !== undefined && house.finale_at === newest.graduated_at,
             paid: CATALOG.rewards.graduation,
+            name: newest.name ?? null,
           }
         : null;
 
@@ -483,9 +522,16 @@ export const forHome = query({
             myCareDays: care.map((row) => row.day),
             undecided: growing.undecided === true,
             colour: growing.colour ?? null,
+            acts: (growing.care_acts ?? []).map((a) => ({ act: a.act, at: a.at, userId: a.user_id })),
+            name: growing.name ?? null,
           }
         : null,
-      recent: recent.map((row) => ({ kind: row.kind, at: row.at, userId: row.user_id ?? null })),
+      recent: recent.map((row) => ({
+        kind: row.kind,
+        at: row.at,
+        userId: row.user_id ?? null,
+        ...(row.acts ? { acts: row.acts } : {}),
+      })),
       jar: jar.map((row) => ({
         id: row._id,
         kind: row.kind,
@@ -497,6 +543,7 @@ export const forHome = query({
       })),
       vote,
       missed,
+      visits: visitsAround(homeId, Date.now(), house.tz_offset),
     };
   },
 });
@@ -540,6 +587,7 @@ export const album = query({
       startedAt: c.started_at,
       graduatedAt: c.graduated_at ?? c.started_at,
       colour: c.colour ?? null,
+      name: c.name ?? null,
     }));
   },
 });
@@ -808,6 +856,13 @@ async function announce(
   await ctx.db.patch(companion._id, { notified: [...new Set([...notified, key, ...alsoMark])] });
   const mode = companionNotify();
   if (mode === "off") return;
+  // Never held back by the cap, but the day is Nestie's: an ordinary push
+  // gives way to this one.
+  const house = await houseFor(ctx, companion.home_id);
+  if (house) {
+    const today = dayOf(Date.now(), tzOf(companion, house));
+    await ctx.db.patch(house._id, { notes_sent: withNote(house.notes_sent, today, key) });
+  }
   const copy = NESTIE_NOTES[key][PUSH_LANGUAGE];
   await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
     homeId: companion.home_id,
@@ -824,24 +879,31 @@ async function announce(
 /**
  * The other things Nestie says, which are not once per companion and so carry
  * their own idempotency at the caller: the same `COMPANION_NOTIFY` gate and
- * the same route through `push.notifyHome` as `announce`.
+ * the same route through `push.notifyHome` as `announce`. Capped (`mayNudge`),
+ * and the cap is read and written in the write that schedules the push, so two
+ * at once can't both slip under it. `today` is the companion's own day.
  */
 async function sayToHouse(
   ctx: MutationCtx,
-  homeId: Id<"homes">,
+  houseId: Id<"companion_homes">,
   copy: { title: string; body: string },
-  topic: "companion.care" | "companion.thirsty",
+  key: NudgeKey,
+  today: string,
   actor?: Id<"users">,
 ): Promise<void> {
   const mode = companionNotify();
   if (mode === "off") return;
+  // Read fresh: this same write may have just announced a milestone.
+  const house = await ctx.db.get(houseId);
+  if (!house || !mayNudge(house.notes_sent, today)) return;
+  await ctx.db.patch(house._id, { notes_sent: withNote(house.notes_sent, today, key) });
   await ctx.scheduler.runAfter(0, internal.push.notifyHome, {
-    homeId,
+    homeId: house.home_id,
     actor,
     title: copy.title,
     body: copy.body,
     category: NESTIE_CATEGORY,
-    topic,
+    topic: `companion.${key}`,
     // Builds before 1.14.0 have no switch for these and open nothing on a tap.
     minAppVersion: "1.14.0",
     ...(mode === "sandbox" ? { environment: "sandbox" as const, skipFeed: true } : {}),
@@ -1422,15 +1484,25 @@ export const start = mutation({
 });
 
 /**
- * Water or pet it. Counts once per person per day, for the care track; every
- * other tap is the phone's own reaction and writes nothing.
+ * Look after it: nourish, delight or cuddle. Whichever it is, it counts once
+ * per person per day, for the care track; `counted` says this was that one.
+ *
+ * The act only records what was done: on the person's row for the day (each
+ * act once) and as the companion's last time for it (`freshenActs`, at most
+ * every ten minutes). It never moves the growth, so a day's second and third
+ * act cost two small patches and no recount. Builds before the acts send none
+ * and get what their one button draws (`defaultAct`).
  */
 export const care = mutation({
-  args: { homeId: v.id("homes") },
+  args: {
+    homeId: v.id("homes"),
+    /** Absent, or null from a client that writes nothing that way: the old button's. */
+    act: v.optional(v.union(careAct, v.null())),
+  },
   returns: v.object({ counted: v.boolean() }),
-  handler: async (ctx, { homeId }) => {
+  handler: async (ctx, { homeId, act: sent }) => {
     const user = await requireUser(ctx);
-    await requireHomeMember(ctx, homeId);
+    const home = await requireHomeMember(ctx, homeId);
     const house = await houseFor(ctx, homeId);
     const companion = house?.current_id ? await ctx.db.get(house.current_id) : null;
     if (!house || !companion || companion.status !== "growing") return { counted: false };
@@ -1439,7 +1511,15 @@ export const care = mutation({
     const tz = tzOf(companion, house);
     const day = dayOf(now, tz);
     const key = `care:${companion._id}:${user._id}:${day}`;
+    const act = sent ?? defaultAct(companion.species, companion.undecided === true);
+    // Asked before this care is written, or the answer would always be no.
+    const wokeIt = !companion.undecided && (await quietDays(ctx, companion, tz, now)).quiet >= THIRSTY_DAYS;
     const days = await putEntry(ctx, companion, tz, { key, kind: "care", at: now, userId: user._id, weight: 1, keepAt: true });
+    const row = await entryFor(ctx, companion, key);
+    const newToday = row !== null && !(row.acts ?? []).includes(act);
+    if (newToday) await ctx.db.patch(row._id, { acts: [...(row.acts ?? []), act] });
+    const acts = freshenActs(companion.care_acts, { act, at: now, user_id: user._id }, newToday);
+    if (acts) await ctx.db.patch(companion._id, { care_acts: acts });
     // The mood reads the last care, so a later tap the same day still says
     // someone came by — a minute apart, not on every tap of a happy burst.
     if (days.length || now - (companion.last_care_at ?? 0) > 60_000) {
@@ -1447,24 +1527,58 @@ export const care = mutation({
     }
     if (days.length) await recount(ctx, companion._id, house, days);
 
-    // The rest of the house hears the day's first care, and only that: two
-    // people tapping is still one push a day. `last_care_at` as it was before
-    // this tap says whether anybody already came by today, and a retry of this
-    // write sees its own tap there and stays quiet.
-    const before = companion.last_care_at;
-    if (days.length && (before === undefined || dayOf(before, tz) !== day)) {
+    // The rest of the house hears it only when it woke Nestie from thirsty or
+    // dozing: the scene already shows an ordinary day's care. A retry, or a
+    // second person a moment later, finds this care written and stays quiet.
+    // Somebody living alone has nobody to tell, and it must not use up the cap.
+    if (days.length && wokeIt && home.members.length > 1) {
       const kind = isPetSpecies(companion.species) ? "pet" : "plant";
       const copy = NESTIE_CARED[kind][PUSH_LANGUAGE];
       const name = user.name?.trim() || SOMEONE[PUSH_LANGUAGE];
       await sayToHouse(
         ctx,
-        homeId,
+        house._id,
         { title: copy.title.replace("{name}", name), body: copy.body },
-        "companion.care",
+        "care",
+        day,
         user._id,
       );
     }
     return { counted: days.length > 0 };
+  },
+});
+
+/**
+ * What the house calls the one growing now. Anybody in the house may, as often
+ * as they like; the last one stands. An empty name takes it off. It goes to
+ * the album with its companion, and the next one starts without. Never put in
+ * a push or a feed row.
+ *
+ * Refused with `INVALID` when it is too long or can't be shown on one line
+ * (`cleanName`), and with a plain error when nothing is growing.
+ */
+export const rename = mutation({
+  args: {
+    homeId: v.id("homes"),
+    name: v.string(),
+    /**
+     * The one the person was naming. A graduation can plant the next seed while
+     * the field is open, and the name must not land on that.
+     */
+    companionId: v.optional(v.id("companions")),
+  },
+  /** As stored: trimmed, or `null` when it was cleared. */
+  returns: v.object({ name: v.union(v.string(), v.null()) }),
+  handler: async (ctx, { homeId, name: sent, companionId }) => {
+    await requireHomeMember(ctx, homeId);
+    const name = cleanName(sent);
+    const house = await houseFor(ctx, homeId);
+    const companion = house?.current_id ? await ctx.db.get(house.current_id) : null;
+    if (!companion || companion.status !== "growing") throw new Error("Nothing is growing here yet");
+    if (companionId !== undefined && companionId !== companion._id) throw new Error("That one has moved on");
+    if (companion.undecided) throw new Error("Nothing to name until the vote is over");
+    if (companion.name !== name) await ctx.db.patch(companion._id, { name });
+    return { name: name ?? null };
   },
 });
 
@@ -2369,6 +2483,31 @@ const THIRSTY_DAYS = 3;
 const DOZING_DAYS = 7;
 
 /**
+ * How many of its own days a companion has been quiet, and the latest thing
+ * that wasn't: its start, its last care, or the last thing the house did that
+ * it counted. The one rule for `sweepThirsty` and for whether a care woke it.
+ * The growth row is read only when the first two don't already say it was busy.
+ */
+async function quietDays(
+  ctx: MutationCtx,
+  companion: Doc<"companions">,
+  tz: number,
+  now: number,
+): Promise<{ quiet: number; last: number }> {
+  const today = dayOf(now, tz);
+  const known = Math.max(companion.started_at, companion.last_care_at ?? 0);
+  const sinceKnown = daysBetween(dayOf(known, tz), today);
+  if (sinceKnown < THIRSTY_DAYS) return { quiet: sinceKnown, last: known };
+  const newest = await ctx.db
+    .query("companion_growth")
+    .withIndex("by_companion_at", (q) => q.eq("companion_id", companion._id))
+    .order("desc")
+    .first();
+  const last = Math.max(known, newest?.at ?? 0);
+  return { quiet: daysBetween(dayOf(last, tz), today), last };
+}
+
+/**
  * Nestie asks for a visit once a house has gone quiet: the same rule the card
  * draws thirsty by — three of the companion's own days since the latest of its
  * start, its last care and the last thing the house did that it counted — and
@@ -2382,6 +2521,8 @@ const DOZING_DAYS = 7;
  * is kept, and a stretch is never asked about twice even if its day moves back
  * (a chore unticked). Not again at dozing, and not for the first time either:
  * a house that was already a week quiet when this shipped is not woken by it.
+ * One held back by the cap (`mayNudge`) is not marked, so it may still ask on a
+ * later evening of the same stretch.
  *
  * Reads only companions that are growing (`by_status`), a page at a time, and
  * per companion its newest growth row only when its start and last care alone
@@ -2413,27 +2554,19 @@ export const sweepThirsty = internalMutation({
       if (hour < THIRSTY_FROM_HOUR || hour >= THIRSTY_UNTIL_HOUR) continue;
 
       const today = dayOf(now, offset);
-      const quietSince = (at: number) => daysBetween(dayOf(at, offset), today);
-      const known = Math.max(companion.started_at, companion.last_care_at ?? 0);
-      if (quietSince(known) < THIRSTY_DAYS) continue;
-      const newest = await ctx.db
-        .query("companion_growth")
-        .withIndex("by_companion_at", (q) => q.eq("companion_id", companion._id))
-        .order("desc")
-        .first();
-      const last = Math.max(known, newest?.at ?? 0);
-      const quiet = quietSince(last);
+      const { quiet, last } = await quietDays(ctx, companion, offset, now);
       if (quiet < THIRSTY_DAYS || quiet >= DOZING_DAYS) continue;
 
       const stretch = dayOf(last, offset);
       const notified = companion.notified ?? [];
       const asked = notified.filter((k) => k.startsWith("thirsty:")).map((k) => k.slice("thirsty:".length));
       if (asked.some((day) => day >= stretch)) continue;
+      if (!mayNudge(house.notes_sent, today)) continue;
       await ctx.db.patch(companion._id, {
         notified: [...notified.filter((k) => !k.startsWith("thirsty:")), `thirsty:${stretch}`],
       });
       const kind = isPetSpecies(companion.species) ? "pet" : "plant";
-      await sayToHouse(ctx, companion.home_id, NESTIE_THIRSTY[kind][PUSH_LANGUAGE], "companion.thirsty");
+      await sayToHouse(ctx, house._id, NESTIE_THIRSTY[kind][PUSH_LANGUAGE], "thirsty", today);
       sent++;
     }
 
