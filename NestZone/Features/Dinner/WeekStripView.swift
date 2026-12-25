@@ -80,6 +80,7 @@ private struct WeekDayCell: View {
     let onServings: () -> Void
 
     @Environment(\.theme) private var theme
+    @LivePlace private var place
 
     var body: some View {
         VStack(spacing: 4) {
@@ -93,13 +94,17 @@ private struct WeekDayCell: View {
         .padding(.bottom, day.plan?.recipe != nil ? 8 : 0)
         .frame(width: 84)
         .glassCard(cornerRadius: Metrics.tightRadius, interactive: true)
+        // Today's sheet is the yellow one.
+        .paperTone(day.isToday ? .sun : .plain)
         .overlay {
-            if day.isToday {
+            if day.isToday, place == nil {
                 RoundedRectangle(cornerRadius: Metrics.tightRadius)
                     .strokeBorder(theme.accent, lineWidth: 1.5)
             }
         }
     }
+
+    private static let onPlate = Palette.adaptive("2A1730", "2A1730", "1A0D1F", "1A0D1F")
 
     private var servingsChip: some View {
         Button(action: onServings) {
@@ -138,9 +143,14 @@ private struct WeekDayCell: View {
                     .foregroundStyle(.primary)
 
                 if let plan = day.plan {
-                    Image(systemName: plan.kind.symbol)
-                        .font(.callout)
-                        .foregroundStyle(.accentText)
+                    if place == nil {
+                        Image(systemName: plan.kind.symbol)
+                            .font(.callout)
+                            .foregroundStyle(.accentText)
+                    } else {
+                        PlateArt(name: plan.headline ?? String(localized: plan.kind.title))
+                            .frame(width: 54, height: 54)
+                    }
                     Text(plan.headline ?? String(localized: plan.kind.title))
                         .font(.caption2)
                         .foregroundStyle(.secondaryText)
@@ -148,9 +158,20 @@ private struct WeekDayCell: View {
                         .multilineTextAlignment(.center)
                         .frame(minHeight: 28, alignment: .top)
                 } else {
-                    Image(systemName: isLocked ? "lock.fill" : "plus")
-                        .font(.callout)
-                        .foregroundStyle(.secondaryText)
+                    if place == nil {
+                        Image(systemName: isLocked ? "lock.fill" : "plus")
+                            .font(.callout)
+                            .foregroundStyle(.secondaryText)
+                    } else {
+                        PlateArt(empty: true)
+                            .frame(width: 54, height: 54)
+                            .overlay {
+                                Image(systemName: isLocked ? "lock.fill" : "plus")
+                                    .font(.footnote.weight(.bold))
+                                    // On the plate, which is white in either appearance.
+                                    .foregroundStyle(Self.onPlate)
+                            }
+                    }
                     Text(L10n.dinnerWeekEmpty)
                         .font(.caption2)
                         .foregroundStyle(.secondaryText)
@@ -162,7 +183,7 @@ private struct WeekDayCell: View {
             .padding(.bottom, day.plan?.recipe != nil ? 0 : 10)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: "\(day.weekday) \(day.number)"))
     }

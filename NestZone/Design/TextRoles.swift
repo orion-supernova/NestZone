@@ -22,7 +22,7 @@ public struct TextRole: ShapeStyle {
 
     public func resolve(in environment: EnvironmentValues) -> Color {
         switch role {
-        case .secondary: Palette.textSecondary
+        case .secondary: environment.paperTone == .plain ? Palette.textSecondary : PaperTone.secondaryInk
         case .tertiary: Palette.textTertiary
         case .accent: environment.theme.ink
         case .onAccent: environment.theme.onAccent

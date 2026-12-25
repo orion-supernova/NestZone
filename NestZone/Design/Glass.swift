@@ -50,6 +50,7 @@ private struct GlassCardSurface: ViewModifier {
     let interactive: Bool
 
     @LivePlace private var place
+    @Environment(\.paperTone) private var tone
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -61,7 +62,7 @@ private struct GlassCardSurface: ViewModifier {
             content
                 .background {
                     let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    shape.fill(PlacePalette.paper)
+                    shape.fill(tone.fill)
                         .overlay { if let tinted { shape.fill(tinted) } }
                 }
                 .contentShape(.rect(cornerRadius: cornerRadius, style: .continuous))

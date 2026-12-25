@@ -38,6 +38,8 @@ struct MessageBubble: View, Equatable {
     /// Replying makes sense: not in a thread closed by a block.
     let canReply: Bool
     let isPinned: Bool
+    /// Others' bubbles are paper on the table rather than glass.
+    let isPaper: Bool
     let isBeingEdited: Bool
     let me: UserID?
     /// What the server says, with the person's own choice laid over it.
@@ -58,6 +60,7 @@ struct MessageBubble: View, Equatable {
             && lhs.isBeingEdited == rhs.isBeingEdited && lhs.me == rhs.me
             && lhs.reactions == rhs.reactions && lhs.quoteName == rhs.quoteName
             && lhs.mentionNames == rhs.mentionNames && lhs.highlight == rhs.highlight
+            && lhs.isPaper == rhs.isPaper
     }
 
     @Environment(\.theme) private var theme
@@ -252,10 +255,13 @@ struct MessageBubble: View, Equatable {
                     // readable at a glance; everyone else's is glass.
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(theme.accentFill)
+                } else if isPaper {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(PlacePalette.paper)
                 }
             }
             .glassEffect(
-                isMine ? .identity : .regular,
+                isMine || isPaper ? .identity : .regular,
                 in: .rect(cornerRadius: 18, style: .continuous)
             )
     }
@@ -282,7 +288,7 @@ struct MessageBubble: View, Equatable {
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .frame(width: size.width, height: size.height, alignment: .leading)
-            .background(isMine ? AnyShapeStyle(theme.accentFill) : AnyShapeStyle(Palette.bubblePreview))
+            .background(isMine ? AnyShapeStyle(theme.accentFill) : AnyShapeStyle(isPaper ? PlacePalette.paper : Palette.bubblePreview))
             .environment(\.theme, theme)
             .environment(\.colorScheme, scheme)
         let renderer = ImageRenderer(content: flat)

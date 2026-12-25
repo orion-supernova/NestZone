@@ -21,7 +21,8 @@ NestZone/                 the app target — one module, four layers
     Customize/            Today's sections: Automatic, Always or Off, and their order
     Now/                  the dock over the tab bar, and tonight's dinner
     Capture/              Add anything: one field that files a line in the right module
-    Companion/            Nestie: the house's plant or pet on Today (Debug builds only, for now)
+    Scan/                 a receipt or bill photographed, read on the phone, filed in Money
+    Companion/            Nestie: the house's plant or pet, half of Today, and its room
   Resources/              Localizable.xcstrings, bundled sample recipes
 backend/convex/           Convex functions (queries, mutations, actions)
 backend/changelog.json    the app's release notes — see "Shipping a change"
@@ -261,11 +262,13 @@ each tab on the segment you name, to measure a first build of any of them.
   turns it into a `Target`, and `MainFeature.open` decides. A new cross-link is
   a new `Target` case, not a push from inside a feature.
 - **The dock** (`NowFeature`, drawn by `NowDock` as the tab bar's bottom
-  accessory) shows the one live thing — an event under way or within three
-  hours, tonight's dinner after 16:00, an open movie round — and always a `+`
-  for Add anything. Nestie's face is at its leading edge (`DockNestie`, gone
-  when her size is Off) and opens her room. It lives for the whole tab bar, so its subscriptions do
-  too. `tabViewBottomAccessory(isEnabled:)` is 26.1, behind `#available`: the
+  accessory) pages sideways through the live things, most urgent first: an
+  event under way or within three hours, tonight's dinner after 16:00, an open
+  movie round. Each has a paper emblem that moves for a few seconds when it
+  arrives and then rests, and its own button (Join, Cook, Vote). The `+` is
+  always there; held, it picks a kind for Add anything. Nestie is not in the
+  dock (owner, 2026-12-25): Today has her. It lives for the whole tab bar, so
+  its subscriptions do too. `tabViewBottomAccessory(isEnabled:)` is 26.1, behind `#available`: the
   app's floor stays 26.0.
 - **Invites are links and QR codes; the typed code still works**
   (`Features/Invite/`, `InviteClient`, backend `invites.ts`). Settings →
@@ -317,9 +320,12 @@ before changing anything here.
 
 - **A window and a room (2.3.0).** Today opens on `NestieStage`, the live
   scene full bleed under the status bar (`NestieSize`: Big, Small or Off per
-  phone and house, `appNestieSizes`, set in Customize Today), with one care
-  button; its height never moves per frame. Tapping her or the dock face opens
-  `NestieRoom`, a full-screen cover with the hand care, growth, what the house
+  phone and house, `appNestieSizes`, set in Customize Today; Big is 55% of the
+  screen, Small 34%), with one care button; its height never moves per frame.
+  Every touch on the picture is answered (`ScenePlay`), and a sideways rub
+  strokes her while the page keeps its own scroll. Her name opens
+  `NestieRoom`, a full-screen cover that is one scroll (the picture collapses,
+  it never pins a small list under itself), with the hand care, growth, what the house
   did, Decorate, Album, Holidays and the jar. There is exactly one live scene:
   the stage holds still under the room, under covering sheets and off stage
   (`rootOnStage`), and draws nothing then. Everything Nestie presents is in
@@ -835,16 +841,28 @@ makes fixing a typo in an old note free.
   Read it through `@LivePlace`, which is also `nil` in anything presented. In a
   place, cards are paper (`GlassCardSurface` switches by itself), headings are
   Young Serif (`displayFont`, headings only, never body text or numbers), the
-  bar's add uses `barAddInk()` and loading blocks are `SkeletonBlock`.
+  bar's add uses `barAddInk()` and loading blocks are `SkeletonBlock`. Groups are
+  coloured sheets, not white pills: `PaperTone.turn(index)` with `.paperTone`
+  outside a card, or `.paperRow` for `List` rows that share one sheet.
 - **Scenery is a pure painter** (`SceneryPainter`, `Design/Place/Scenery/`):
   model, previous model and time in, shapes out, no state and no store. It is
   the exception to "nothing runs continuously at rest", because
   `PlaceScenery` stops it when the segment, tab, a sheet, scrolling, the
   background or Reduce Motion hides it, and runs at 15 fps on a phone saving
-  power. What changes while unseen plays when it is seen. Anything new that
+  power. What changes while unseen plays when it is seen.
+  A painter names its `spots`, so every object answers a finger (`wobble`,
+  `played`, `isOn`, `finger`); the host owns the haptic, the hit sizes and the
+  horizontal sweep. Anything new that
   covers the tab bar goes into `MainFeature.State.isInFront`, or the scenery
   and Nestie keep moving under it. The scenery says nothing the list does not,
   so it is hidden from VoiceOver.
+- **A drag beside a scroll ends without `onEnded`.** The page can take it over,
+  so what a drag holds is let go from a `@GestureState` flag's `onChange`, and
+  a moment keyed on a counter remembers the last one it played, or it plays
+  again each time the screen returns.
+- **A scan is read on the phone** (Vision, `ScanParser`, plain rules with tests)
+  and nothing is filed or ticked before the person has seen it. Shopping ticks
+  need the whole word, and a bare "$" or "kr" is the house's own currency.
 - **On an accent fill write `theme.onAccent`, never white.** Paper, the default
   theme, has a cream fill in the dark. A prominent glass button needs both
   `.tint(theme.accentFill)` and `.foregroundStyle(.onAccent)`.

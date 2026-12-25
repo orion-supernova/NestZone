@@ -35,6 +35,10 @@ public struct CalendarView: View {
     /// (a link opening an event, a month step that also moves the day) is silent.
     @State private var scrubs = 0
     @State private var dayTaps = 0
+    /// Which way the last month step went, for the page turn.
+    @State private var turnsForward = true
+    /// Your own "going"s, each worth a little confetti.
+    @State private var yeses = 0
 
     public init(store: StoreOf<CalendarFeature>) {
         self.store = store
@@ -65,7 +69,8 @@ public struct CalendarView: View {
                     upgrade: { store.send(.pollComposeTapped) }
                 )
 
-                billsDue
+                // On paper the month comes first and what it costs after it.
+                if place == nil { billsDue }
 
                 // Overlaid rather than stacked. In the lazy stack the face on its
                 // way out and the one on its way in sat one above the other for
@@ -105,6 +110,7 @@ public struct CalendarView: View {
                         .transition(.opacity.combined(with: .offset(y: 10)))
                     }
                 }
+                if place != nil { billsDue }
             }
             .padding(.bottom, Metrics.scrollBottomInset)
             .animation(Motion.spring, value: store.mode)
@@ -285,7 +291,7 @@ public struct CalendarView: View {
             } label: {
                 VStack(spacing: 1) {
                     Text(store.month.date, format: .startOfLine(.dateTime.month(.wide).year()))
-                        .font(.headline)
+                        .modifier(PaperHeading(style: .title2, plain: .headline, isPaper: place != nil))
                         .contentTransition(.numericText())
                     if !store.month.isCurrent {
                         Text(L10n.calendarJumpToToday)
@@ -303,7 +309,7 @@ public struct CalendarView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 8)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .modifier(ScrubberSurface(isPaper: place != nil))
         .padding(.horizontal, Metrics.screenPadding)
         .animation(Motion.spring, value: store.month)
         .sensoryFeedback(.selection, trigger: scrubs)
@@ -316,6 +322,7 @@ public struct CalendarView: View {
     ) -> some View {
         Button {
             scrubs += 1
+            turnsForward = step > 0
             store.send(.monthStepped(by: step))
         } label: {
             Image(systemName: symbol)
@@ -524,7 +531,14 @@ public struct CalendarView: View {
                 GlassCard(padding: 12) {
                     VStack(spacing: 6) {
                         weekdayHeadings
-                        grid
+                        ZStack {
+                            grid
+                                // A new page for each month, in a place only:
+                                // the plain look cross-fades the cells.
+                                .id(place == nil ? Date.distantPast : store.month.date)
+                                .transition(PageTurn(isForward: turnsForward, isStill: reduceMotion))
+                        }
+                        .animation(Motion.spring, value: store.month)
                     }
                 }
                 .padding(.horizontal, Metrics.screenPadding)
@@ -595,6 +609,7 @@ public struct CalendarView: View {
                 guard abs(horizontal) > abs(value.translation.height) * 1.5,
                       abs(horizontal) > 50 else { return }
                 scrubs += 1
+                turnsForward = horizontal < 0
                 store.send(.monthStepped(by: horizontal < 0 ? 1 : -1))
             }
     }
@@ -606,9 +621,19 @@ public struct CalendarView: View {
         return VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(dayHeading(store.selectedDay))
-                        .font(.title3.weight(.semibold))
-                        .contentTransition(.numericText())
+                    HStack(spacing: 6) {
+                        if place != nil {
+                            Image(systemName: "leaf.fill")
+                                .font(.footnote)
+                                .foregroundStyle(Palette.leaf)
+                                .rotationEffect(.degrees(reduceMotion ? 0 : Double(dayTaps) * 72))
+                                .animation(Motion.pop, value: dayTaps)
+                                .accessibilityHidden(true)
+                        }
+                        Text(dayHeading(store.selectedDay))
+                            .modifier(PaperHeading(style: .title3, plain: .title3.weight(.semibold), isPaper: place != nil))
+                            .contentTransition(.numericText())
+                    }
                     if !items.isEmpty {
                         Text(L10n.calendarEventCount(items.count))
                             .font(.caption)
@@ -720,6 +745,7 @@ public struct CalendarView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)
         .glassCard(cornerRadius: Metrics.tightRadius)
+        .paperTone(.mint)
         .transition(.opacity.combined(with: .scale(scale: 0.97)))
     }
 
@@ -834,7 +860,7 @@ public struct CalendarView: View {
                     VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(dayHeading(section.day))
-                                .font(.subheadline.weight(.semibold))
+                                .modifier(PaperHeading(style: .headline, plain: .subheadline.weight(.semibold), isPaper: place != nil))
                             Text(section.day.date(), format: .dateTime.weekday(.wide))
                                 .font(.caption)
                                 .foregroundStyle(.secondaryText)
@@ -913,6 +939,13 @@ public struct CalendarView: View {
         }
         .buttonStyle(.plain)
         .glassCard(tinted: occurrence.kind.tint.opacity(0.18))
+        // Waiting for your answer, it is the yellow sheet.
+        .paperTone(occurrence.rsvp(of: store.currentUserID) == nil ? .sun : .sky)
+        .overlay {
+            ConfettiBurst(trigger: yeses)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .padding(.horizontal, Metrics.screenPadding)
     }
 
@@ -933,7 +966,10 @@ public struct CalendarView: View {
                     // acknowledge.
                     let now = store.state.occurrences[id: occurrence.id]?
                         .rsvp(of: store.currentUserID)
-                    if now != mine { rsvpTaps.record(now) }
+                    if now != mine {
+                        rsvpTaps.record(now)
+                        if now == .going { yeses += 1 }
+                    }
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: status.symbol)
@@ -995,6 +1031,7 @@ public struct CalendarView: View {
                         store.send(.eventTapped(occurrence.id))
                     }
                     .glassCard(cornerRadius: Metrics.tightRadius)
+                    .paperTone(.turn(index))
                 }
                 .contextMenu {
                     // Nothing to answer once it is over, and nothing to edit

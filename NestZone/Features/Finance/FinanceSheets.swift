@@ -1525,5 +1525,11 @@ struct FinanceDestinations: ViewModifier {
                 // scrolled half out of sight the moment the keyboard came up.
                 BudgetEditorSheet(store: store)
             }
+            .fullScreenCover(item: $store.scope(
+                state: \.destination?.scan,
+                action: \.destination.scan
+            )) { store in
+                ScanView(store: store)
+            }
     }
 }

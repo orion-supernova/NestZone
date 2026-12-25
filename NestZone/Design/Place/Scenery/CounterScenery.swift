@@ -19,18 +19,91 @@ enum CounterScenery: SceneryPainter {
 
     static var height: CGFloat { 104 }
 
+    private enum Spot {
+        static let bowl = 1
+        static let beet = 2
+        static let mug = 3
+        static let utensils = 4
+        static let bottle = 5
+        static let onion = 6
+    }
+
+    static func spots(_ model: Model) -> [ScenerySpot] {
+        [
+            ScenerySpot(Spot.bowl, CGRect(x: 143, y: 34, width: 114, height: 56)),
+            ScenerySpot(Spot.bottle, CGRect(x: 320, y: 12, width: 40, height: 76)),
+            ScenerySpot(Spot.mug, CGRect(x: 270, y: 50, width: 40, height: 42)),
+            ScenerySpot(Spot.onion, CGRect(x: 88, y: 54, width: 38, height: 36)),
+            ScenerySpot(Spot.beet, CGRect(x: 30, y: 26, width: 48, height: 62)),
+            ScenerySpot(Spot.utensils, CGRect(x: 92, y: 0, width: 66, height: 40)),
+        ]
+    }
+
     static func draw(_ context: inout GraphicsContext, _ moment: SceneryMoment<Model>) {
         let dark = moment.isDark
         let time = moment.time
-        HomeTable.rail(context, x: 92, time: time, isDark: dark)
+        HomeTable.rail(context, x: 92, time: time, swing: moment.wobble(Spot.utensils, period: 0.42, lasting: 1.8), isDark: dark)
+        chime(context, age: moment.touched(Spot.utensils), isDark: dark)
         // Everything stands a little above the page's wave.
         context.translateBy(x: 0, y: -5)
         HomeTable.cloth(context, isDark: dark)
-        beet(context, time: time, isDark: dark)
-        onion(context, time: time, isDark: dark)
-        bottle(context, time: time, isDark: dark)
-        mug(context, time: time, isDark: dark)
+        beet(context, moment: moment)
+        onion(context, moment: moment)
+        bottle(context, moment: moment)
+        mug(context, moment: moment)
+        mouse(context, moment: moment)
         bowl(context, moment: moment)
+    }
+
+    /// Two arcs ringing off the utensils, as near to a sound as paper gets.
+    private static func chime(_ context: GraphicsContext, age: Double, isDark: Bool) {
+        guard age < 0.9 else { return }
+        for index in 0..<3 {
+            let p = (age - Double(index) * 0.14) / 0.55
+            guard p > 0, p < 1 else { continue }
+            var ring = context
+            ring.opacity = 1 - p
+            let radius = 10 + CGFloat(p) * 22
+            for (from, to) in [(150.0, 210.0), (-30.0, 30.0)] {
+                ring.stroke(
+                    Path { $0.addArc(center: CGPoint(x: 123, y: 26), radius: radius + 16, startAngle: .degrees(from), endAngle: .degrees(to), clockwise: false) },
+                    with: HomePaper.white(isDark), style: StrokeStyle(lineWidth: 2.2, lineCap: .round)
+                )
+            }
+        }
+    }
+
+    /// Every third touch on the bowl, somebody else is interested.
+    private static func mouse(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        let age = moment.touched(Spot.bowl)
+        guard moment.touchCount(Spot.bowl) % 3 == 1, age < 2.2 else { return }
+        let dark = moment.isDark
+        let up = CGFloat(HomePaper.settle(min(age / 0.3, 1)) * min(max((2.2 - age) / 0.3, 0), 1))
+        let twitch = sin(age * 18) * (age > 0.6 && age < 1.2 ? 0.08 : 0)
+        let at = context.homeAt(259, 82 - up * 26, turn: twitch + 0.12)
+        for side in [-1.0, 1.0] {
+            at.homeDot(CGFloat(side) * 8, -10, 6, HomePaper.woodShade(dark))
+            at.homeDot(CGFloat(side) * 8, -10, 3.2, HomePaper.pink(dark))
+        }
+        at.fill(Path(ellipseIn: CGRect(x: -10, y: -10, width: 20, height: 22)), with: HomePaper.woodShade(dark))
+        let blink = age > 1.3 && age < 1.45
+        for side in [-1.0, 1.0] {
+            if blink {
+                at.fill(Path(CGRect(x: CGFloat(side) * 4 - 2, y: -1.6, width: 4, height: 1.3)), with: HomePaper.ink(dark))
+            } else {
+                at.homeDot(CGFloat(side) * 4, -1, 1.8, HomePaper.ink(dark))
+            }
+        }
+        at.homeDot(0, 4, 2.2, HomePaper.pink(dark))
+        for side in [-1.0, 1.0] {
+            at.stroke(
+                Path { p in
+                    p.move(to: CGPoint(x: side * 3, y: 4)); p.addLine(to: CGPoint(x: side * 14, y: 1))
+                    p.move(to: CGPoint(x: side * 3, y: 6)); p.addLine(to: CGPoint(x: side * 13, y: 8))
+                },
+                with: HomePaper.cream(dark), lineWidth: 1
+            )
+        }
     }
 
     // MARK: - The bowl
@@ -61,6 +134,18 @@ enum CounterScenery: SceneryPainter {
         // The bowl gives a little as something lands in it.
         let hit = now > before ? moment.progress(0.4, delay: 0.38) : 1
         let dip = hit < 1 ? CGFloat(sin(hit * .pi)) * 2.2 : 0
+
+        // Touched: what is in it bounces; every third time a piece leaps out
+        // onto the cloth and back. An empty bowl just rocks.
+        let age = moment.touched(Spot.bowl)
+        let taps = moment.touchCount(Spot.bowl)
+        let rock = now == 0 ? moment.wobble(Spot.bowl, period: 0.5, lasting: 1.4) * 0.1 : 0
+        var context = context
+        if rock != 0 {
+            context.translateBy(x: 200, y: 92)
+            context.rotate(by: .radians(rock))
+            context.translateBy(x: -200, y: -92)
+        }
 
         context.homeShadow(204, 94, width: 92, height: 8)
         context.fill(
@@ -97,6 +182,17 @@ enum CounterScenery: SceneryPainter {
                 y -= CGFloat(out) * 22
                 x += CGFloat(out) * 6
                 copy.opacity = 1 - out
+            }
+            let later = age - Double(index) * 0.06
+            if later > 0, later < 0.8 {
+                y -= CGFloat(abs(sin(later / 0.8 * 2 * .pi)) * (1 - later / 0.8)) * 14
+                turn += sin(later * 9) * (1 - later / 0.8) * 0.4
+            }
+            if taps % 3 == 2, index == max(now, 1) - 1, age < 1.2 {
+                let p = CGFloat(age / 1.2)
+                x += sin(p * .pi) * 52
+                y += -sin(p * 2 * .pi) * (p < 0.5 ? 34 : 6) + sin(p * .pi) * 14
+                turn += Double(p) * 4 * .pi
             }
             copy.translateBy(x: x, y: y)
             copy.scaleBy(x: wide, y: tall)
@@ -199,15 +295,18 @@ enum CounterScenery: SceneryPainter {
         p.addQuadCurve(to: CGPoint(x: -3, y: -18), control: CGPoint(x: 2, y: -10))
     }
 
-    private static func beet(_ context: GraphicsContext, time: Double, isDark: Bool) {
+    private static func beet(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        let time = moment.time
+        let isDark = moment.isDark
+        let shake = moment.wobble(Spot.beet, period: 0.28, lasting: 1.5)
         context.homeShadow(56, 93, width: 36)
         for (turn, scale, phase) in [(-0.75, 1.0, 0.0), (0.05, 1.15, 2.1), (0.8, 0.9, 4.0)] {
-            let stir = HomePaper.breeze(time, phase, speed: 0.9) * 0.09
+            let stir = HomePaper.breeze(time, phase, speed: 0.9) * 0.09 + shake * (phase == 2.1 ? -0.5 : 0.6)
             let copy = context.homeAt(54, 61, turn: turn + stir, scale: scale)
             copy.stroke(stalk, with: HomePaper.plum(isDark), style: StrokeStyle(lineWidth: 3, lineCap: .round))
             copy.homeAt(-3, -16, turn: -0.15 + stir, scale: 1.15).fill(HomePaper.leaf, with: phase == 2.1 ? HomePaper.sage(isDark) : HomePaper.greenShade(isDark))
         }
-        let body = context.homeAt(54, 92)
+        let body = context.homeAt(54, 92, scale: 1 + CGFloat(shake) * 0.08, stretch: 1 - CGFloat(shake) * 0.16)
         body.fill(beetBody, with: HomePaper.plum(isDark))
         body.fill(beetShade, with: HomePaper.plumShade(isDark))
         body.homeDot(-9, -23, 3, .color(.white.opacity(0.25)))
@@ -226,7 +325,16 @@ enum CounterScenery: SceneryPainter {
         p.addQuadCurve(to: CGPoint(x: -5, y: -1), control: CGPoint(x: -10, y: -15))
     }
 
-    private static func onion(_ context: GraphicsContext, time: Double, isDark: Bool) {
+    private static func onion(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        let time = moment.time
+        let isDark = moment.isDark
+        let roll = moment.wobble(Spot.onion, period: 0.6, lasting: 1.6)
+        var context = context
+        // It rocks on its round bottom.
+        context.translateBy(x: CGFloat(roll) * 9, y: 0)
+        context.translateBy(x: 106, y: 82)
+        context.rotate(by: .radians(roll * 0.45))
+        context.translateBy(x: -106, y: -82)
         context.homeShadow(108, 95, width: 34)
         let stir = HomePaper.breeze(time, 3, speed: 0.8) * 0.12
         context.homeAt(106, 63, turn: -0.5 + stir, scale: 0.8).fill(HomePaper.leaf, with: HomePaper.sageShade(isDark))
@@ -234,6 +342,17 @@ enum CounterScenery: SceneryPainter {
         let body = context.homeAt(106, 94)
         body.fill(onionBody, with: HomePaper.cream(isDark))
         body.stroke(onionLines, with: HomePaper.creamShade(isDark), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+        // Onions being onions.
+        let age = moment.touched(Spot.onion)
+        if moment.touchCount(Spot.onion) % 2 == 0, age < 1.2 {
+            for side in [-1.0, 1.0] {
+                let p = (age - (side > 0 ? 0.2 : 0)) / 0.9
+                guard p > 0, p < 1 else { continue }
+                var tear = context
+                tear.opacity = 1 - p * p
+                tear.homeDot(106 + CGFloat(side) * (15 + CGFloat(p) * 9), 68 - CGFloat(sin(p * .pi)) * 10 + CGFloat(p * p) * 22, 3, HomePaper.sky(isDark))
+            }
+        }
     }
 
     private static let bottleBody = Path { p in
@@ -248,19 +367,34 @@ enum CounterScenery: SceneryPainter {
         p.addQuadCurve(to: CGPoint(x: -15, y: 0), control: CGPoint(x: 0, y: 3))
     }
 
-    private static func bottle(_ context: GraphicsContext, time: Double, isDark: Bool) {
+    private static func bottle(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        let time = moment.time
+        let isDark = moment.isDark
+        let age = moment.touched(Spot.bottle)
         context.homeShadow(342, 93, width: 40)
-        let body = context.homeAt(340, 92)
+        let body = context.homeAt(340, 92, turn: moment.wobble(Spot.bottle, period: 0.45, lasting: 1.3) * 0.16)
         body.fill(bottleBody, with: HomePaper.greenShade(isDark))
         body.fill(Path(CGRect(x: -15, y: -32, width: 30, height: 20)), with: HomePaper.cream(isDark))
         body.fill(Path(CGRect(x: 6, y: -32, width: 9, height: 20)), with: HomePaper.creamShade(isDark))
         body.homeDot(-2, -22, 5, HomePaper.coral(isDark))
-        body.fill(Path(roundedRect: CGRect(x: -7, y: -75, width: 14, height: 7), cornerRadius: 2), with: HomePaper.coralShade(isDark))
+        // Glug: bubbles climb the glass and the cork pops.
+        if age < 1.6 {
+            for index in 0..<8 {
+                let p = (age - Double(index) * 0.1) / 0.7
+                guard p > 0, p < 1 else { continue }
+                var bubble = body
+                bubble.opacity = 1 - p
+                bubble.homeDot(CGFloat(sin(Double(index) * 2.1 + p * 4)) * 6, -8 - CGFloat(p) * 56, 1.6 + CGFloat(index % 3), HomePaper.sage(isDark))
+            }
+        }
+        let pop = age < 0.8 ? CGFloat(sin(age / 0.8 * .pi)) : 0
+        body.homeAt(pop * 8, -71.5 - pop * 24, turn: Double(pop) * 1.4)
+            .fill(Path(roundedRect: CGRect(x: -7, y: -3.5, width: 14, height: 7), cornerRadius: 2), with: HomePaper.coralShade(isDark))
         body.fill(Path(roundedRect: CGRect(x: -11, y: -44, width: 3.5, height: 38), cornerRadius: 1.7), with: .color(.white.opacity(0.22)))
         // A glint runs up the glass every so often.
-        let age = time.truncatingRemainder(dividingBy: 6.3)
-        if time > 0, age < 1.1 {
-            var spark = body.homeAt(-7, CGFloat(-10 - age * 46), turn: age * 1.5, scale: CGFloat(sin(age / 1.1 * .pi)) * 1.4)
+        let glint = time.truncatingRemainder(dividingBy: 6.3)
+        if time > 0, glint < 1.1 {
+            var spark = body.homeAt(-7, CGFloat(-10 - glint * 46), turn: glint * 1.5, scale: CGFloat(sin(glint / 1.1 * .pi)) * 1.4)
             spark.opacity = 0.95
             spark.fill(HomePaper.star, with: .color(.white))
         }
@@ -270,16 +404,33 @@ enum CounterScenery: SceneryPainter {
         p.addArc(center: CGPoint(x: 11, y: -13), radius: 7, startAngle: .degrees(-80), endAngle: .degrees(80), clockwise: false)
     }
 
-    private static func mug(_ context: GraphicsContext, time: Double, isDark: Bool) {
+    private static func mug(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        let time = moment.time
+        let isDark = moment.isDark
+        let age = moment.touched(Spot.mug)
+        let hop = CGFloat(abs(moment.wobble(Spot.mug, period: 0.5, lasting: 1)))
         context.homeShadow(290, 97, width: 34)
-        let body = context.homeAt(288, 96)
+        let body = context.homeAt(288, 96 - hop * 9, turn: moment.wobble(Spot.mug, period: 0.3, lasting: 0.9) * 0.14)
         body.stroke(mugHandle, with: HomePaper.cream(isDark), lineWidth: 4)
         body.fill(Path(roundedRect: CGRect(x: -13, y: -25, width: 26, height: 25), cornerRadius: 7), with: HomePaper.cream(isDark))
         body.fill(Path(CGRect(x: -13, y: -15, width: 26, height: 5)), with: HomePaper.coral(isDark))
         body.fill(Path(roundedRect: CGRect(x: 6, y: -24, width: 7, height: 23), cornerRadius: 3.5), with: .color(.black.opacity(0.07)))
         body.fill(Path(ellipseIn: CGRect(x: -12, y: -28, width: 24, height: 6)), with: HomePaper.creamShade(isDark))
         body.fill(Path(ellipseIn: CGRect(x: -10, y: -27, width: 20, height: 4)), with: HomePaper.bark(isDark))
-        context.homeSteam(287, 64, time: time, rise: 16, spread: 6, isDark: isDark)
+        context.homeSteam(287, 64 - hop * 9, time: time, rise: 16, spread: 6, isDark: isDark)
+        guard age < 2.2 else { return }
+        // Hotter for a moment, and every other time a heart in it.
+        var more = context
+        more.opacity = min((2.2 - age) / 0.6, 1)
+        more.homeSteam(287, 62, time: time * 2.6, rise: 44, spread: 11, isDark: isDark)
+        if moment.touchCount(Spot.mug) % 2 == 0 {
+            let p = age / 2.2
+            var heart = context.homeAt(287 + CGFloat(sin(p * 8)) * 5, 58 - CGFloat(p) * 46, scale: CGFloat(sin(min(p * 2, 1) * .pi / 2)))
+            heart.opacity = 1 - p * p
+            heart.homeDot(-3.4, -2, 4.4, HomePaper.pink(isDark))
+            heart.homeDot(3.4, -2, 4.4, HomePaper.pink(isDark))
+            heart.fill(Path { $0.addLines([CGPoint(x: -7.4, y: 0), CGPoint(x: 0, y: 8), CGPoint(x: 7.4, y: 0)]) }, with: HomePaper.pink(isDark))
+        }
     }
 }
 
@@ -313,12 +464,14 @@ enum HomeTable {
     }
 
     /// Two utensils swinging from a short rail, behind everything.
-    static func rail(_ context: GraphicsContext, x: CGFloat, time: Double, isDark: Bool) {
+    static func rail(_ context: GraphicsContext, x: CGFloat, time: Double, swing: Double = 0, isDark: Bool) {
         var copy = context
         copy.opacity = 0.75
         copy.fill(Path(roundedRect: CGRect(x: x, y: 5, width: 62, height: 3), cornerRadius: 1.5), with: HomePaper.pink(isDark))
         for (index, shape) in [spoon, spatula].enumerated() {
+            // Touched, they swing into each other.
             let turn = HomePaper.breeze(time, Double(index) * 2.4, speed: 0.75) * 0.08
+                + swing * (index == 0 ? -0.6 : 0.6)
             copy.homeAt(x + 18 + CGFloat(index) * 26, 7, turn: turn, scale: 0.9)
                 .fill(shape, with: HomePaper.pinkShade(isDark))
         }

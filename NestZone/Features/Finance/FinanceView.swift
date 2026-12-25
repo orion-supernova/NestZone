@@ -372,6 +372,8 @@ public struct FinanceView: View {
         if store.isLoading && !store.hasSummary {
             overviewSkeleton
         } else if store.isBlank {
+            scanCard(.receipt)
+                .padding(.horizontal, Metrics.screenPadding)
             EmptyStateView(
                 title: L10n.financeEmptyTitle,
                 message: L10n.financeEmptyMessage,
@@ -403,6 +405,8 @@ public struct FinanceView: View {
                     paymentsToConfirmCard
                 }
 
+                scanCard(.receipt).appear(0)
+
                 balanceHero.appear(0)
 
                 if let displayCurrency {
@@ -416,6 +420,7 @@ public struct FinanceView: View {
                     .redacted(reason: store.isLoading ? .placeholder : [])
                     .appear(1)
                 categoriesCard
+                    .paperTone(.mint)
                     .redacted(reason: store.isLoading ? .placeholder : [])
                     .appear(2)
 
@@ -426,7 +431,7 @@ public struct FinanceView: View {
                 .appear(2)
 
                 if store.summary.members.count > 1 {
-                    balancesCard.id("moneyBalances").appear(3)
+                    balancesCard.paperTone(.rose).id("moneyBalances").appear(3)
                 }
                 historyLink.appear(3)
                 if !store.billsNeedingAttention.isEmpty {
@@ -445,6 +450,11 @@ public struct FinanceView: View {
             .padding(.horizontal, Metrics.screenPadding)
             .animation(Motion.fade, value: store.isLoading)
         }
+    }
+
+    private func scanCard(_ kind: ScanParser.Kind) -> some View {
+        MoneyScanCard { store.send(.scanTapped(kind)) }
+            .proLocked(.finance, placement: .inset)
     }
 
     private var overviewSkeleton: some View {
@@ -767,10 +777,9 @@ public struct FinanceView: View {
                     Text(L10n.commonSeeAll).font(.footnote.weight(.medium))
                 }
             }
-            GlassList {
-                let shown = Array(store.billsNeedingAttention.prefix(3))
-                let lead = Self.leadOverdue(in: shown)
-                ForEach(shown) { bill in
+            let shown = Array(store.billsNeedingAttention.prefix(3))
+            let lead = Self.leadOverdue(in: shown)
+            MoneyList(shown, tone: .sun) { bill in
                     BillRow(
                         bill: bill,
                         payerName: store.state.name(for: bill.responsible),
@@ -782,7 +791,6 @@ public struct FinanceView: View {
                         onPay: { store.send(.payBillTapped(bill.id)) },
                         onQuickPay: { store.send(.quickPayTapped(bill.id)) }
                     )
-                }
             }
         }
     }
@@ -802,6 +810,7 @@ public struct FinanceView: View {
                             currency: row.progress.currency,
                             isCompact: true
                         ) { store.send(.budgetTapped(row.budget.id)) }
+                        .paperTone(.sun)
                         .frame(width: 148)
                     }
                 }
@@ -826,11 +835,9 @@ public struct FinanceView: View {
     private var eventsPreview: some View {
         VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
             SectionHeader(L10n.financeEventsTitle, symbol: "calendar")
-            GlassList {
-                ForEach(store.eventRows) { event in
-                    EventSpendRow(event: event) {
-                        store.send(.eventTapped(event.eventID, event.day))
-                    }
+            MoneyList(store.eventRows, tone: .sky) { event in
+                EventSpendRow(event: event) {
+                    store.send(.eventTapped(event.eventID, event.day))
                 }
             }
         }
@@ -846,11 +853,9 @@ public struct FinanceView: View {
     private var repairEstimates: some View {
         VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
             SectionHeader(L10n.financeRepairEstimatesTitle, symbol: "wrench.and.screwdriver")
-            GlassList {
-                ForEach(store.estimatedRepairRows) { repair in
-                    RepairSpendRow(repair: repair) {
-                        store.send(.repairTapped(repair.issueID))
-                    }
+            MoneyList(store.estimatedRepairRows, tone: .sun) { repair in
+                RepairSpendRow(repair: repair) {
+                    store.send(.repairTapped(repair.issueID))
                 }
             }
         }
@@ -865,11 +870,9 @@ public struct FinanceView: View {
     private var repairsPreview: some View {
         VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
             SectionHeader(L10n.financeRepairsTitle, symbol: "wrench.and.screwdriver")
-            GlassList {
-                ForEach(store.repairRows) { repair in
-                    RepairSpendRow(repair: repair) {
-                        store.send(.repairTapped(repair.issueID))
-                    }
+            MoneyList(store.repairRows, tone: .sun) { repair in
+                RepairSpendRow(repair: repair) {
+                    store.send(.repairTapped(repair.issueID))
                 }
             }
         }
@@ -985,7 +988,7 @@ public struct FinanceView: View {
             )
             .padding(.top, 24)
         } else {
-            ForEach(store.ledgerDays, id: \.day) { group in
+            ForEach(Array(store.ledgerDays.enumerated()), id: \.element.day) { turn, group in
                 VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
                     DayHeader(
                         day: group.day,
@@ -994,8 +997,7 @@ public struct FinanceView: View {
                     )
                     .padding(.horizontal, Metrics.screenPadding)
 
-                    GlassList {
-                        ForEach(group.items) { expense in
+                    MoneyList(group.items, tone: .turn(turn)) { expense in
                             ExpenseRow(
                                 expense: expense,
                                 payerName: store.state.name(for: expense.paidBy),
@@ -1007,7 +1009,6 @@ public struct FinanceView: View {
                                 onTap: { store.send(.expenseTapped(expense.id)) },
                                 onDelete: { store.send(.deleteExpenseTapped(expense.id)) }
                             )
-                        }
                     }
                     .padding(.horizontal, Metrics.screenPadding)
                 }
@@ -1026,8 +1027,7 @@ public struct FinanceView: View {
                     .padding(.horizontal, Metrics.screenPadding)
                     .accessibilityAddTraits(.isHeader)
 
-                GlassList {
-                    ForEach(group.items) { expense in
+                MoneyList(group.items) { expense in
                         ExpenseRow(
                             expense: expense,
                             payerName: store.state.name(for: expense.paidBy),
@@ -1039,7 +1039,6 @@ public struct FinanceView: View {
                             onTap: { store.send(.expenseTapped(expense.id)) },
                             onDelete: { store.send(.deleteExpenseTapped(expense.id)) }
                         )
-                    }
                 }
                 .padding(.horizontal, Metrics.screenPadding)
             }
@@ -1089,6 +1088,7 @@ public struct FinanceView: View {
             if !pro.isPro {
                 PlusNotice(text: L10n.moneyPlusBills)
             }
+            scanCard(.bill)
             billsDigest
 
             if store.bills.isEmpty {
@@ -1105,7 +1105,8 @@ public struct FinanceView: View {
                     billGroup(
                         L10n.financeBillsDueTitle,
                         symbol: "exclamationmark.circle",
-                        bills: store.billsNeedingAttention
+                        bills: store.billsNeedingAttention,
+                        tone: .rose
                     )
                 }
                 if !store.upcomingBills.isEmpty {
@@ -1162,13 +1163,13 @@ public struct FinanceView: View {
     private func billGroup(
         _ title: LocalizedStringResource,
         symbol: String,
-        bills: [Bill]
+        bills: [Bill],
+        tone: PaperTone = .plain
     ) -> some View {
         let lead = Self.leadOverdue(in: bills)
         return VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
             SectionHeader(title, symbol: symbol)
-            GlassList {
-                ForEach(bills) { bill in
+            MoneyList(bills, tone: tone) { bill in
                     BillRow(
                         bill: bill,
                         payerName: store.state.name(for: bill.responsible),
@@ -1180,7 +1181,6 @@ public struct FinanceView: View {
                         onPay: { store.send(.payBillTapped(bill.id)) },
                         onQuickPay: { store.send(.quickPayTapped(bill.id)) }
                     )
-                }
             }
         }
     }
@@ -1233,6 +1233,7 @@ public struct FinanceView: View {
                             BudgetCard(progress: row.progress, currency: row.progress.currency) {
                                 store.send(.budgetTapped(row.budget.id))
                             }
+                            .paperTone(.turn(index + 1))
                             .appear(index)
                         }
                     }
@@ -1264,11 +1265,9 @@ public struct FinanceView: View {
     private var eventBudgets: some View {
         VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
             SectionHeader(L10n.financeEventBudgetsTitle, symbol: "calendar")
-            GlassList {
-                ForEach(store.budgetedEventRows) { event in
-                    EventSpendRow(event: event) {
-                        store.send(.eventTapped(event.eventID, event.day))
-                    }
+            MoneyList(store.budgetedEventRows, tone: .sky) { event in
+                EventSpendRow(event: event) {
+                    store.send(.eventTapped(event.eventID, event.day))
                 }
             }
         }
@@ -1443,7 +1442,7 @@ private struct ExpenseRow: View {
         // race for the same touch — sometimes the swipe wins, sometimes the
         // glass does, which is worse than either. Tap-only rows keep the lean
         // from `GlassListStyle.default`.
-        .glassRow(interactive: false)
+        .moneyRow(interactive: false)
         .contentShape(.rect)
         .glassEffectID(expense.id.rawValue, in: glass)
         .accessibilityElement(children: .combine)
@@ -1508,7 +1507,7 @@ private struct EventSpendRow: View {
                 }
             }
         }
-        .glassRow()
+        .moneyRow()
         .contentShape(.rect)
         .onTapGesture(perform: onTap)
         .accessibilityElement(children: .combine)
@@ -1577,7 +1576,7 @@ private struct RepairSpendRow: View {
                 }
             }
         }
-        .glassRow()
+        .moneyRow()
         .contentShape(.rect)
         .onTapGesture(perform: onTap)
         .accessibilityElement(children: .combine)
@@ -1600,8 +1599,15 @@ private struct BillRow: View {
     let onQuickPay: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @LivePlace private var place
 
     private var urgency: Bill.Urgency { bill.urgency() }
+    /// Paid a moment ago, from the payment sheet or another phone. Held in
+    /// state so the stamp lifts by itself.
+    @State private var paidLately = false
+    /// Being paid, or just paid.
+    private var isStamped: Bool { isPaying || paidLately }
     private var days: Int { bill.daysUntilDue() }
 
     var body: some View {
@@ -1651,16 +1657,22 @@ private struct BillRow: View {
                 Group {
                     if isPaying {
                         ProgressView().controlSize(.small)
+                    } else if place != nil, !typeSize.isAccessibilitySize {
+                        Text(L10n.financeMarkPaid)
+                            .font(.caption.weight(.bold))
+                            .lineLimit(1)
+                            .fixedSize()
                     } else {
                         Image(systemName: "checkmark")
                             .font(.footnote.weight(.bold))
                     }
                 }
-                .frame(width: 38, height: 38)
-                .contentShape(.circle)
+                .padding(.horizontal, place != nil ? 12 : 0)
+                .frame(minWidth: 38, minHeight: 38)
+                .contentShape(.capsule)
             }
             .buttonStyle(.pressable)
-            .glassEffect(.regular.tint(urgency.tint.opacity(0.22)).interactive(), in: .circle)
+            .modifier(PayButtonSurface(tint: urgency.tint))
             .disabled(isPaying)
             .accessibilityLabel(Text(L10n.financeMarkPaid))
             // The fixed bills — rent, the same figure every month — should not
@@ -1676,11 +1688,22 @@ private struct BillRow: View {
                 }
             }
         }
-        .padding(.horizontal, Metrics.cardPadding)
-        .padding(.vertical, 10)
-        .glassCard(cornerRadius: Metrics.tightRadius)
+        .modifier(BillSurface())
         .glassEffectID(bill.id.rawValue, in: glass)
-        .animation(Motion.fade, value: isPaying)
+        // Down the moment the person pays, and off again if the write fails.
+        .overlay { if isStamped { BillPaidStamp().transition(.opacity) } }
+        // Only one's own one-tap payment is ever in flight here.
+        .sensoryFeedback(.impact(weight: .heavy), trigger: isPaying) { was, now in !was && now }
+        .animation(Motion.fade, value: isStamped)
+        .task(id: bill.lastPaidAt) {
+            // Six seconds from the payment, however late the row appears; a
+            // slow phone clock never makes it longer.
+            let left = bill.lastPaidAt.map { min(6 + $0.date.timeIntervalSinceNow, 6) } ?? 0
+            paidLately = left > 0
+            guard left > 0 else { return }
+            try? await Task.sleep(for: .seconds(left))
+            if !Task.isCancelled { paidLately = false }
+        }
         .accessibilityElement(children: .contain)
     }
 
@@ -1784,15 +1807,25 @@ private struct BudgetCard: View {
     var isCompact: Bool = false
     let action: () -> Void
 
+    @LivePlace private var place
+    @State private var taps = 0
+
     var body: some View {
-        Button(action: action) {
+        Button {
+            taps += 1
+            action()
+        } label: {
             VStack(spacing: 10) {
-                BudgetRing(
-                    progress: progress,
-                    currency: currency,
-                    diameter: isCompact ? 68 : 82,
-                    thickness: isCompact ? 8 : 9
-                )
+                if place != nil {
+                    MoneyJar(progress: progress, height: isCompact ? 78 : 96, taps: taps)
+                } else {
+                    BudgetRing(
+                        progress: progress,
+                        currency: currency,
+                        diameter: isCompact ? 68 : 82,
+                        thickness: isCompact ? 8 : 9
+                    )
+                }
 
                 VStack(spacing: 2) {
                     Text(progress.category.title)
@@ -2118,12 +2151,19 @@ private struct MoneyExtraSheets: ViewModifier {
 private struct MoneySceneryStrip: View {
     let store: StoreOf<FinanceFeature>
 
+    @Environment(\.rootOnStage) private var rootOnStage
+
     /// Bills paid from this screen. A one-off bill leaves the list once paid,
     /// so this is all that says its envelope was paid and not deleted.
     @State private var paidHere: Set<BillID> = []
 
     var body: some View {
-        PlaceScenery(BillShelfScenery.self, model: model)
+        PlaceScenery(BillShelfScenery.self, model: model) { spot in
+            // An envelope leads to the bills.
+            if BillShelfScenery.isEnvelope(spot) { store.send(.sectionSelected(.bills)) }
+        }
+            // Nothing moves under the scanner.
+            .environment(\.rootOnStage, rootOnStage && !store.isScanning)
             .onChange(of: store.paying) { old, paying in
                 paidHere.formUnion(paying)
                 // Still listed: either the payment failed, or it recurs and
@@ -2148,5 +2188,33 @@ private struct MoneySceneryStrip: View {
         }
         let paid = paidHere.union(store.paying).union(lately.map(\.id))
         return BillShelfScenery.Model(envelopes: envelopes, paid: Set(paid.map(\.hashValue)))
+    }
+}
+
+/// The pay button: a pill of ink in a place, tinted glass elsewhere.
+private struct PayButtonSurface: ViewModifier {
+    let tint: Color
+    @LivePlace private var place
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if place == nil {
+            content.glassEffect(.regular.tint(tint.opacity(0.22)).interactive(), in: .circle)
+        } else {
+            content.background(Color.primary.opacity(0.09), in: .capsule)
+        }
+    }
+}
+
+/// A bill's own card, or its line in the group's sheet.
+private struct BillSurface: ViewModifier {
+    @Environment(\.moneyRowPosition) private var position
+    @Environment(\.moneyRowTone) private var tone
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, Metrics.cardPadding)
+            .padding(.vertical, 10)
+            .paperRow(position ?? .only, tone: tone, cornerRadius: Metrics.tightRadius)
     }
 }

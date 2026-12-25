@@ -17,7 +17,9 @@ struct CardScene: View {
     var footroom: CGFloat = 0
     var clearTop: CGFloat?
     var hand: HandLean?
-    var onTap: (() -> Void)?
+    /// Every touch is answered (`ScenePlay`).
+    var playful = false
+    var onVisitor: (() -> Void)?
 
     /// False while this tab is not in front of a person: the scene then holds
     /// still and draws nothing.
@@ -31,7 +33,8 @@ struct CardScene: View {
                 choreTick: store.choreTick, careTick: store.careTick, compact: compact,
                 paused: covered || !rootOnStage,
                 colourway: look.colour ?? 0, headroom: headroom, footroom: footroom, clearTop: clearTop,
-                reaction: store.reaction, visits: store.visits, hand: hand, onTap: onTap
+                reaction: store.reaction, visits: store.visits, hand: hand,
+                playful: playful, onVisitor: onVisitor
             )
             .accessibilityElement()
             .accessibilityLabel(store.isUndecided ? Text(L10n.voteSeedTitle) : Text(L10n.companionSceneLabel(
@@ -40,8 +43,8 @@ struct CardScene: View {
                 Int((store.progress * 100).rounded()),
                 String(localized: store.mood.title(isPet: store.isPet))
             )))
-            // No hint: tapping the picture is only a wiggle. The care that
-            // counts is the Water / Pet button, which VoiceOver finds itself.
+            // No hint: tapping the picture is only play. The care that counts
+            // is the Water / Pet button, which VoiceOver finds itself.
         }
     }
 

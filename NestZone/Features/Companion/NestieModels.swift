@@ -130,13 +130,14 @@ public enum NestieSize: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 
     /// The window's height for a container this tall, or `nil` when there is
-    /// no window. Under 700 points it takes a little less, so two rows of the
-    /// day still show above the dock; something urgent makes it step back; and
-    /// at the accessibility sizes the words come first.
+    /// no window. Big is a little over half the screen on every phone, and
+    /// something urgent no longer takes it back: Nestie is what Today opens on,
+    /// and the urgent line sits right under her. At the accessibility sizes the
+    /// words come first.
     public func height(container: CGFloat, urgent: Bool, accessibility: Bool) -> CGFloat? {
         guard self != .off else { return nil }
-        var share: CGFloat = self == .small ? 0.28 : urgent ? 0.38 : container < 700 ? 0.40 : 0.47
-        if accessibility { share = min(share, 0.30) }
+        var share: CGFloat = self == .small ? 0.34 : 0.55
+        if accessibility { share = self == .small ? 0.28 : 0.30 }
         return (container * share).rounded()
     }
 
@@ -170,20 +171,37 @@ struct NestieFraming: Equatable {
 
     static func isCompact(height: CGFloat, accessibility: Bool) -> Bool { height < 300 && !accessibility }
 
+    /// How much of the window's height Nestie aims to fill.
+    static let fill: CGFloat = 0.62
+
     /// `barFoot` is where the navigation bar ends; the sky runs on above it.
     /// `foot` is how tall the name and the button really are, where they stack.
-    init(size: CGSize, barFoot: CGFloat, isPet: Bool, showsChip: Bool, accessibility: Bool, foot: CGFloat = 0) {
+    /// `subject` is how tall she stands now, in scene units above the floor
+    /// (`NestieSubject`): the camera closes in on a seedling and steps back as
+    /// it grows. Without it the camera frames the tallest of the kind.
+    init(
+        size: CGSize, barFoot: CGFloat, isPet: Bool, showsChip: Bool, accessibility: Bool, foot: CGFloat = 0,
+        subject: Double? = nil, ground: CGFloat? = nil
+    ) {
         let compact = Self.isCompact(height: size.height, accessibility: accessibility)
         // The wave covers the last `WaveEdge.depth`; above it, a row for the
         // name and the button (taller when they stack).
-        footroom = compact ? WaveEdge.depth + 2 : accessibility ? max(130, foot) : 70
+        footroom = ground ?? (compact ? WaveEdge.depth + 2 : accessibility ? max(130, foot) : 70)
         // The middle of the bar is empty over the window, so a leaf may come
         // up into its lower edge.
         let top = barFoot + (showsChip ? 34 : -8)
         // How far down the 360 the tallest of the kind begins.
         let crown: CGFloat = isPet ? 120 : 52
         let room = max(size.height - footroom - top, 40)
-        let scale = min(room / (SceneSpace.height - crown), size.width / 300)
+        var scale = min(room / (SceneSpace.height - crown), size.width / 300)
+        if let subject, !accessibility {
+            // Zoomed past the old frame, the top of the 360 goes above the
+            // window (a negative headroom), which the painters allow for. Never
+            // so close that less than 250 units are across: the pots on the
+            // sill stay in the picture.
+            let under = CGFloat(SceneSpace.height - SceneSpace.floor)
+            scale = min(size.height * Self.fill / CGFloat(subject), room / (CGFloat(subject) + under), size.width / 250)
+        }
         headroom = size.height - footroom - SceneSpace.height * scale
         shift = compact ? 24 : 0
     }

@@ -52,12 +52,22 @@ extension NestieStage {
 }
 
 /// The scene, or the sky alone while there is nobody to draw in it. The camera
-/// is set from the window's size, never per frame.
+/// is set from the window's size and her stage, never per frame.
+///
+/// Today is where she is played with: every touch on the picture is answered,
+/// a sideways rub on her strokes (an up and down drag stays the page's), and
+/// the care button pours in place. The room is behind her name and "Visit".
 private struct StagePicture: View {
     let store: StoreOf<CompanionFeature>
     let headroom: CGFloat
     let barFoot: CGFloat
     let foot: CGFloat
+    @State private var rub = CareHands()
+    @State private var haptics = CareHaptics()
+    @State private var rubbed = 0
+    /// False again however a rub stops: the page taking the drag over ends it
+    /// without an `onEnded`.
+    @GestureState private var isRubbing = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -68,18 +78,31 @@ private struct StagePicture: View {
                 let showsChip = proxy.size.height >= 360 && store.hasHolidayChip
                 let framing = NestieFraming(
                     size: proxy.size, barFoot: barFoot, isPet: store.isPet,
-                    showsChip: showsChip, accessibility: typeSize.isAccessibilitySize,
-                    foot: foot
+                    showsChip: showsChip, accessibility: typeSize.isAccessibilitySize, foot: foot,
+                    subject: NestieSubject.height(species: store.species, isPet: store.isPet, stage: store.stage)
+                )
+                let scale = max(proxy.size.height - framing.headroom - framing.footroom, 1) / SceneSpace.height
+                let ground = CGPoint(
+                    x: proxy.size.width / 2 + framing.shift,
+                    y: framing.headroom + (store.isPet ? SceneSpace.floor - 6 : SceneSpace.soil) * scale
                 )
                 CardScene(
                     store: store, covered: store.isRoomOpen || store.isSceneCovered,
-                    headroom: framing.headroom, footroom: framing.footroom, clearTop: barFoot,
-                    onTap: { store.send(.roomOpened) }
+                    headroom: framing.headroom, footroom: framing.footroom, clearTop: barFoot, playful: true
                 )
                 // A wider picture hung from the left edge: its middle, where
                 // Nestie stands, moves right without the painters knowing.
                 .frame(width: proxy.size.width + framing.shift * 2, height: proxy.size.height)
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
+                .simultaneousGesture(stroke(near: ground, scale: scale))
+                .accessibilityAction(named: Text(L10n.nestieVisit)) { store.send(.roomOpened) }
+                .overlay { TapPour(store: store, ground: ground) }
+                .overlay(alignment: .topLeading) {
+                    VisitPill { store.send(.roomOpened) }
+                        .environment(\.colorScheme, ColorScheme.ofSky(at: store.clock))
+                        .padding(.horizontal, Metrics.screenPadding)
+                        .padding(.top, barFoot + 2)
+                }
                 // Top right, under the bell.
                 .overlay(alignment: .topTrailing) {
                     if showsChip {
@@ -90,9 +113,92 @@ private struct StagePicture: View {
                     }
                 }
             }
+            .sensoryFeedback(.impact(flexibility: .soft), trigger: rubbed)
+            .onChange(of: isRubbing) { _, rubbing in
+                if !rubbing { rub.forgetRub() }
+            }
+            .onDisappear { haptics.stop() }
         } else {
             NestieSky(now: store.clock, headroom: headroom)
         }
+    }
+
+    /// A rub that begins on her and goes from side to side. The page's own
+    /// scroll is not held back: it runs beside this, and only sideways travel
+    /// counts.
+    private func stroke(near ground: CGPoint, scale: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 14)
+            .updating($isRubbing) { _, rubbing, _ in rubbing = true }
+            .onChanged { value in
+                guard !store.isUndecided, abs(value.startLocation.x - ground.x) < 100 * scale,
+                      value.startLocation.y > ground.y - 240 * scale else { return }
+                let across = value.translation
+                guard abs(across.width) > abs(across.height) || rub.rubbed > 30 else { return }
+                if let last = rub.rubLast { rub.rubbed += abs(value.location.x - last.x) }
+                rub.rubLast = value.location
+                if rub.rubbed > 120, !rub.rubDone {
+                    rub.rubDone = true
+                    rubbed += 1
+                    if store.species == .kitten { haptics.purr() }
+                    store.send(.care(.cuddle))
+                }
+            }
+    }
+}
+
+/// The can, the food or the lamp for Today's one tap, there only while it
+/// pours.
+private struct TapPour: View {
+    let store: StoreOf<CompanionFeature>
+    let ground: CGPoint
+    @State private var hands = CareHands()
+    @State private var since: Date?
+
+    var body: some View {
+        ZStack {
+            if let since {
+                CareOverlay(
+                    hands: hands, kind: .shower(FeedKit(family: store.careFamily, species: store.species), since: since),
+                    ground: ground, isStill: false
+                )
+            }
+        }
+        .allowsHitTesting(false)
+        .onChange(of: store.careTick) {
+            // The room has its own hold; nothing is drawn under it.
+            if !store.isRoomOpen { since = .now }
+        }
+        .task(id: since) {
+            guard since != nil else { return }
+            do {
+                try await Task.sleep(for: .seconds(1.75))
+                since = nil
+            } catch {}
+        }
+    }
+}
+
+/// The small way into the room, for anybody who now plays with her by tapping.
+private struct VisitPill: View {
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            Label {
+                Text(L10n.nestieVisit)
+                    .oneLineUnlessAccessibility()
+            } icon: {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+            }
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .glassControl()
+            .frame(minHeight: Metrics.minTapTarget)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityIdentifier("NestieVisitPill")
     }
 }
 
@@ -170,11 +276,22 @@ private struct StageNameplate: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Shared(.nestieVisited) private var visited: Bool
+    @Shared(.nestieStagesSeen) private var stagesSeen: String
+
+    /// A new stage this phone has not seen: it is celebrated in the room.
+    private var grew: Bool {
+        guard !store.isUndecided, let id = store.current?.id else { return false }
+        return StageSeen.toCelebrate(stagesSeen, id: id, stage: store.stage) != nil
+    }
 
     var body: some View {
         Button {
             // An undecided seed shows no news, so there is none to tap.
-            store.send(!store.isUndecided && store.arrival == nil && store.catchUp != nil ? .catchUpTapped : .roomOpened)
+            if !grew, !store.isUndecided, store.arrival == nil, store.catchUp != nil {
+                store.send(.catchUpTapped)
+            } else {
+                store.send(.roomOpened)
+            }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 CardTitle(
@@ -197,11 +314,22 @@ private struct StageNameplate: View {
         .accessibilityIdentifier("NestieVisit")
         .animation(reduceMotion ? Motion.fade : Motion.spring, value: store.arrival)
         .animation(Motion.fade, value: store.catchUp)
+        // A companion this phone has never seen is only noted.
+        .onChange(of: store.current?.id, initial: true) { _, id in
+            guard let id, !store.isUndecided, StageSeen.read(stagesSeen, id: id) == nil else { return }
+            $stagesSeen.withLock { $0 = StageSeen.write(store.stage, id: id, into: $0) }
+        }
     }
 
     @ViewBuilder
     private var line: some View {
-        if let arrival = store.arrival {
+        if grew {
+            Label { Text(L10n.nestieGrewNew(store.name ?? store.species.map { String(localized: $0.title) } ?? "")) } icon: {
+                Image(systemName: "sparkles")
+            }
+            .font(.caption.weight(.bold))
+            .fixedSize(horizontal: false, vertical: true)
+        } else if let arrival = store.arrival {
             ArrivalWords(arrival: arrival, person: store.people.first { $0.id == arrival.by })
                 .id(arrival.id)
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))

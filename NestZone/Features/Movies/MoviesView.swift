@@ -5,6 +5,7 @@ public struct MoviesView: View {
     @Bindable var store: StoreOf<MoviesFeature>
 
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @LivePlace private var place
 
     /// Which custom list has its delete button out — one at a time, as the
@@ -51,7 +52,7 @@ public struct MoviesView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                 if place != nil {
-                    MovieNightRow(round: store.round)
+                    MovieNightRow(round: store.round, finished: store.finishedCount)
                         .padding(.bottom, 12 - Metrics.sectionSpacing)
                 }
                 if store.isLoading {
@@ -59,8 +60,19 @@ public struct MoviesView: View {
                         .padding(.horizontal, Metrics.screenPadding)
                 } else {
                     if !store.isSearching {
-                        movieNightCard
-                            .padding(.horizontal, Metrics.screenPadding)
+                        Group {
+                            if place == nil {
+                                movieNightCard
+                            } else {
+                                MovieNightHero(
+                                    isOpen: store.round?.isOpen == true,
+                                    filmsLeft: store.filmsLeft,
+                                    finished: store.finishedCount,
+                                    posters: store.roundPosters.isEmpty ? store.latestPosters : store.roundPosters
+                                ) { store.send(.movieNightTapped) }
+                            }
+                        }
+                        .padding(.horizontal, Metrics.screenPadding)
                     }
                     presetSection
                     // While searching, "no watchlists of your own yet" would
@@ -97,6 +109,8 @@ public struct MoviesView: View {
         // After the toolbar so the search is first in the bar, the add last.
         .segmentSearchable(text: $store.searchText, prompt: Text(L10n.movieListsSearchPlaceholder))
         .task { await store.send(.task).finish() }
+        // Live only while this segment is on show, again for a new round.
+        .segmentTask(id: store.round.map { "\($0.id.rawValue) \($0.isOpen)" }) { await store.send(.watchRound).finish() }
         .navigationDestination(item: $store.scope(
             state: \.destination?.list, action: \.destination.list
         )) { MovieListView(store: $0) }
@@ -113,6 +127,9 @@ public struct MoviesView: View {
             VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
                 SectionHeader(L10n.movieListsQuickCollections, symbol: "sparkles")
                     .padding(.horizontal, Metrics.screenPadding)
+                if place != nil {
+                    shelf(store.presets, canDelete: false, tones: 0)
+                } else {
                 GlassList {
                     ForEach(Array(store.presets.enumerated()), id: \.element.id) { index, list in
                         ListRow(
@@ -126,8 +143,45 @@ public struct MoviesView: View {
                     }
                 }
                 .padding(.horizontal, Metrics.screenPadding)
+                }
             }
         }
+    }
+
+    /// Watchlists as sheets two to a row, each with two of its films.
+    private func shelf(_ lists: [MovieList], canDelete: Bool, tones: Int) -> some View {
+        LazyVGrid(
+            columns: Array(
+                repeating: GridItem(.flexible(), spacing: 12, alignment: .top),
+                count: typeSize.isAccessibilitySize ? 1 : 2
+            ),
+            spacing: 12
+        ) {
+            ForEach(Array(lists.enumerated()), id: \.element.id) { index, list in
+                let card = WatchlistCard(
+                    list: list,
+                    posters: store.covers[list.id] ?? [],
+                    count: store.counts[list.id] ?? 0,
+                    tone: .turn(index + index / 2 + tones + 1)
+                ) { store.send(.listTapped(list)) }
+                Group {
+                    if canDelete {
+                        SwipeToDelete(
+                            cornerRadius: Metrics.cardRadius,
+                            isRevealed: Binding(
+                                get: { revealedListID == list.id },
+                                set: { revealedListID = $0 ? list.id : nil }
+                            ),
+                            onDelete: { store.send(.deleteListTapped(list.id)) }
+                        ) { card }
+                    } else {
+                        card
+                    }
+                }
+                .appearInPlace(index)
+            }
+        }
+        .padding(.horizontal, Metrics.screenPadding)
     }
 
     private var customSection: some View {
@@ -145,6 +199,8 @@ public struct MoviesView: View {
                     }
                 )
                 .padding(.vertical, 24)
+            } else if place != nil {
+                shelf(store.customLists, canDelete: true, tones: 2)
             } else {
                 GlassList {
                     ForEach(Array(store.customLists.enumerated()), id: \.element.id) { index, list in
@@ -728,11 +784,12 @@ struct CreateMovieListSheet: View {
 /// person who has finished swiping, and popcorn when the house agrees.
 private struct MovieNightRow: View {
     let round: Poll?
+    let finished: Int
 
     var body: some View {
         PlaceScenery(MovieNightScenery.self, model: MovieNightScenery.Model(
             isLampLit: round != nil,
-            finished: round?.finishedIDs?.count ?? 0,
+            finished: max(finished, round?.finishedIDs?.count ?? 0),
             isMatched: round?.isDecided == true && round?.result != nil
         ))
     }

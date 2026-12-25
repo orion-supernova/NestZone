@@ -207,3 +207,18 @@ enum EveningPaper {
         c.fill(potRim, with: .color(blueLight(isDark)))
     }
 }
+
+extension EveningPaper {
+    private static let room = Path(CGRect(x: 0, y: 0, width: 390, height: 160))
+    private static let dusk = Gradient(stops: [
+        .init(color: .black.opacity(0), location: 0), .init(color: .black, location: 1),
+    ])
+
+    /// The light going out: nothing at the top, where the picture meets the
+    /// bar's own colour, so no line is drawn across the place.
+    static func darken(_ context: GraphicsContext, by amount: Double) {
+        var c = context
+        c.opacity *= amount
+        c.fill(room, with: .linearGradient(dusk, startPoint: .zero, endPoint: CGPoint(x: 0, y: 46)))
+    }
+}

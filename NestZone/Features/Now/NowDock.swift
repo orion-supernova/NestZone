@@ -1,131 +1,51 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// The bar above the tab bar: the one live thing, and a way to add anything.
+/// The bar above the tab bar: what is live right now, a page each, and a way
+/// to add anything.
 ///
 /// Drawn by the system's tab-bar accessory, which supplies the glass and moves
 /// it in beside the tab bar when the bar shrinks on scroll — so this view draws
 /// only its contents, and draws less of them when it is inline.
+///
+/// With more than one live thing it pages sideways, most urgent first, with a
+/// tiny mark under the emblem. Each has a small paper emblem that moves for a
+/// few seconds when it arrives or is paged to, and then holds still: the dock
+/// is on every screen, so nothing in it runs at rest.
 public struct NowDock: View {
     let store: StoreOf<NowFeature>
-    /// Nestie, who keeps a face at the dock's leading edge on every tab.
-    private let nestie: StoreOf<CompanionFeature>?
 
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The page on show, by `DockItem.pageID`.
+    @State private var page: String?
     /// Taps on the `+`. Each turns it a quarter, which leaves a plus looking
     /// like a plus — so it never has to turn back.
     @State private var adds = 0
-    /// Choices made in the long-press menu: the person's own, so they tick.
+    /// Choices made in a long-press menu: the person's own, so they tick.
     @State private var picks = 0
-    /// Long presses that were held long enough to open the menu; drives its one thud.
+    /// Long presses that were held long enough to open a menu; drives its one thud.
     @State private var menuOpens = 0
-    /// Taps on Join: the person's own, so they tick.
-    @State private var joins = 0
+    /// Taps on a page's button: the person's own, so they tick.
+    @State private var acts = 0
 
-    init(store: StoreOf<NowFeature>, nestie: StoreOf<CompanionFeature>? = nil) {
+    init(store: StoreOf<NowFeature>) {
         self.store = store
-        self.nestie = nestie
     }
 
     private var isInline: Bool { placement == .inline }
 
     public var body: some View {
+        let items = store.dockItems
+        let ids = items.map(\.pageID)
+        let current = page.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first
         HStack(spacing: 8) {
-            // Outside the menu: her face is its own way in.
-            if let nestie {
-                DockNestie(store: nestie)
-            }
+            pages(items, current: current)
 
-            // A tap does the dock's own thing; a long press opens the menu in
-            // place (no lifted preview, which let the tab item behind react
-            // to the same touch). The `+` is outside it and keeps its tap.
-            Menu {
-                dockMenu
-            } label: {
-                HStack(spacing: 10) {
-                    if store.dockItem != .add {
-                        // Stacked, so the emblem leaving and the one arriving
-                        // blur across in one place rather than side by side.
-                        ZStack {
-                            emblem
-                                .id(emblemKey)
-                                .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 0) {
-                        title
-                            .font(.subheadline.weight(store.dockItem == .add ? .regular : .semibold))
-                            .foregroundStyle(store.dockItem == .add ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary))
-                            .lineLimit(1)
-                            // The live thing changing — tonight's dinner giving
-                            // way to the movie round, one event to the next —
-                            // morphs rather than cuts.
-                            .contentTransition(.interpolate)
-                        if !isInline, let subtitle {
-                            subtitle
-                                .font(.caption)
-                                .foregroundStyle(.secondaryText)
-                                .lineLimit(1)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(.rect)
-            } primaryAction: {
-                store.send(.dockTapped)
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            // The menu gives no feedback of its own when a hold opens it. The
-            // gesture runs beside the menu's, ends when the hold is long
-            // enough (a tap never gets there), and counts the person's own
-            // hold, so nothing else can fire it.
-            .simultaneousGesture(LongPressGesture(minimumDuration: 0.35).onEnded { _ in menuOpens += 1 })
-            .sensoryFeedback(.impact(weight: .medium), trigger: menuOpens)
-            .accessibilityIdentifier("Dock")
-            .accessibilityHint(Text(L10n.dockMenuTitle))
-
-            if store.dockItem.joinableMeeting(at: store.now) != nil {
-                Button {
-                    joins += 1
-                    store.send(.joinTapped)
-                } label: {
-                    Label { Text(L10n.meetingJoin) } icon: { Image(systemName: "video.fill") }
-                        .labelStyle(JoinLabelStyle(isCompact: isInline))
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(theme.onAccent)
-                        .padding(.horizontal, isInline ? 8 : 12)
-                        .frame(height: 30)
-                        .background(theme.accentFill, in: .capsule)
-                        .contentShape(.capsule)
-                }
-                .buttonStyle(.pressable)
-                .transition(reduceMotion ? .opacity : .scale(scale: 0.8).combined(with: .opacity))
-                .accessibilityIdentifier("DockJoin")
-            }
-
-            Button {
-                adds += 1
-                store.send(.addTapped)
-            } label: {
-                Image(systemName: "plus")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(theme.onAccent)
-                    // A quarter turn as Add anything opens. The light tap is
-                    // already the press style's, on the way down.
-                    .rotationEffect(.degrees(reduceMotion ? 0 : Double(adds) * 90))
-                    .animation(Motion.release, value: adds)
-                    .frame(width: 30, height: 30)
-                    .background(theme.accentFill, in: .circle)
-                    .contentShape(.circle)
-            }
-            .buttonStyle(.pressable)
-            .accessibilityLabel(Text(L10n.dockAddPlaceholder))
-            .accessibilityIdentifier("DockAdd")
+            addButton
         }
-        .padding(.leading, nestie == nil ? 14 : 6)
+        .padding(.leading, 14)
         .padding(.trailing, 6)
         // The dock is a fixed-height accessory, so it cannot grow with the
         // type the way a row can; capped, its line fits in every language.
@@ -138,9 +58,161 @@ public struct NowDock: View {
         // a shape with no gesture is skipped by hit testing, and the touch
         // would reach what scrolls underneath the glass.
         .onTapGesture {}
-        .animation(Motion.spring, value: store.dockItem)
+        // Something more urgent arriving takes the dock, whatever was paged to.
+        .onChange(of: ids.first) { _, first in
+            withAnimation(reduceMotion ? nil : Motion.spring) { page = first }
+        }
         .sensoryFeedback(.selection, trigger: picks)
-        .sensoryFeedback(.impact(weight: .light), trigger: joins)
+        .sensoryFeedback(.impact(weight: .light), trigger: acts)
+        // The menus give no feedback of their own when a hold opens them.
+        .sensoryFeedback(.impact(weight: .medium), trigger: menuOpens)
+    }
+
+    // MARK: - Pages
+
+    private func pages(_ items: [DockItem], current: String?) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(items, id: \.pageID) { item in
+                    pageView(item, isCurrent: item.pageID == current)
+                        .containerRelativeFrame(.horizontal)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $page)
+        .scrollIndicators(.hidden)
+        .scrollDisabled(items.count < 2)
+        .overlay(alignment: .bottomLeading) {
+            if items.count > 1 {
+                PageMark(count: items.count, index: items.firstIndex { $0.pageID == current } ?? 0)
+            }
+        }
+    }
+
+    private func pageView(_ item: DockItem, isCurrent: Bool) -> some View {
+        HStack(spacing: 8) {
+            // A tap does the page's own thing; a long press opens the menu in
+            // place (no lifted preview, which let the tab item behind react
+            // to the same touch).
+            Menu {
+                dockMenu
+            } label: {
+                HStack(spacing: 10) {
+                    if item != .add {
+                        DockEmblem(item: item, now: store.now, isCurrent: isCurrent)
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        title(item)
+                            .font(.subheadline.weight(item == .add ? .regular : .semibold))
+                            .foregroundStyle(item == .add ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary))
+                            .lineLimit(1)
+                            .contentTransition(.interpolate)
+                        if !isInline, let subtitle = subtitle(item) {
+                            subtitle
+                                .font(.caption)
+                                .foregroundStyle(.secondaryText)
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxHeight: .infinity)
+                .contentShape(.rect)
+            } primaryAction: {
+                store.send(.dockTapped(item))
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.35).onEnded { _ in menuOpens += 1 })
+            .accessibilityIdentifier("Dock")
+            .accessibilityHint(Text(L10n.dockMenuTitle))
+
+            action(item)
+        }
+    }
+
+    /// The page's one button, at the trailing side: the icon alone when the
+    /// dock is inline.
+    @ViewBuilder
+    private func action(_ item: DockItem) -> some View {
+        if item.joinableMeeting(at: store.now) != nil {
+            actionButton(item, L10n.meetingJoin, symbol: "video.fill", identifier: "DockJoin")
+        } else {
+            switch item {
+            case let .dinner(plan) where plan.recipe != nil:
+                actionButton(item, L10n.dockCook, symbol: "flame.fill", identifier: "DockCook")
+            case .dinnerSuggestion:
+                actionButton(item, L10n.dockUse, symbol: "checkmark", identifier: "DockUse")
+            case let .movieRound(round) where round.phase == .voting:
+                actionButton(item, L10n.dockVote, symbol: "hand.thumbsup.fill", identifier: "DockVote")
+            default:
+                EmptyView()
+            }
+        }
+    }
+
+    private func actionButton(
+        _ item: DockItem,
+        _ label: LocalizedStringResource,
+        symbol: String,
+        identifier: String
+    ) -> some View {
+        Button {
+            acts += 1
+            store.send(.dockActionTapped(item))
+        } label: {
+            Label { Text(label) } icon: { Image(systemName: symbol) }
+                .labelStyle(DockActionLabelStyle(isCompact: isInline))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(theme.onAccent)
+                .padding(.horizontal, isInline ? 8 : 12)
+                .frame(height: 30)
+                .background(theme.accentFill, in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.pressableQuiet)
+        .accessibilityIdentifier(identifier)
+    }
+
+    // MARK: - Add
+
+    /// A tap is Add anything; a hold goes straight to one kind.
+    private var addButton: some View {
+        Menu {
+            ForEach(CaptureKind.allCases) { kind in
+                Button {
+                    picks += 1
+                    store.send(.captureKindPicked(kind))
+                } label: {
+                    Label {
+                        Text(kind.title)
+                    } icon: {
+                        Image(systemName: kind.proFeature != nil && !store.pro.isPro ? "lock.fill" : kind.symbol)
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "plus")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(theme.onAccent)
+                // A quarter turn as Add anything opens.
+                .rotationEffect(.degrees(reduceMotion ? 0 : Double(adds) * 90))
+                .animation(Motion.release, value: adds)
+                .frame(width: 30, height: 30)
+                .background(theme.accentFill, in: .circle)
+                .contentShape(.circle)
+        } primaryAction: {
+            adds += 1
+            store.send(.addTapped)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .sensoryFeedback(.impact(weight: .light), trigger: adds)
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.35).onEnded { _ in menuOpens += 1 })
+        .accessibilityLabel(Text(L10n.dockAddPlaceholder))
+        .accessibilityIdentifier("DockAdd")
     }
 
     // MARK: - Long-press menu
@@ -197,50 +269,8 @@ public struct NowDock: View {
 
     // MARK: - Contents
 
-    /// The emblem's identity: the thing in the dock, not the state it is in.
-    /// An event that gets under way keeps its emblem (and bounces); something
-    /// else taking the dock blurs across to its own.
-    private var emblemKey: String {
-        switch store.dockItem {
-        case let .happening(occurrence), let .startingSoon(occurrence), let .dinnerSuggestion(occurrence),
-             let .nextEvent(occurrence):
-            occurrence.id
-        case .dinner, .dinnerUndecided: "dinner"
-        case .movieRound, .noMovieRound: "movieRound"
-        case .noEvent: "noEvent"
-        case .add: "add"
-        }
-    }
-
-    @ViewBuilder
-    private var emblem: some View {
-        switch store.dockItem {
-        case let .happening(occurrence), let .startingSoon(occurrence), let .dinnerSuggestion(occurrence):
-            symbol(occurrence.kind.symbol, tint: occurrence.kind.tint)
-                .bounces(when: store.dockItem == .happening(occurrence))
-        case .dinner, .dinnerUndecided:
-            symbol("fork.knife", tint: Palette.eventFood)
-        case .movieRound, .noMovieRound:
-            symbol("popcorn.fill", tint: Palette.violet)
-        case let .nextEvent(occurrence):
-            symbol(occurrence.kind.symbol, tint: occurrence.kind.tint)
-        case .noEvent:
-            symbol("calendar", tint: Palette.eventGeneral)
-        case .add:
-            EmptyView()
-        }
-    }
-
-    private func symbol(_ name: String, tint: Color) -> some View {
-        Image(systemName: name)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(tint)
-            .frame(width: 26, height: 26)
-            .background(tint.opacity(0.18), in: .circle)
-    }
-
-    private var title: Text {
-        switch store.dockItem {
+    private func title(_ item: DockItem) -> Text {
+        switch item {
         case let .happening(occurrence), let .startingSoon(occurrence):
             Text(occurrence.title)
         case let .dinner(plan):
@@ -281,8 +311,8 @@ public struct NowDock: View {
         }
     }
 
-    private var subtitle: Text? {
-        switch store.dockItem {
+    private func subtitle(_ item: DockItem) -> Text? {
+        switch item {
         case let .happening(occurrence):
             Text(L10n.dockHappeningUntil(occurrence.end.formatted(
                 Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)
@@ -332,8 +362,29 @@ extension MealPlan {
     }
 }
 
-/// Join's label: icon and word, or the icon alone when the dock is inline.
-private struct JoinLabelStyle: LabelStyle {
+/// Which page of the dock is showing, small enough to read as part of it.
+private struct PageMark: View {
+    let count: Int
+    let index: Int
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<count, id: \.self) { dot in
+                Capsule()
+                    .fill(Color.primary.opacity(dot == index ? 0.7 : 0.22))
+                    .frame(width: dot == index ? 8 : 3, height: 3)
+            }
+        }
+        .padding(.bottom, 3)
+        .animation(Motion.fade, value: index)
+        .allowsHitTesting(false)
+        .accessibilityElement()
+        .accessibilityLabel(Text(L10n.dockPage(index + 1, count)))
+    }
+}
+
+/// A dock button's label: icon and word, or the icon alone when the dock is inline.
+private struct DockActionLabelStyle: LabelStyle {
     let isCompact: Bool
 
     func makeBody(configuration: Configuration) -> some View {

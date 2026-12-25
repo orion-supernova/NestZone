@@ -203,7 +203,7 @@ extension ScenePainter {
 
     /// One side's curtain, hung from the rod at the origin's edge: a panel that
     /// narrows to a tie-back and flares to the sill, folded in long runs.
-    private func curtain(_ context: GraphicsContext, in look: WearLook, tone: RGB) {
+    func curtain(_ context: GraphicsContext, in look: WearLook, tone: RGB) {
         var panel = Path()
         panel.move(to: CGPoint(x: 0, y: 8))
         panel.addLine(to: CGPoint(x: 58, y: 8))

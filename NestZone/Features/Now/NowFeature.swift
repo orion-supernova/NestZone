@@ -82,9 +82,10 @@ public struct NowFeature: Sendable {
         /// Whether the bar above the tabs is drawn at all.
         public var showsDock: Bool { dockSetting.mode != .off }
 
-        /// What the dock shows, by the rules in `DockItem` and the setting.
-        public var dockItem: DockItem {
-            DockItem(
+        /// Everything live right now, most urgent first: the dock's pages.
+        /// Never empty.
+        public var dockItems: [DockItem] {
+            DockItem.live(
                 now: now,
                 upcoming: upcoming,
                 tonight: tonight,
@@ -93,6 +94,10 @@ public struct NowFeature: Sendable {
                 setting: dockSetting
             )
         }
+
+        /// The first of them: what the dock opens on, and what Today is told
+        /// so it does not say the same thing twice.
+        public var dockItem: DockItem { dockItems.first ?? .add }
 
         /// The open movie round, and where it stands for this person. The
         /// newest open one: a house should only ever have one, and if an
@@ -119,12 +124,14 @@ public struct NowFeature: Sendable {
         case membersUpdated([User])
         case pollsUpdated([Poll])
         case statsUpdated(HomeStats)
-        /// The live part of the dock, whatever it is showing.
-        case dockTapped
-        /// The dock's Join, on a meeting that is about to start or under way.
-        case joinTapped
+        /// The live part of one of the dock's pages.
+        case dockTapped(DockItem)
+        /// That page's one button: Join, Cook, Vote or Yes.
+        case dockActionTapped(DockItem)
         /// The dock's "+".
         case addTapped
+        /// A kind picked by holding the "+".
+        case captureKindPicked(CaptureKind)
         /// The dock's long-press menu: the same per-house setting Customize
         /// writes, applied at once.
         case dockModePicked(DockMode)
@@ -147,6 +154,10 @@ public struct NowFeature: Sendable {
         public enum Delegate: Equatable {
             /// "Add anything" — presented over the tab bar by the container.
             case capture
+            /// Add anything, already set to one kind.
+            case captureKind(CaptureKind)
+            /// Tonight's recipe, for the dock's Cook.
+            case openRecipe(Recipe)
             case openEvent(EventOccurrence)
             case openMovieNight
             /// A kept dock with nothing in it: the module that would fill it.
@@ -284,8 +295,8 @@ public struct NowFeature: Sendable {
                 state.unreadMessages = stats.unreadMessages
                 return .none
 
-            case .dockTapped:
-                switch state.dockItem {
+            case let .dockTapped(item):
+                switch item {
                 case let .happening(occurrence), let .startingSoon(occurrence):
                     return .send(.delegate(.openEvent(occurrence)))
                 case .dinner, .dinnerUndecided:
@@ -307,9 +318,28 @@ public struct NowFeature: Sendable {
             case .addTapped:
                 return .send(.delegate(.capture))
 
-            case .joinTapped:
-                guard let url = state.dockItem.joinableMeeting(at: state.now)?.meetingLink?.url else { return .none }
-                return .run { _ in await openURL(url) }
+            case let .dockActionTapped(item):
+                if let url = item.joinableMeeting(at: state.now)?.meetingLink?.url {
+                    return .run { _ in await openURL(url) }
+                }
+                switch item {
+                case let .dinner(plan):
+                    guard let recipe = plan.recipe else { return .none }
+                    return .send(.delegate(.openRecipe(recipe)))
+                case .dinnerSuggestion:
+                    return .send(.dinnerSuggestionAccepted)
+                case .movieRound:
+                    return .send(.delegate(.openMovieNight))
+                default:
+                    return .none
+                }
+
+            case let .captureKindPicked(kind):
+                // A locked kind opens the offer, as its chip in the sheet does.
+                if let feature = kind.proFeature, !state.pro.isPro {
+                    return .run { _ in paywall.request(feature) }
+                }
+                return .send(.delegate(.captureKind(kind)))
 
             case let .dockModePicked(mode):
                 let current = state.dockSettings[state.homeID]
@@ -489,47 +519,70 @@ public enum DockItem: Equatable, Sendable {
         setting: DockSetting = DockSetting(),
         calendar: Calendar = .current
     ) {
+        self = Self.live(
+            now: now, upcoming: upcoming, tonight: tonight, suggestion: suggestion,
+            movieRound: movieRound, setting: setting, calendar: calendar
+        ).first ?? .add
+    }
+
+    /// Everything that applies, in the order of urgency above. Never empty.
+    static func live(
+        now: Date,
+        upcoming: [EventOccurrence],
+        tonight: MealPlan?,
+        suggestion: EventOccurrence?,
+        movieRound: MovieRoundDock?,
+        setting: DockSetting = DockSetting(),
+        calendar: Calendar = .current
+    ) -> [DockItem] {
         switch setting.mode {
         case .automatic:
             break
         case .addOnly, .off:
-            self = .add
-            return
+            return [.add]
         case .always:
-            self = Self.kept(
+            return [kept(
                 setting.thing, now: now, upcoming: upcoming, tonight: tonight,
                 suggestion: suggestion, movieRound: movieRound
-            )
-            return
+            )]
         }
+        var items: [DockItem] = []
         // All-day and multi-day events stay out: a birthday is "today" from
         // midnight to midnight, and would hold the dock all day against the
         // dinner it is probably about.
         let timed = upcoming.filter { !$0.isAllDay && !$0.isMultiDay }
-        if let current = timed.first(where: { $0.start <= now && now < $0.end }) {
-            self = .happening(current)
-            return
-        }
-        if let next = timed.first(where: { $0.start > now && $0.start.timeIntervalSince(now) <= Self.soonWindow }) {
-            self = .startingSoon(next)
-            return
-        }
-        let hour = calendar.component(.hour, from: now)
-        if (Self.eveningStarts..<Self.eveningEnds).contains(hour) {
+        let current = timed.first(where: { $0.start <= now && now < $0.end })
+        if let current { items.append(.happening(current)) }
+        let next = timed.first(where: { $0.start > now && $0.start.timeIntervalSince(now) <= soonWindow })
+        if let next { items.append(.startingSoon(next)) }
+        if (eveningStarts..<eveningEnds).contains(calendar.component(.hour, from: now)) {
             if let tonight {
-                self = .dinner(tonight)
+                items.append(.dinner(tonight))
             } else if let suggestion {
-                self = .dinnerSuggestion(suggestion)
+                // Not a second page for the event already on the first.
+                if suggestion.id != current?.id, suggestion.id != next?.id {
+                    items.append(.dinnerSuggestion(suggestion))
+                }
             } else {
-                self = .dinnerUndecided
+                items.append(.dinnerUndecided)
             }
-            return
         }
-        if let movieRound {
-            self = .movieRound(movieRound)
-            return
+        if let movieRound { items.append(.movieRound(movieRound)) }
+        return items.isEmpty ? [.add] : items
+    }
+
+    /// Which page this is, whatever state it is in: an event that gets under
+    /// way stays on its page.
+    var pageID: String {
+        switch self {
+        case let .happening(occurrence), let .startingSoon(occurrence), let .nextEvent(occurrence):
+            "event-\(occurrence.id)"
+        case let .dinnerSuggestion(occurrence): "menu-\(occurrence.id)"
+        case .dinner, .dinnerUndecided: "dinner"
+        case .movieRound, .noMovieRound: "movie"
+        case .noEvent: "noEvent"
+        case .add: "add"
         }
-        self = .add
     }
 
     /// The chosen thing, in whatever state it is in. Never `add`: the point of

@@ -850,8 +850,9 @@ public struct CompanionFeature: Sendable {
             card = Card(item: item, purchase: forSale ? Purchase(item: item.bought, grow: grow) : nil)
         }
 
-        /// Whether the album's cards are needed: only its own sheet draws them.
-        var wantsAlbum: Bool { sheet == .album }
+        /// Whether the album's cards are needed: its own sheet draws them, and
+        /// the room's garden once somebody has grown up.
+        var wantsAlbum: Bool { sheet == .album || (isRoomOpen && served.albumCount > 0) }
 
         /// Works out what the views draw from what the reducer holds, and
         /// assigns each only if it changed. Run after every action, and by the

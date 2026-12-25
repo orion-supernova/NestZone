@@ -1,36 +1,60 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// Nestie's room: the live scene large, the things to do with a hand, and
-/// everything about growing that used to sit on Today.
+/// Nestie's room: one page that scrolls. The live scene is its first screenful
+/// and scrolls away with a little parallax, leaving her name, the close button
+/// and the jar pinned; under it, the care tiles and everything about growing.
 ///
 /// A full-screen cover with its own close button, never pulled away by a drag:
-/// rubbing and pouring are drags. Today's window is held still behind it, so
-/// there is only ever one live scene.
+/// rubbing and pouring are drags. A sideways rub on her strokes and an up and
+/// down drag scrolls; while a tool is out, the picture takes every drag.
+/// Today's window is held still behind it, so there is only ever one live
+/// scene.
 struct NestieRoom: View {
     let store: StoreOf<CompanionFeature>
 
     @State private var hands = CareHands()
     @State private var haptics = CareHaptics()
-    @State private var tool: CareOverlayKind?
+    /// The care whose card is open.
+    @State private var tool: CareAct?
+    @State private var isPouring = false
+    @State private var sun = 0.2
+    @State private var stroked = 0.0
+    @State private var caught = 0
+    @State private var flights: [FlyUp.Flight] = []
+    @State private var flightCount = 0
     @State private var outcome: Outcome?
     @State private var felt = 0
     @State private var justRight = 0
     @State private var rubbed = 0
-    /// False again however the sunbeam's drag stops, cancelled included.
-    @GestureState private var isSunning = false
+    @State private var strokeLast: CGPoint?
+    /// False again however a rub stops: the page taking the drag over ends it
+    /// without an `onEnded`.
+    @GestureState private var isRubbing = false
+    @State private var position = ScrollPosition(edge: .top)
+    /// Scrolled far enough that the bar needs its own ground and her name.
+    @State private var isCollapsed = false
+    @State private var isScrolling = false
+    /// The stage being celebrated over the room.
+    @State private var grew: Int?
     @Shared(.placesInColour) private var inColour: Bool
     @Shared(.nestieVisited) private var visited: Bool
+    @Shared(.nestieStagesSeen) private var stagesSeen: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.theme) private var theme
 
-    /// The words after a hold. Told apart by number, so the same words twice
+    /// The words after a care. Told apart by number, so the same words twice
     /// are two showings.
     private struct Outcome {
         var words: LocalizedStringResource
         var id: Int
+    }
+
+    private struct Stage: Equatable {
+        var id: String?
+        var stage: Int
     }
 
     var body: some View {
@@ -38,46 +62,46 @@ struct NestieRoom: View {
             let insets = proxy.safeAreaInsets
             let screen = proxy.size.height + insets.top + insets.bottom
             let width = proxy.size.width
-            let height = (screen * (typeSize.isAccessibilitySize ? 0.34 : 0.58)).rounded()
-            // The wave laps over the foot of the picture, so the floor goes on
-            // under it.
-            let footroom = WaveEdge.depth + 2
-            // The scene keeps about 330 units across; whatever is taller than
-            // that is sky above.
-            let headroom = max(height - footroom - width * SceneSpace.height / 330, insets.top)
-            VStack(spacing: 0) {
-                window(width: width, height: height, headroom: headroom, footroom: footroom, top: insets.top)
-                VStack(spacing: 0) {
-                    if !typeSize.isAccessibilitySize, store.hasCompanion {
-                        VStack(spacing: 8) {
-                            RoomHeading(store: store)
-                            tools
-                        }
-                    }
-                    ScrollView {
-                        VStack(spacing: 14) {
-                            if typeSize.isAccessibilitySize, store.hasCompanion {
-                                RoomHeading(store: store)
-                                tools
+            let height = (screen * (typeSize.isAccessibilitySize ? 0.34 : 0.6)).rounded()
+            // The header is beside the scroll, not over it, so it keeps to the
+            // safe area while the picture runs under the status bar.
+            ZStack(alignment: .top) {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        window(width: width, height: height, top: insets.top)
+                            // Half the page's speed: the picture sinks behind the
+                            // paper coming up over it.
+                            .visualEffect { [reduceMotion] content, geometry in
+                                content.offset(y: reduceMotion ? 0 : max(0, -geometry.frame(in: .scrollView).minY) * 0.4)
                             }
-                            RoomPanel(store: store)
-                        }
-                        .padding(.vertical, 8)
-                        .padding(.bottom, insets.bottom)
+                        panel
+                            .padding(.top, WaveEdge.depth + 4)
+                            .padding(.bottom, insets.bottom + 24)
+                            .frame(maxWidth: .infinity)
+                            .background(alignment: .top) {
+                                if inColour {
+                                    VStack(spacing: 0) {
+                                        WaveEdge().fill(HousePlace.today.ground).frame(height: WaveEdge.depth + 1)
+                                        HousePlace.today.ground
+                                    }
+                                } else {
+                                    Color(.systemBackground).padding(.top, WaveEdge.depth)
+                                }
+                            }
+                            .padding(.top, -WaveEdge.depth)
                     }
-                    .scrollBounceBehavior(.basedOnSize)
                 }
-                .padding(.top, WaveEdge.depth + 4)
-                .background(alignment: .top) {
-                    if inColour {
-                        WaveEdge().fill(HousePlace.today.ground)
-                    } else {
-                        WaveEdge().fill(Color(.systemBackground)).frame(height: WaveEdge.depth + 4)
-                    }
+                .scrollPosition($position)
+                .scrollBounceBehavior(.basedOnSize)
+                .onScrollGeometryChange(for: Bool.self) {
+                    $0.contentOffset.y + $0.contentInsets.top > height - insets.top - 120
+                } action: { _, collapsed in
+                    isCollapsed = collapsed
                 }
-                .padding(.top, -WaveEdge.depth)
+                .onScrollPhaseChange { _, phase in isScrolling = phase.isScrolling }
+                .ignoresSafeArea()
+                header
             }
-            .ignoresSafeArea()
         }
         // A cover is presented, so the places' environment does not reach it:
         // the ground is laid here by hand.
@@ -88,71 +112,112 @@ struct NestieRoom: View {
                 Backdrop(tint: theme.accent)
             }
         }
+        .overlay {
+            if grew != nil {
+                NestieStageUp(store: store) {
+                    withAnimation(Motion.fade) { grew = nil }
+                }
+                .transition(.opacity)
+            }
+        }
         .environment(\.rootOnStage, true)
+        .environment(\.isScrolling, isScrolling)
         .modifier(CompanionPresentations(store: store, isTop: true))
         .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: felt)
         .sensoryFeedback(.success, trigger: justRight)
         .sensoryFeedback(.impact(flexibility: .soft), trigger: rubbed)
         .onAppear { $visited.withLock { $0 = true } }
         .onDisappear { haptics.stop() }
-        .onChange(of: isSunning) { _, sunning in
-            if !sunning { releaseSun() }
+        .onChange(of: isRubbing) { _, rubbing in
+            guard !rubbing else { return }
+            hands.forgetRub()
+            strokeLast = nil
         }
-        .onChange(of: tool) { releaseSun() }
+        .onChange(of: Stage(id: store.isUndecided ? nil : store.current?.id, stage: store.stage), initial: true) { _, now in
+            note(now)
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { finishPour() }
         }
     }
 
-    private var tools: some View {
-        CareTools(store: store, hands: hands, tool: $tool, startedPour: startPour, finishedPour: finishPour)
+    /// A stage not seen on this phone before is celebrated once; a companion
+    /// never seen is only noted.
+    private func note(_ now: Stage) {
+        guard let id = now.id else { return }
+        let new = StageSeen.toCelebrate(stagesSeen, id: id, stage: now.stage)
+        if StageSeen.read(stagesSeen, id: id) != now.stage {
+            $stagesSeen.withLock { $0 = StageSeen.write(now.stage, id: id, into: $0) }
+        }
+        if let new {
+            tool = nil
+            withAnimation(Motion.fade) { grew = new }
+        }
     }
 
     // MARK: - The window
 
-    private func window(width: CGFloat, height: CGFloat, headroom: CGFloat, footroom: CGFloat, top: CGFloat) -> some View {
-        let scale = max(height - headroom - footroom, 1) / SceneSpace.height
+    private func window(width: CGFloat, height: CGFloat, top: CGFloat) -> some View {
+        let framing = NestieFraming(
+            size: CGSize(width: width, height: height), barFoot: top + 52, isPet: store.isPet, showsChip: false,
+            accessibility: typeSize.isAccessibilitySize,
+            subject: NestieSubject.height(species: store.species, isPet: store.isPet, stage: store.stage),
+            // The wave laps over the foot, and the words lie above it.
+            ground: WaveEdge.depth + 34
+        )
+        let scale = max(height - framing.headroom - framing.footroom, 1) / SceneSpace.height
         // Words over the picture are lit like its sky, not like the phone.
         let sky = ColorScheme.ofSky(at: store.clock)
-        let ground = CGPoint(x: width / 2, y: headroom + (store.isPet ? SceneSpace.floor - 6 : SceneSpace.soil) * scale)
+        let ground = CGPoint(x: width / 2, y: framing.headroom + (store.isPet ? SceneSpace.floor - 6 : SceneSpace.soil) * scale)
+        let kit = FeedKit(family: store.careFamily, species: store.species)
         return ZStack {
             if store.hasCompanion {
                 CardScene(
-                    store: store, covered: store.isSceneCovered, headroom: headroom, footroom: footroom,
-                    clearTop: top + 56, hand: hands.lean
+                    store: store, covered: store.isSceneCovered || grew != nil, headroom: framing.headroom,
+                    footroom: framing.footroom, clearTop: top + 52, hand: hands.lean, playful: tool == nil,
+                    onVisitor: { say(L10n.nestieHelloVisitor) }
                 )
-                    .simultaneousGesture(rub)
+                .simultaneousGesture(sideRub)
             } else {
-                NestieSky(now: store.clock, headroom: headroom)
+                NestieSky(now: store.clock, headroom: framing.headroom)
             }
-            if let tool {
-                CareOverlay(
-                    hands: hands, kind: tool, ground: ground,
-                    // The beam stands still until a finger moves it.
-                    isStill: store.isSceneCovered || (tool == .sunbeam && !isSunning)
-                )
-                if tool == .sunbeam {
-                    Color.clear
-                        .contentShape(.rect)
-                        .gesture(sunDrag(width: width))
-                }
+            switch tool {
+            case .nourish:
+                CareOverlay(hands: hands, kind: .pour(kit), ground: ground, isStill: !isPouring || store.isSceneCovered)
+            case .delight where store.careFamily == .plant:
+                CareOverlay(hands: hands, kind: .sunbeam, ground: ground, isStill: store.isSceneCovered)
+                Color.clear
+                    .contentShape(.rect)
+                    .highPriorityGesture(sunDrag(width: width))
+                    // The slider needs the window before any finger is on it.
+                    .onAppear {
+                        hands.window = (width, ground.y)
+                        movedSun()
+                    }
+            case .delight:
+                CareToy(symbol: store.careFamily == .egg ? "music.note" : "volleyball.fill", ground: ground) { catchToy() }
+                    .environment(\.colorScheme, sky)
+            case .cuddle:
+                Color.clear
+                    .contentShape(.rect)
+                    .highPriorityGesture(strokeDrag)
+                    .accessibilityHidden(true)
+            case nil:
+                EmptyView()
             }
-            if store.hasCompanion, !store.isUndecided, store.careFamily != .plant, tool == nil {
-                CareToy(symbol: store.careFamily == .egg ? "music.note" : "volleyball.fill", ground: ground) {
-                    store.send(.care(.delight))
-                }
-                .environment(\.colorScheme, sky)
+            ForEach(flights) { flight in
+                FlyUp(flight: flight, ground: ground)
             }
         }
         .frame(width: width, height: height)
         .clipped()
-        .overlay(alignment: .top) { header.padding(.top, top + 6).environment(\.colorScheme, sky) }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 HouseNews(store: store)
                 if let outcome {
                     Text(outcome.words)
                         .font(.subheadline.weight(.semibold))
+                        .multilineTextAlignment(.center)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
                         .glassControl()
@@ -173,7 +238,7 @@ struct NestieRoom: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top) {
+        HStack(alignment: .center, spacing: 8) {
             Button { store.send(.roomClosed) } label: {
                 Image(systemName: "xmark")
                     .font(.body.weight(.semibold))
@@ -184,30 +249,138 @@ struct NestieRoom: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text(L10n.nestieClose))
             .accessibilityIdentifier("NestieClose")
-            Spacer()
+            CardName(store: store)
+                .displayFont(.headline)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .opacity(isCollapsed ? 1 : 0)
+                .accessibilityHidden(!isCollapsed)
             CardJar(store: store, covered: store.isSceneCovered)
+        }
+        .padding(.horizontal, Metrics.screenPadding)
+        .padding(.vertical, 4)
+        // Over the sky it is lit like the sky; over paper like the phone.
+        .modifier(SkyLit(isOn: !isCollapsed, date: store.clock))
+        .background {
+            Group {
+                if inColour {
+                    HousePlace.today.ground
+                } else {
+                    Color(.systemBackground)
+                }
+            }
+            .opacity(isCollapsed ? 1 : 0)
+            .ignoresSafeArea(edges: .top)
+        }
+        .animation(Motion.fade, value: isCollapsed)
+    }
+
+    // MARK: - Under the window
+
+    private var panel: some View {
+        LazyVStack(alignment: .leading, spacing: 14) {
+            if store.hasCompanion {
+                RoomHeading(store: store)
+                Group {
+                    if let tool {
+                        CareToolCard(
+                            store: store, act: tool, hands: hands, sun: $sun, stroked: stroked, caught: caught,
+                            startedPour: startPour, finishedPour: finishPour, movedSun: movedSun, setSun: setSun,
+                            stroke: { stroke(0.34) }, quick: { quick(tool) }, done: closeTool
+                        )
+                        .padding(Metrics.cardPadding)
+                        .modifier(RoomCard(cornerRadius: 28))
+                    } else {
+                        CareTiles(store: store, choose: choose, quick: quick)
+                    }
+                }
+                HouseRest(store: store)
+            } else if store.isLoaded, !store.isUnreadable {
+                Button { store.send(.chooseTapped) } label: {
+                    Text(L10n.companionChoose)
+                        .foregroundStyle(.onAccent)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(theme.accentFill)
+            } else if store.isUnreadable {
+                Label { Text(L10n.companionUnreadable) } icon: { Image(systemName: "exclamationmark.triangle") }
+                    .font(.footnote.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+            }
         }
         .padding(.horizontal, Metrics.screenPadding)
     }
 
-    // MARK: - By hand
+    // MARK: - Care
+
+    private func choose(_ act: CareAct) {
+        felt += 1
+        stroked = 0
+        caught = 0
+        sun = 0.2
+        withAnimation(reduceMotion ? Motion.fade : Motion.spring) {
+            tool = act
+            // The picture is where it happens.
+            position.scrollTo(edge: .top)
+        }
+    }
+
+    private func closeTool() {
+        hands.pourStart = nil
+        isPouring = false
+        haptics.stop()
+        releaseSun()
+        strokeLast = nil
+        withAnimation(reduceMotion ? Motion.fade : Motion.spring) { tool = nil }
+    }
+
+    /// The one write of an act, what is said about it and what flies up.
+    private func give(_ act: CareAct, _ words: LocalizedStringResource) {
+        store.send(.care(act))
+        say(words)
+        flightCount += 1
+        let symbol = switch act {
+        case .nourish: store.careFamily == .plant ? "drop.fill" : "heart.fill"
+        case .delight: store.careFamily == .plant ? "sun.max.fill" : store.careFamily == .egg ? "music.note" : "heart.fill"
+        case .cuddle: "heart.fill"
+        }
+        let flight = FlyUp.Flight(id: flightCount, symbol: symbol, act: act)
+        flights.append(flight)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            flights.removeAll { $0.id == flight.id }
+        }
+    }
+
+    /// The one-tap twin of each tool.
+    private func quick(_ act: CareAct) {
+        felt += 1
+        let family = store.careFamily
+        closeTool()
+        give(act, act == .nourish ? PourOutcome.justRight.words(family) : L10n.nestieSoContent)
+    }
 
     private func startPour() {
         hands.pourStart = Date()
-        tool = .pour(store.careFamily)
+        isPouring = true
         haptics.pour()
     }
 
     private func finishPour() {
         guard let start = hands.pourStart else { return }
         hands.pourStart = nil
+        isPouring = false
         haptics.stop()
-        tool = nil
         // Nothing poured, nothing sent, nothing said.
         guard let result = PourOutcome(held: Date().timeIntervalSince(start)) else { return }
-        store.send(.care(.nourish))
         if result == .justRight { justRight += 1 } else { felt += 1 }
-        say(result.words(store.careFamily))
+        let family = store.careFamily
+        closeTool()
+        give(.nourish, result.words(family))
     }
 
     private func say(_ words: LocalizedStringResource) {
@@ -217,53 +390,90 @@ struct NestieRoom: View {
         AccessibilityNotification.Announcement(String(localized: words)).post()
     }
 
-    /// A rub in any direction, on the picture: far enough is a stroke.
-    private var rub: some Gesture {
-        DragGesture(minimumDistance: 10)
+    private func movedSun() {
+        // The beam stands where the slider says, and she leans after it.
+        guard let size = hands.window else { return }
+        hands.sun = CGPoint(x: size.width * (0.1 + 0.8 * sun), y: size.ground - 60 - sin(sun * .pi) * 130)
+        hands.lean.pull((0.1 + 0.8 * sun - 0.5) * 0.22)
+    }
+
+    private func setSun() {
+        let perfect = CareSky.sweet.contains(sun)
+        if perfect { justRight += 1 } else { felt += 1 }
+        closeTool()
+        give(.delight, perfect ? L10n.nestiePerfectLight : L10n.nestieCosyEnough)
+    }
+
+    private func catchToy() {
+        caught += 1
+        guard caught >= 3 else { return }
+        let egg = store.careFamily == .egg
+        closeTool()
+        justRight += 1
+        give(.delight, egg ? L10n.nestieLovedSong : L10n.nestieWhatAGame)
+    }
+
+    private func stroke(_ amount: Double) {
+        guard tool == .cuddle else { return }
+        stroked += amount
+        if stroked < 1 {
+            rubbed += 1
+            return
+        }
+        if store.species == .kitten { haptics.purr() }
+        closeTool()
+        justRight += 1
+        give(.cuddle, L10n.nestieSoContent)
+    }
+
+    // MARK: - By hand
+
+    /// With no tool out, a sideways rub is a stroke; an up and down drag is the
+    /// page scrolling and counts for nothing.
+    private var sideRub: some Gesture {
+        DragGesture(minimumDistance: 14)
+            .updating($isRubbing) { _, rubbing, _ in rubbing = true }
             .onChanged { value in
                 guard !store.isUndecided, tool == nil else { return }
-                if let last = hands.rubLast {
-                    hands.rubbed += hypot(value.location.x - last.x, value.location.y - last.y)
-                }
+                let across = value.translation
+                guard abs(across.width) > abs(across.height) || hands.rubbed > 30 else { return }
+                if let last = hands.rubLast { hands.rubbed += abs(value.location.x - last.x) }
                 hands.rubLast = value.location
-                if hands.rubbed > 140, !hands.rubDone {
+                if hands.rubbed > 160, !hands.rubDone {
                     hands.rubDone = true
                     rubbed += 1
                     if store.species == .kitten { haptics.purr() }
-                    store.send(.care(.cuddle))
+                    give(.cuddle, L10n.nestieSoContent)
                 }
-            }
-            .onEnded { _ in
-                hands.rubbed = 0
-                hands.rubLast = nil
-                hands.rubDone = false
             }
     }
 
-    /// Lets the plant swing back. Once only: releasing a released lean would
-    /// pull it out again.
+    /// The stroke card is out: every way of rubbing fills the bar.
+    private var strokeDrag: some Gesture {
+        DragGesture(minimumDistance: 2)
+            .updating($isRubbing) { _, rubbing, _ in rubbing = true }
+            .onChanged { value in
+                if let last = strokeLast {
+                    let gone = hypot(value.location.x - last.x, value.location.y - last.y)
+                    // In steps, so the bar is not redrawn for every point.
+                    guard gone > 24 else { return }
+                    stroke(gone / 420)
+                }
+                strokeLast = value.location
+            }
+    }
+
     private func releaseSun() {
         guard hands.sun != nil else { return }
         hands.lean.release()
         hands.sun = nil
     }
 
-    /// The plant leans after the sun. The scene's own light never moves: it is
-    /// the overlay and the wind's transform.
+    /// The sun carried across the sky by a finger, with the slider following.
     private func sunDrag(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 4)
-            .updating($isSunning) { _, sunning, _ in sunning = true }
+        DragGesture(minimumDistance: 0)
             .onChanged { value in
-                hands.sun = value.location
-                hands.lean.pull(Double((value.location.x - width / 2) / width) * 0.22)
-            }
-            .onEnded { value in
-                releaseSun()
-                guard hypot(value.translation.width, value.translation.height) > 40 else { return }
-                tool = nil
-                felt += 1
-                store.send(.care(.delight))
-                say(L10n.nestieSoContent)
+                sun = min(max((value.location.x / width - 0.1) / 0.8, 0), 1)
             }
     }
 }
@@ -272,6 +482,31 @@ extension SharedKey where Self == AppStorageKey<Bool>.Default {
     /// Whether this phone has been into the room, after which Today stops
     /// saying where Decorate and the jar went.
     static var nestieVisited: Self { Self[.appStorage("appNestieVisited"), default: false] }
+}
+
+/// Words over the picture are lit like its sky.
+private struct SkyLit: ViewModifier {
+    let isOn: Bool
+    let date: Date
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.environment(\.colorScheme, isOn ? ColorScheme.ofSky(at: date) : scheme)
+    }
+}
+
+/// Everything under the care: it reads its own parts.
+private struct HouseRest: View {
+    let store: StoreOf<CompanionFeature>
+
+    var body: some View {
+        GrowingSection(store: store)
+        HolidayChip(store: store)
+        RaisedSection(store: store)
+        CosySection(store: store)
+        GardenSection(store: store)
+        RoomWays(store: store)
+    }
 }
 
 // MARK: - Below the window
@@ -313,7 +548,6 @@ private struct RoomHeading: View {
                     .accessibilityLabel(Text(store.name == nil ? L10n.nestieGiveName : L10n.nestieRename))
                 }
             }
-            .padding(.horizontal, Metrics.screenPadding)
             .alert(Text(L10n.nestieGiveName), isPresented: $isNaming) {
                 TextField(String(localized: L10n.nestieNamePlaceholder), text: $typed)
                 Button { store.send(.renameSubmitted(typed, companionID: naming)) } label: { Text(L10n.nestieNameSave) }
@@ -335,130 +569,5 @@ private struct RoomHeading: View {
         case .bright: L10n.nestieSoContent
         case .content: store.caredToday ? L10n.nestieSoContent : store.mood.title(isPet: store.isPet)
         }
-    }
-}
-
-/// A card in the room: paper on the coloured ground, as on Today, and glass on
-/// the plain one.
-private struct RoomCard: ViewModifier {
-    let cornerRadius: CGFloat
-    @Shared(.placesInColour) private var inColour: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if inColour {
-            content.background(PlacePalette.paper, in: .rect(cornerRadius: cornerRadius, style: .continuous))
-        } else {
-            content.glassCard()
-        }
-    }
-}
-
-/// Growth, what the house did, and the ways in.
-private struct RoomPanel: View {
-    let store: StoreOf<CompanionFeature>
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if store.hasCompanion {
-                CardFooter(store: store)
-                HolidayChip(store: store)
-                RoomRecent(store: store)
-                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))) {
-                    way(L10n.companionDecorate, "paintbrush.pointed.fill") { store.send(.decorateTapped) }
-                    way(L10n.companionAlbum, "book.closed.fill") { store.send(.albumTapped) }
-                    way(L10n.companionHolidays, "calendar") { store.send(.holidaysTapped) }
-                }
-                #if DEBUG
-                Button { store.send(.labTapped) } label: {
-                    Label { Text(verbatim: "Lab") } icon: { Image(systemName: "flask.fill") }
-                        .frame(minHeight: Metrics.minTapTarget)
-                }
-                .buttonStyle(.plain)
-                #endif
-            } else if store.isLoaded, !store.isUnreadable {
-                Button { store.send(.chooseTapped) } label: {
-                    Text(L10n.companionChoose)
-                        .foregroundStyle(.onAccent)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(theme.accentFill)
-            } else if store.isUnreadable {
-                Label { Text(L10n.companionUnreadable) } icon: { Image(systemName: "exclamationmark.triangle") }
-                    .font(.footnote.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-            } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-            }
-        }
-        .padding(.horizontal, Metrics.screenPadding)
-    }
-
-    private func way(_ title: LocalizedStringResource, _ symbol: String, _ perform: @escaping () -> Void) -> some View {
-        Button(action: perform) {
-            VStack(spacing: 4) {
-                Image(systemName: symbol)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.accentText)
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .oneLineUnlessAccessibility()
-            }
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .modifier(RoomCard(cornerRadius: 16))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.pressable)
-    }
-}
-
-/// "Raised by the house": the last few things, and whose they were.
-private struct RoomRecent: View {
-    let store: StoreOf<CompanionFeature>
-
-    var body: some View {
-        if !store.recent.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(store.memberCount > 1 ? L10n.nestieRaisedByHouse : L10n.nestieRaisedByYou)
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(store.recent, id: \.self) { event in
-                    row(event)
-                }
-            }
-            .padding(Metrics.cardPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .modifier(RoomCard(cornerRadius: Metrics.cardRadius))
-        }
-    }
-
-    private func row(_ event: HouseEvent) -> some View {
-        // Who did it, wherever the row knows: a plan has a planner too.
-        let person = store.people.first { $0.id == event.by }
-        return HStack(spacing: 10) {
-            if let person {
-                Avatar(user: person, size: 28, viewable: false)
-                    .accessibilityHidden(true)
-            } else {
-                Image(systemName: "house.fill")
-                    .foregroundStyle(.accentText)
-                    .frame(width: 28, height: 28)
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(NestieWords.moment(event.kind, name: person?.name))
-                    .font(.subheadline)
-                Text(event.at, format: .relative(presentation: .named).locale(L10n.locale))
-                    .font(.caption)
-                    .foregroundStyle(.secondaryText)
-            }
-            Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .combine)
     }
 }

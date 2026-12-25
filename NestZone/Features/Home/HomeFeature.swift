@@ -89,6 +89,26 @@ public struct HomeFeature: Sendable {
         /// Whether the chore list has been opened past its first few rows.
         public var showsAllChores = false
 
+        /// Problems taken on here a moment ago: their card raises a hand and,
+        /// if it no longer needs anybody, stays long enough for that to be seen.
+        public var justClaimed: Set<IssueID> = []
+        /// Bills that were on the cards and have since been paid, as they
+        /// were: the card is stamped before it goes. Cleared once the stamp
+        /// has been seen.
+        public var paidBills: [Bill] = []
+
+        /// The open movie round, and what its tile shows: films this person
+        /// has not swiped, and a few posters. `nil` until the round answers.
+        public var roundID: PollID?
+        public var filmsLeft: Int?
+        public var roundPosters: [URL] = []
+        public var watchlistPosters: [URL] = []
+        /// Whether the open round's films are being read. A restarted `.task`
+        /// starts over without forgetting what the tile already shows.
+        public var isRoundWatched = false
+        /// "N more" was tapped: every card is drawn.
+        public var showsAllNeeds = false
+
         @Presents public var alert: AlertState<Action.Alert>?
 
         /// Whether the household has already been asked about notifications.
@@ -104,6 +124,7 @@ public struct HomeFeature: Sendable {
         /// Customize rearranges this screen without anything being sent to it.
         @Shared(.todayLayoutRaw) public var layoutRaw: String
         @Shared(.todaySetupDone) public var setupDone: Bool
+        @Shared(.placesInColour) public var inColour: Bool
 
         public init(homeID: HomeID, user: User? = nil, now: Date = Date()) {
             self.homeID = homeID
@@ -176,6 +197,16 @@ public struct HomeFeature: Sendable {
                 .map(\.0)
         }
 
+        static func threePosters(_ paths: [String?]) -> [URL] {
+            var urls: [URL] = []
+            for path in paths {
+                guard let url = TMDbImageWidth.url(for: path, width: .w185), !urls.contains(url) else { continue }
+                urls.append(url)
+                if urls.count == 3 { break }
+            }
+            return urls
+        }
+
         /// How many rows the chore list shows before "N more".
         static let choreLimit = 4
 
@@ -221,6 +252,117 @@ public struct HomeFeature: Sendable {
         public var needsRows: [Alarm] {
             needs.filter { $0 != hero }
         }
+
+        // MARK: The cards
+
+        /// One card on Today: something that waits on somebody.
+        public enum Need: Equatable, Identifiable, Sendable {
+            case issue(HouseIssue)
+            case bill(Bill)
+            case chore(HouseTask)
+
+            public var id: String {
+                switch self {
+                case let .issue(issue): "issue-\(issue.id.rawValue)"
+                case let .bill(bill): "bill-\(bill.id.rawValue)"
+                case let .chore(task): "chore-\(task.id.rawValue)"
+                }
+            }
+        }
+
+        /// How many cards are drawn before "N more".
+        public static let needsLimit = 4
+
+        /// Whether the movie tile can be drawn at all, and so whether its
+        /// rounds and watchlists are worth reading.
+        public var wantsMovies: Bool { inColour && layout.visibility(of: .movieNight) != .off }
+
+        /// What the cards hold, most urgent first: problems and bills whose
+        /// date has passed or will not wait, this person's late and today's
+        /// chores (and the ones nobody took), then problems nobody has.
+        ///
+        /// Wider than `needs`, which is what the sentence and the plain look
+        /// read: a card carries its own action, so it can hold what a row
+        /// could only point at. A chore or a problem just dealt with stays for
+        /// a beat, so the card can answer before it leaves.
+        public var todayNeeds: [Need] {
+            guard layout.visibility(of: .needsYou) != .off else { return [] }
+            let today = Calendar.current.startOfDay(for: now)
+            var ranked: [(rank: Int, need: Need)] = []
+
+            let urgent = urgentIssues
+            for issue in urgent {
+                ranked.append((issue.isOverdue(now: now) ? 0 : 1, .issue(issue)))
+            }
+
+            let paidIDs = Set(paidBills.map(\.id))
+            for bill in paidBills { ranked.append((rank(bill), .bill(bill))) }
+            for bill in billsDue where !paidIDs.contains(bill.id) {
+                ranked.append((rank(bill), .bill(bill)))
+            }
+
+            let me = user?.id
+            // Tasks set to Off keeps chores off Today, cards included.
+            for task in layout.visibility(of: .tasks) == .off ? [] : chores {
+                guard let due = task.dueDate?.date,
+                      Calendar.current.startOfDay(for: due) <= today,
+                      task.assignedTo == nil || task.assignedTo == me
+                else { continue }
+                ranked.append((due < today ? 3 : 5, .chore(task)))
+            }
+
+            let urgentIDs = Set(urgent.map(\.id))
+            for issue in issues where issue.isOpen && !urgentIDs.contains(issue.id)
+                && (issue.assignedTo == nil || justClaimed.contains(issue.id)) {
+                ranked.append((7, .issue(issue)))
+            }
+
+            // Stable within a rank: each source is already in its own order.
+            return ranked.enumerated()
+                .sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }
+                .map(\.element.need)
+        }
+
+        private func rank(_ bill: Bill) -> Int {
+            switch bill.urgency(now: now) {
+            case .overdue: 2
+            case .dueToday: 4
+            case .dueSoon, .upcoming: 6
+            }
+        }
+
+        /// The chores the sheet lists under the cards: not the ones a card
+        /// already holds.
+        public var sheetChores: [HouseTask] {
+            let carded = Set(todayNeeds.compactMap { need in
+                if case let .chore(task) = need { task.id } else { nil }
+            })
+            return chores.filter { !carded.contains($0.id) }
+        }
+
+        // MARK: The tiles
+
+        /// The dinner tile is the big picture of tonight, so unlike the plain
+        /// card it stays while the dock says the same in a line.
+        public var showsTonightTile: Bool {
+            switch layout.visibility(of: .tonight) {
+            case .off: false
+            case .always: true
+            case .automatic: tonight != nil || dinnerSuggestion != nil
+            }
+        }
+
+        /// Automatic: a round is open, it is a weekend evening, or there are
+        /// films waiting on the watchlists.
+        public var showsMovieTile: Bool {
+            switch layout.visibility(of: .movieNight) {
+            case .off: false
+            case .always: true
+            case .automatic: movieNightIsTimely || !watchlistPosters.isEmpty
+            }
+        }
+
+        public var posters: [URL] { roundPosters.isEmpty ? watchlistPosters : roundPosters }
 
         // MARK: Coming up
 
@@ -433,6 +575,16 @@ public struct HomeFeature: Sendable {
         /// ever have said "nothing here".
         case partFailed(State.Loaded)
         case taskToggled(TaskID)
+        /// A claimed problem's moment on its card is over.
+        case claimSettled(IssueID)
+        /// The PAID stamp has been seen.
+        case paidSettled(BillID)
+        case showAllNeeds
+        /// Customize or the plain look changed whether the movie tile can show.
+        case movieTileChanged
+        case roundsUpdated([Poll])
+        case roundUpdated(PollDetail)
+        case watchlistUpdated([StoredMovie])
         /// Join, on a meeting's chip in Coming up.
         case joinTapped(EventOccurrence)
         case toggleFailed(TaskID, wasCompleted: Bool, AppError)
@@ -500,7 +652,7 @@ public struct HomeFeature: Sendable {
         }
     }
 
-    private enum CancelID { case stats, tasks, events, members, bills, issues, pinned }
+    private enum CancelID { case stats, tasks, events, members, bills, issues, pinned, rounds, round, watchlist }
 
     /// How close a bill has to be before Today mentions it. Closer than the
     /// Finance screen's "due soon" week: Today is for what needs doing now.
@@ -520,6 +672,8 @@ public struct HomeFeature: Sendable {
     @Dependency(\.push) var push
     @Dependency(\.openURL) var openURL
     @Dependency(\.continuousClock) var clock
+    @Dependency(\.polls) var pollsClient
+    @Dependency(\.movies) var moviesClient
 
     public init() {}
 
@@ -569,6 +723,49 @@ public struct HomeFeature: Sendable {
             await send(.partFailed(.bills))
         }
         .cancellable(id: CancelID.bills, cancelInFlight: true)
+    }
+
+    /// The movie tile's round and posters, read only while the tile can show.
+    /// Quiet on failure: it draws popcorn instead.
+    private func moviesEffect(_ state: inout State) -> Effect<Action> {
+        state.isRoundWatched = false
+        guard state.wantsMovies else {
+            state.roundID = nil
+            state.filmsLeft = nil
+            state.roundPosters = []
+            state.watchlistPosters = []
+            return .merge(
+                .cancel(id: CancelID.rounds),
+                .cancel(id: CancelID.round),
+                .cancel(id: CancelID.watchlist)
+            )
+        }
+        let homeID = state.homeID
+        return .merge(
+            .run { send in
+                for try await polls in pollsClient.byHome(homeID) {
+                    await send(.roundsUpdated(polls))
+                }
+            } catch: { _, _ in }
+            .cancellable(id: CancelID.rounds, cancelInFlight: true),
+
+            .run { send in
+                for try await movies in moviesClient.allMovies(homeID) {
+                    await send(.watchlistUpdated(movies))
+                }
+            } catch: { _, _ in }
+            .cancellable(id: CancelID.watchlist, cancelInFlight: true)
+        )
+    }
+
+    /// A paid bill's card goes once its stamp has been seen. One that is not
+    /// drawn (behind "N more", Off, or the plain look) has nothing to see it,
+    /// so it goes now.
+    private func settleUndrawnBills(_ state: inout State) {
+        guard !state.paidBills.isEmpty else { return }
+        let limit = state.showsAllNeeds ? Int.max : State.needsLimit
+        let drawn = state.inColour ? Set(state.todayNeeds.prefix(limit).map(\.id)) : []
+        state.paidBills.removeAll { !drawn.contains(State.Need.bill($0).id) }
     }
 
     public var body: some ReducerOf<Self> {
@@ -621,6 +818,8 @@ public struct HomeFeature: Sendable {
                     // section is Off and turning it on in Customize is instant.
                     pinnedNotesEffect(homeID),
 
+                    moviesEffect(&state),
+
                     .send(.askForNotificationsIfNeeded)
                 )
 
@@ -633,6 +832,7 @@ public struct HomeFeature: Sendable {
                 // problems are read-only history now, and Today does not draw
                 // them. The calendar is free and stays.
                 state.bills = []
+                state.paidBills = []
                 state.issues = []
                 state.loaded.formUnion([.bills, .issues])
                 return .merge(
@@ -659,7 +859,67 @@ public struct HomeFeature: Sendable {
             case let .billsUpdated(bills):
                 state.loaded.insert(.bills)
                 guard bills != state.bills else { return .none }
+                // A bill that was on a card and has been paid since keeps its
+                // card for the stamp, wherever it was paid from.
+                let shown = state.billsDue
                 state.bills = bills
+                let due = Set(state.billsDue.map(\.id))
+                for old in shown where !due.contains(old.id) {
+                    guard let new = bills.first(where: { $0.id == old.id }),
+                          new.lastPaidAt != nil, new.lastPaidAt != old.lastPaidAt,
+                          !state.paidBills.contains(where: { $0.id == old.id })
+                    else { continue }
+                    state.paidBills.append(old)
+                }
+                settleUndrawnBills(&state)
+                return .none
+
+            case let .paidSettled(id):
+                state.paidBills.removeAll { $0.id == id }
+                return .none
+
+            case .showAllNeeds:
+                state.showsAllNeeds = true
+                return .none
+
+            case .movieTileChanged:
+                return moviesEffect(&state)
+
+            case let .roundsUpdated(polls):
+                let open = polls
+                    .filter { $0.kind == .movie && $0.isOpen }
+                    .max { Timestamp.newestFirst($1.created, $0.created) }?.id
+                let changed = open != state.roundID
+                guard changed || !state.isRoundWatched else { return .none }
+                state.isRoundWatched = true
+                if changed || open == nil {
+                    state.roundID = open
+                    state.filmsLeft = nil
+                    state.roundPosters = []
+                }
+                guard let open else { return .cancel(id: CancelID.round) }
+                return .run { send in
+                    for try await detail in pollsClient.detail(open) {
+                        await send(.roundUpdated(detail))
+                    }
+                } catch: { _, _ in }
+                .cancellable(id: CancelID.round, cancelInFlight: true)
+
+            case let .roundUpdated(detail):
+                guard detail.poll.id == state.roundID else { return .none }
+                let voted = Set(detail.myVotes.map(\.targetExternalID))
+                let items = detail.items.sorted { ($0.order ?? 0) < ($1.order ?? 0) }
+                let left = items.filter { !voted.contains($0.externalID) }
+                if state.filmsLeft != left.count { state.filmsLeft = left.count }
+                let posters = State.threePosters((left.isEmpty ? items : left).map(\.thumbnailURL))
+                if state.roundPosters != posters { state.roundPosters = posters }
+                return .none
+
+            case let .watchlistUpdated(movies):
+                let posters = State.threePosters(
+                    movies.sorted { Timestamp.newestFirst($0.created, $1.created) }.map(\.poster)
+                )
+                if state.watchlistPosters != posters { state.watchlistPosters = posters }
                 return .none
 
             case let .pinnedNotesUpdated(notes):
@@ -672,6 +932,7 @@ public struct HomeFeature: Sendable {
                 state.loaded.insert(.issues)
                 guard issues != state.issues else { return .none }
                 state.issues = issues
+                settleUndrawnBills(&state)
                 return .none
 
             // A read that failed quietly still stops its part of the screen
@@ -715,6 +976,7 @@ public struct HomeFeature: Sendable {
                 }
                 guard incoming != state.tasks else { return .none }
                 state.tasks = incoming
+                settleUndrawnBills(&state)
                 return .none
 
             case let .loadFailed(error):
@@ -775,16 +1037,28 @@ public struct HomeFeature: Sendable {
                 let previous = state.issues[index].assignedTo
                 guard previous != me else { return .none }
                 state.issues[index].assignedTo = me
-                return .run { _ in
-                    try await issuesClient.assign(id, me)
-                } catch: { error, send in
-                    await send(.claimFailed(id, previous: previous, AppError(error)))
-                }
+                state.justClaimed.insert(id)
+                return .merge(
+                    .run { _ in
+                        try await issuesClient.assign(id, me)
+                    } catch: { error, send in
+                        await send(.claimFailed(id, previous: previous, AppError(error)))
+                    },
+                    .run { send in
+                        try await clock.sleep(for: Self.tickLinger)
+                        await send(.claimSettled(id))
+                    }
+                )
+
+            case let .claimSettled(id):
+                state.justClaimed.remove(id)
+                return .none
 
             case let .claimFailed(id, previous, error):
                 if let index = state.issues.firstIndex(where: { $0.id == id }) {
                     state.issues[index].assignedTo = previous
                 }
+                state.justClaimed.remove(id)
                 guard !error.isSilent else { return .none }
                 state.alert = .failure(error)
                 return .none

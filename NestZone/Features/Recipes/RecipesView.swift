@@ -6,6 +6,10 @@ public struct RecipesView: View {
 
     @Environment(\.theme) private var theme
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @LivePlace private var place
+    /// The card with its delete button out, one at a time.
+    @State private var revealedID: RecipeID?
 
     public init(store: StoreOf<RecipesFeature>) {
         self.store = store
@@ -79,10 +83,94 @@ public struct RecipesView: View {
     ///
     /// The cost is the `GlassEffectContainer`: it cannot span List cells, so
     /// the cards no longer reach for one another. Glass rows, separate shapes.
+    @ViewBuilder
     private var content: some View {
-        List {
-            MealsSceneryRow(store: store)
+        if place == nil {
+            list
+        } else {
+            paper
+        }
+    }
 
+    /// In a place the shelf is sheets of paper two to a row, which a `List`
+    /// cannot lay out; the swipe is `SwipeToDelete`, as on the other stacks.
+    private var paper: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
+                MealsSceneryRow(store: store)
+                    .padding(.bottom, -Metrics.sectionSpacing + 8)
+
+                TonightHero(
+                    plan: store.tonight,
+                    onOpen: { store.send(.tonightTapped) },
+                    onCook: { store.send(.tonightCookTapped) },
+                    onShop: { store.send(.tonightShopTapped) },
+                    onChange: { store.send(.changeTonightTapped) },
+                    onEvent: { store.send(.tonightEventTapped) }
+                )
+                .padding(.horizontal, Metrics.screenPadding)
+                .animation(Motion.spring, value: store.tonight)
+                .accessibilityIdentifier("MealsTonight")
+
+                weekStrip
+                    .padding(.horizontal, Metrics.screenPadding)
+
+                VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
+                    filterBar
+                    paperResults
+                }
+            }
+            .padding(.bottom, Metrics.scrollBottomInset)
+        }
+    }
+
+    @ViewBuilder
+    private var paperResults: some View {
+        if store.isWaiting {
+            SkeletonList(rows: 4, height: 190)
+                .padding(.horizontal, Metrics.screenPadding)
+        } else if store.visible.isEmpty {
+            emptyState
+        } else {
+            let columns = typeSize.isAccessibilitySize ? 1 : 2
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: columns),
+                spacing: 12
+            ) {
+                ForEach(Array(store.visible.enumerated()), id: \.element.id) { index, recipe in
+                    card(recipe, index: index)
+                        .appear(index < 8 ? index : 0)
+                }
+            }
+            .padding(.horizontal, Metrics.screenPadding)
+        }
+    }
+
+    @ViewBuilder
+    private func card(_ recipe: Recipe, index: Int) -> some View {
+        // Sheets take their colour by row and side, so no two neighbours match.
+        let tone = index + index / 2
+        let sheet = RecipeSheetCard(recipe: recipe, index: tone, showsOrigin: store.tab == .mine) {
+            store.send(.recipeTapped(recipe))
+        }
+        // Only the home's own shelf: an Explore recipe is bundled with the app
+        // and there is nothing to delete.
+        if store.tab == .mine {
+            SwipeToDelete(
+                cornerRadius: Metrics.cardRadius,
+                isRevealed: Binding(
+                    get: { revealedID == recipe.id },
+                    set: { revealedID = $0 ? recipe.id : nil }
+                ),
+                onDelete: { store.send(.deleteTapped(recipe.id)) }
+            ) { sheet }
+        } else {
+            sheet
+        }
+    }
+
+    private var list: some View {
+        List {
             tonightCard
                 .glassListRow(insets: .init(
                     top: 0,
@@ -288,7 +376,6 @@ private struct MealsSceneryRow: View {
         if place != nil {
             PlaceScenery(SupperScenery.self, model: model)
                 .padding(.bottom, Metrics.stackSpacing)
-                .sceneryRow()
         }
     }
 

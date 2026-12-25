@@ -193,10 +193,7 @@ struct MainView: View {
             if #available(iOS 26.1, *), let page = store.pageAction {
                 PageActionBar(page: page) { store.send(page.action) }
             } else {
-                NowDock(
-                    store: store.scope(state: \.now, action: \.now),
-                    nestie: CompanionFlag.isEnabled ? store.scope(state: \.companion, action: \.companion) : nil
-                )
+                NowDock(store: store.scope(state: \.now, action: \.now))
             }
         }
         // One panel and one Settings sheet for the whole tab bar, whichever

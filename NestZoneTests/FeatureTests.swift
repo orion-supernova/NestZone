@@ -160,6 +160,7 @@ struct HomeFeatureTests {
             HomeFeature()
         } withDependencies: {
             $0.issues.assign = { _, _ in throw AppError.offline }
+            $0.continuousClock = TestClock()
         }
         await store.send(.issuesUpdated([leak])) {
             $0.loaded.insert(.issues)
@@ -167,12 +168,15 @@ struct HomeFeatureTests {
         }
         await store.send(.issueClaimed("i1")) {
             $0.issues[0].assignedTo = "me"
+            $0.justClaimed = ["i1"]
         }
         #expect(store.state.urgentIssues.first?.assignedTo == "me")
         await store.receive(\.claimFailed) {
             $0.issues[0].assignedTo = nil
+            $0.justClaimed = []
             $0.alert = .failure(.offline)
         }
+        await store.skipInFlightEffects()
     }
 
     @Test("The getting-started list is for new households only")
@@ -417,6 +421,14 @@ struct NowFeatureTests {
         #expect(DockItem(now: evening, upcoming: [later], tonight: nil, suggestion: nil, movieRound: nil, calendar: calendar) == .dinnerUndecided)
         // In the morning, nobody is asked about dinner.
         #expect(DockItem(now: morning, upcoming: [], tonight: nil, suggestion: nil, movieRound: nil, calendar: calendar) == .add)
+
+        // Every live thing is a page, most urgent first, and never none.
+        #expect(DockItem.live(
+            now: evening, upcoming: [now, soon], tonight: nil, suggestion: nil, movieRound: nil, calendar: calendar
+        ) == [.happening(now), .startingSoon(soon), .dinnerUndecided])
+        #expect(DockItem.live(
+            now: morning, upcoming: [], tonight: nil, suggestion: nil, movieRound: nil, calendar: calendar
+        ) == [.add])
     }
 }
 
@@ -1233,6 +1245,52 @@ struct RecipeShoppingTests {
 
         // Case and padding are folded the way the server folds them.
         #expect(sent.value == [["500g beef mince", "Pasta sheets"]])
+    }
+
+    @Test("Add missing from tonight's card waits to hear what is on the list")
+    func shopIntentWaitsForTheList() async {
+        @Shared(.recipeOpenIntent) var intent
+        $intent.withLock { $0 = RecipeOpenIntent(recipeID: "r1", act: .shop) }
+        let sent = LockIsolated<[[String]]>([])
+        let store = TestStore(
+            initialState: RecipeDetailFeature.State(recipe: Self.recipe, homeID: "h1")
+        ) {
+            RecipeDetailFeature()
+        } withDependencies: {
+            $0.shopping.byHome = { _ in AsyncThrowingStream { $0.finish() } }
+            $0.meals.fromDate = { _, _ in AsyncThrowingStream { $0.finish() } }
+            $0.calendarPlus.presence = { _, _, _ in AsyncThrowingStream { $0.finish() } }
+            $0.shopping.addFromRecipe = { batch in
+                sent.withValue { $0.append(batch.names) }
+                return batch.names.count
+            }
+            $0.continuousClock = ImmediateClock()
+        }
+        store.exhaustivity = .off(showSkippedAssertions: false)
+
+        await store.send(.task)
+        await store.finish()
+        #expect(sent.value.isEmpty)
+        #expect(store.state.isShopRequested)
+
+        await store.send(.shoppingUpdated([
+            ShoppingItem(id: "s1", name: "2 cloves garlic", homeID: "h1")
+        ]))
+        await store.receive(\.addToShoppingTapped)
+        await store.receive(\.addedToShopping)
+        #expect(sent.value == [["500g beef mince", "Pasta sheets"]])
+        #expect(!store.state.isShopRequested)
+    }
+
+    @Test("A list that cannot be read drops the request without adding anything")
+    func shopIntentGivesUp() async {
+        var state = RecipeDetailFeature.State(recipe: Self.recipe, homeID: "h1")
+        state.isShopRequested = true
+        let store = TestStore(initialState: state) { RecipeDetailFeature() }
+
+        await store.send(.shoppingUnavailable) {
+            $0.isShopRequested = false
+        }
     }
 
     @Test("A rejected write says so instead of looking like a dead button")
@@ -3240,6 +3298,31 @@ struct PresetListTests {
 
         await store.send(.listsUpdated([]))
         #expect(asked.value == ["h1"])
+    }
+
+    @Test("A watchlist's cover is its two newest posters, and its count all of them")
+    func coversFollowTheFilms() async {
+        let store = TestStore(initialState: MoviesFeature.State(homeID: "h1")) {
+            MoviesFeature()
+        }
+        store.exhaustivity = .off(showSkippedAssertions: false)
+
+        await store.send(.storedUpdated([]))
+        #expect(store.state.covers.isEmpty)
+        #expect(store.state.counts.isEmpty)
+    }
+
+    @Test("With no open round there is nothing to watch")
+    func noRoundNoFilmsLeft() async {
+        var state = MoviesFeature.State(homeID: "h1")
+        state.filmsLeft = 4
+        let store = TestStore(initialState: state) {
+            MoviesFeature()
+        }
+
+        await store.send(.watchRound) {
+            $0.filmsLeft = 0
+        }
     }
 
     @Test("A home that already has them is left alone")
@@ -5980,6 +6063,47 @@ struct TodayLayoutTests {
         await store.send(.issuesUpdated([squeak, leak, fixed]))
         #expect(store.state.urgentIssues.map(\.id) == ["i1"])
         #expect(store.state.needs.count == 2)
+    }
+
+    @Test("The cards hold today's own chores and unclaimed problems too, worst first")
+    func todaysCards() {
+        let now = Date()
+        var state = HomeFeature.State(homeID: "h1", user: User(id: "me", name: "Ada"), now: now)
+        state.issues = [
+            HouseIssue(id: "i1", title: "Leak", severity: .urgent),
+            HouseIssue(id: "i2", title: "Squeak", severity: .minor),
+        ]
+        let late = HouseTask(id: "t1", title: "Bins", dueDate: Timestamp(now.addingTimeInterval(-3 * 24 * 3600)))
+        let someday = HouseTask(id: "t2", title: "Shelf")
+        state.tasks = [late, someday]
+
+        #expect(state.todayNeeds.map(\.id) == ["issue-i1", "chore-t1", "issue-i2"])
+        // What a card holds is not listed again underneath.
+        #expect(state.sheetChores.map(\.id) == ["t2"])
+
+        // Tasks set to Off keeps chores off the cards too.
+        state.$layoutRaw.withLock { $0 = "-tasks" }
+        #expect(state.todayNeeds.map(\.id) == ["issue-i1", "issue-i2"])
+    }
+
+    @Test("A bill paid elsewhere keeps its card until the stamp is seen")
+    func paidBillIsStamped() async {
+        let due = Timestamp(Date().addingTimeInterval(24 * 3600))
+        let bill = Bill(id: "b1", title: "Power", amount: 100, dueDate: due)
+        var paid = bill
+        paid.dueDate = Timestamp(Date().addingTimeInterval(30 * 24 * 3600))
+        paid.lastPaidAt = Timestamp(Date())
+
+        let store = TestStore(initialState: HomeFeature.State(homeID: "h1")) { HomeFeature() }
+        store.exhaustivity = .off(showSkippedAssertions: false)
+
+        await store.send(.billsUpdated([bill]))
+        await store.send(.billsUpdated([paid]))
+        #expect(store.state.paidBills.map(\.id) == ["b1"])
+        #expect(store.state.todayNeeds.map(\.id) == ["bill-b1"])
+
+        await store.send(.paidSettled("b1"))
+        #expect(store.state.todayNeeds.isEmpty)
     }
 }
 

@@ -35,6 +35,10 @@ struct SceneFrame {
     var headroom = 0.0
     /// Floor under the 360 units, in scene units (`NestieFraming.footroom`).
     var footroom: Double = 0
+    /// How far what hangs overhead (and the stars) comes down, in scene units,
+    /// when the camera is so close that the top of the frame is above the
+    /// window. Zero otherwise, and nothing differs.
+    var lift = 0.0
 
     static func dayness(_ hour: Double) -> Double {
         Ink.clamp((cos((hour - 13) / 24 * .pi * 2) + 0.4) / 1.1)
@@ -190,7 +194,7 @@ struct ScenePainter {
         var r = seed
         // (A rooftop's dusting of fixed stars is in its layer, not twinkled here.)
         for _ in 0..<22 {
-            let x = r.next() * width, y = 12 + r.next() * SceneSpace.height * 0.3
+            let x = r.next() * width, y = frame.lift + 12 + r.next() * SceneSpace.height * 0.3
             let size = r.between(0.6, 1.6), rate = r.between(0.6, 2), phase = r.next() * 6
             let a = (1 - day) * (0.35 + 0.65 * abs(sin(time * rate + phase)))
             if a > 0.02 { context.circle(x, y, size, .color(Color.white.opacity(a))) }
@@ -239,7 +243,10 @@ struct ScenePainter {
 
     private var isDaytime: Bool { frame.hour >= 6 && frame.hour < 20 }
 
-    private var sunPosition: (Double, Double) {
+    private var sunPosition: (Double, Double) { Self.sunSpot(width: width, frame: frame) }
+
+    /// Where the sun or moon is, for the painting and for a finger on it.
+    static func sunSpot(width: Double, frame: SceneFrame) -> (Double, Double) {
         let f = SceneFrame.skyProgress(frame.hour)
         let x = width * (0.12 + 0.76 * f), y = 62 - sin(f * .pi) * 38
         // The holiday chip and the Water button lie over the top of the sky:
@@ -428,8 +435,10 @@ struct ScenePainter {
 
     // MARK: Above
 
-    func above(_ context: GraphicsContext) {
+    func above(_ original: GraphicsContext) {
         guard let raw = frame.layout.above, let decor = Decor(rawValue: raw) else { return }
+        var context = original
+        context.translateBy(x: 0, y: frame.lift)
         switch decor {
         case let .flags(holiday):
             garland(context, style: .flags, colors: (Holiday.with(holiday)?.colors ?? []).map { Ink.color($0) })

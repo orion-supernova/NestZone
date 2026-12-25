@@ -11,6 +11,12 @@ public struct IssuesView: View {
     @Bindable var store: StoreOf<IssuesFeature>
 
     @Environment(\.theme) private var theme
+    @Environment(\.glassListStyle) private var listStyle
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @LivePlace private var place
+    @Shared(.pro) private var pro
+    /// Problems this person marked fixed from a row, for the repair.
+    @State private var repairs = 0
     @Namespace private var glass
     /// The row with its delete button showing, if any. Held here rather than in
     /// each row so opening one closes the last, as the system list does.
@@ -116,6 +122,7 @@ public struct IssuesView: View {
         // The house is entirely in order. The one thing on this screen worth
         // being smug about.
         .overlay { ConfettiBurst(trigger: store.allClearCelebration) }
+        .overlay { RepairMoment(trigger: repairs) }
         // A tick for moving a problem along from its row; something firmer
         // when the move is to Fixed.
         .sensoryFeedback(trigger: advances) { advancedToFixed ? .success : .selection }
@@ -170,15 +177,32 @@ public struct IssuesView: View {
             .padding(.top, 24)
         } else {
             VStack(spacing: Metrics.sectionSpacing) {
-                healthHero.appear(0)
+                // On paper the board is three counts, then what is being fixed
+                // and what nobody has taken, each on its own sheet; between
+                // them they hold everything open.
+                if place != nil {
+                    tiles.appear(0)
+                    if !beingFixed.isEmpty {
+                        problemSheet(L10n.listsSheetFixing, beingFixed, tone: .plain, seesAll: true).appear(1)
+                    }
+                    if !store.unassigned.isEmpty {
+                        // Only one row on the board may keep breathing.
+                        problemSheet(
+                            L10n.listsSheetNobody, sortedUnassigned, tone: .sun, seesAll: beingFixed.isEmpty,
+                            leads: Self.leadUrgent(in: beingFixed) == nil
+                        )
+                        .appear(2)
+                    }
+                }
+                healthHero.appear(place == nil ? 0 : 3)
 
-                if !store.needsAttention.isEmpty {
+                if place == nil, !store.needsAttention.isEmpty {
                     attentionSection.appear(1)
                 }
                 if !store.goneQuiet.isEmpty {
                     quietSection.appear(2)
                 }
-                if !store.unassigned.isEmpty {
+                if place == nil, !store.unassigned.isEmpty {
                     unassignedSection.appear(3)
                 }
                 if !store.summary.repeats.isEmpty {
@@ -186,6 +210,77 @@ public struct IssuesView: View {
                 }
             }
             .padding(.horizontal, Metrics.screenPadding)
+        }
+    }
+
+    private var beingFixed: [HouseIssue] {
+        IssuesFeature.State.sorted(store.openIssues.filter { $0.assignedTo != nil }, by: .attention)
+    }
+
+    private var sortedUnassigned: [HouseIssue] {
+        IssuesFeature.State.sorted(store.unassigned, by: .attention)
+    }
+
+    /// Open, being fixed, nobody's: big numbers on paper, one under the other
+    /// for large text. Each opens the list.
+    private var tiles: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            tile(store.openIssues.count, L10n.listsTileOpen, tone: .plain)
+            tile(beingFixed.count, L10n.listsTileFixing, tone: .sky)
+            tile(store.unassigned.count, L10n.listsTileNobody, tone: .rose)
+        }
+    }
+
+    private func tile(_ count: Int, _ label: LocalizedStringResource, tone: PaperTone) -> some View {
+        Button {
+            store.send(.filtersCleared)
+            store.send(.sectionSelected(.list))
+        } label: {
+            VStack(spacing: 2) {
+                Text(count, format: .number)
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: Double(count)))
+                Text(label)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondaryText)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, 14)
+            .padding(.horizontal, 6)
+            .glassCard()
+            .paperTone(tone)
+        }
+        .buttonStyle(.pressable)
+        .fixedSize(horizontal: false, vertical: true)
+        .animation(Motion.dataDraw, value: count)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func problemSheet(
+        _ title: LocalizedStringResource, _ issues: [HouseIssue], tone: PaperTone, seesAll: Bool,
+        leads: Bool = true
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .displayFont(.title3)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                if seesAll {
+                    Button { store.send(.sectionSelected(.list)) } label: {
+                        Text(L10n.commonSeeAll).font(.subheadline.weight(.semibold))
+                    }
+                    .foregroundStyle(.accentText)
+                }
+            }
+            .padding(.horizontal, 4)
+            rowStack(issues, leads: leads, tone: tone)
         }
     }
 
@@ -314,7 +409,7 @@ public struct IssuesView: View {
             // two may hold the breathing row.
             rowStack(
                 Array(store.goneQuiet.prefix(3)),
-                leads: Self.leadUrgent(in: store.needsAttention) == nil
+                leads: place == nil && Self.leadUrgent(in: store.needsAttention) == nil
             )
         }
     }
@@ -825,15 +920,22 @@ public struct IssuesView: View {
     /// - Parameter leads: whether this stack may hold the one urgent row on
     ///   screen that keeps breathing. The board passes `false` to every stack
     ///   after one that already has it.
-    private func rowStack(_ issues: [HouseIssue], leads: Bool = true) -> some View {
+    ///
+    /// In a place the rows share one sheet of `tone`; in the plain look they
+    /// are the glass cards they were.
+    private func rowStack(_ issues: [HouseIssue], leads: Bool = true, tone: PaperTone = .plain) -> some View {
         let lead = leads ? Self.leadUrgent(in: issues) : nil
-        return GlassList {
-            ForEach(issues) { issue in
+        let style = place == nil ? listStyle : listStyle.with(rowGap: 0)
+        return GlassList(style: style) {
+            ForEach(Array(issues.enumerated()), id: \.element.id) { index, issue in
                 IssueRow(
                     issue: issue,
                     assigneeName: issue.assignedTo.map { store.state.name(for: $0) },
                     isAffected: issue.isAffected(store.currentUserID),
                     isLead: issue.id == lead,
+                    position: place == nil ? nil : PaperRowPosition(index: index, count: issues.count),
+                    tone: tone,
+                    onClaim: claim(issue),
                     revealedID: $revealedID,
                     glass: glass,
                     onTap: {
@@ -849,6 +951,8 @@ public struct IssuesView: View {
                         // tap and not a push that moved the same problem.
                         advancedToFixed = issue.status.next == .fixed
                         advances += 1
+                        // A house without Plus gets the paywall, not a repair.
+                        if advancedToFixed, pro.isPro { repairs += 1 }
                         store.send(.advanceTapped(issue.id))
                     },
                     onDelete: { store.send(.deleteTapped(issue.id)) }
@@ -868,6 +972,13 @@ public struct IssuesView: View {
             }
         }
         .animation(Motion.fade, value: store.isSelecting)
+    }
+
+    /// "I'll handle it" for a row, where there is something to take on.
+    private func claim(_ issue: HouseIssue) -> (() -> Void)? {
+        guard place != nil, !store.isSelecting, issue.isOpen, issue.assignedTo == nil,
+              store.currentUserID != nil else { return nil }
+        return { store.send(.claimTapped(issue.id)) }
     }
 
     /// The one urgent, open problem in a list allowed to keep breathing: the
@@ -925,6 +1036,10 @@ private struct IssueRow: View {
     let isAffected: Bool
     /// Whether this is the one urgent row on screen that keeps breathing.
     let isLead: Bool
+    let position: PaperRowPosition?
+    let tone: PaperTone
+    /// "I'll handle it", where nobody has yet.
+    let onClaim: (() -> Void)?
     @Binding var revealedID: IssueID?
     let glass: Namespace.ID
     let onTap: () -> Void
@@ -933,6 +1048,7 @@ private struct IssueRow: View {
     let onDelete: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.theme) private var theme
 
     private var isUrgent: Bool { issue.severity.demandsAttention && issue.isOpen }
 
@@ -1026,6 +1142,20 @@ private struct IssueRow: View {
                     }
                     .padding(.top, 1)
                 }
+
+                if let onClaim {
+                    Button(action: onClaim) {
+                        Text(L10n.homeHeroClaim)
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(.onAccent)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 34)
+                            .background(theme.accentFill, in: .capsule)
+                            .contentShape(.capsule)
+                    }
+                    .buttonStyle(.pressable)
+                    .padding(.top, 6)
+                }
             }
 
             Spacer(minLength: 4)
@@ -1037,10 +1167,15 @@ private struct IssueRow: View {
         // race for the same touch — sometimes the swipe wins, sometimes the
         // glass does, which is worse than either. Tap-only rows keep the lean
         // from `GlassListStyle.default`.
-        .glassRow(interactive: false)
+        .modifier(IssueRowSurface(position: position, tone: tone))
         .contentShape(.rect)
         .glassEffectID(issue.id.rawValue, in: glass)
         .accessibilityElement(children: .combine)
+        .accessibilityActions {
+            if let onClaim {
+                Button(action: onClaim) { Text(L10n.homeHeroClaim) }
+            }
+        }
     }
 
     /// "Kitchen · Booked · Oskar" as one text, so a narrow row breaks between
@@ -1190,6 +1325,22 @@ private struct IssueRow: View {
             ))
         }
         return out
+    }
+}
+
+/// The row's surface: a place's shared sheet, or the glass card without the
+/// lean (the finger on this row belongs to the swipe).
+private struct IssueRowSurface: ViewModifier {
+    let position: PaperRowPosition?
+    let tone: PaperTone
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let position {
+            content.sheetRow(position, tone: tone)
+        } else {
+            content.glassRow(interactive: false)
+        }
     }
 }
 

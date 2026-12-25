@@ -17,6 +17,37 @@ enum RooftopScenery: SceneryPainter {
 
     static var height: CGFloat { 104 }
 
+    /// Windows answer by their slot number, 0 to 5.
+    private enum Spot {
+        static let chimney = 20
+        static let cat = 30
+        static let vane = 31
+        static let moon = 32
+        static let leftTree = 33
+        static let rightTree = 34
+    }
+
+    static func spots(_ model: Model) -> [ScenerySpot] {
+        let taken = taken(model.windows)
+        var spots = [
+            ScenerySpot(Spot.cat, CGRect(x: 222, y: 4, width: 34, height: 28)),
+            ScenerySpot(Spot.vane, CGRect(x: 130, y: 0, width: 28, height: 28)),
+            ScenerySpot(Spot.moon, CGRect(x: 340, y: 0, width: 34, height: 32)),
+        ]
+        spots += places.enumerated().map { slot, at in
+            // A window with something wrong rings; a quiet one switches.
+            ScenerySpot(slot, CGRect(x: at.x - 12, y: at.y - 17, width: 24, height: 28), taken[slot] == nil ? .toggle : .poke)
+        }
+        spots += street.compactMap(\.chimney).enumerated().map { index, at in
+            ScenerySpot(Spot.chimney + index, CGRect(x: at.x - 12, y: at.y - 20, width: 24, height: 30))
+        }
+        spots += [
+            ScenerySpot(Spot.leftTree, CGRect(x: 4, y: 46, width: 34, height: 42)),
+            ScenerySpot(Spot.rightTree, CGRect(x: 356, y: 38, width: 34, height: 50)),
+        ]
+        return spots
+    }
+
     static func draw(_ context: inout GraphicsContext, _ moment: SceneryMoment<Model>) {
         let dark = moment.isDark
         let time = moment.time
@@ -24,18 +55,23 @@ enum RooftopScenery: SceneryPainter {
             Path(CGRect(x: 0, y: 36, width: 390, height: 68)),
             with: .linearGradient(dusk, startPoint: CGPoint(x: 0, y: 36), endPoint: CGPoint(x: 0, y: 104))
         )
-        sky(context, time: time, isDark: dark)
+        sky(context, moment: moment)
         // The street stands a little above the page's wave.
         context.translateBy(x: 0, y: -4)
         context.fill(skyline, with: HomePaper.blueShade(dark))
-        tree(context, x: 20, scale: 0.9, phase: 1.3, time: time, isDark: dark)
-        houses(context, time: time, isDark: dark)
+        tree(context, x: 20, scale: 0.9, phase: 1.3, spot: Spot.leftTree, moment: moment)
+        houses(context, moment: moment)
+        vane(context, moment: moment)
+        ridgeCat(context, moment: moment)
 
         let now = taken(moment.model.windows)
         let before = moment.previous.isLoaded ? taken(moment.previous.windows) : now
         let television = now.keys.filter { now[$0]?.isUrgent == false }.min() ?? now.keys.min()
         let catSlot: Int? = moment.model.isLoaded && now.isEmpty ? 0 : nil
-        for (slot, place) in places.enumerated() {
+        for (slot, at) in places.enumerated() {
+            // A window with trouble in it rattles when it is touched.
+            var place = at
+            if now[slot] != nil { place.x += CGFloat(moment.wobble(slot, period: 0.16, lasting: 0.8)) * 3 }
             calm(context, at: place, hasCat: slot == catSlot, time: time, isDark: dark)
             if let window = now[slot] {
                 let isNew = before[slot] == nil
@@ -45,6 +81,9 @@ enum RooftopScenery: SceneryPainter {
                 light.opacity = isNew && on > 0.25 && on < 0.45 ? 0.15 : on
                 lit(light, at: place, flicker: slot == television ? time : 0, isDark: dark)
                 if window.isUrgent { mark(context, at: place, pop: isNew ? on : 1, time: time, isDark: dark) }
+                spanner(context, at: place, age: moment.touched(slot), isDark: dark)
+            } else if moment.isOn(slot) {
+                lamp(context, at: place, age: moment.touched(slot), time: time, isDark: dark)
             } else if before[slot] != nil {
                 let off = moment.progress(1.0)
                 if off < 1 {
@@ -57,7 +96,7 @@ enum RooftopScenery: SceneryPainter {
         }
 
         context.fill(ground, with: HomePaper.greenShade(dark))
-        tree(context, x: 374, scale: 1.15, phase: 0, time: time, isDark: dark)
+        tree(context, x: 374, scale: 1.15, phase: 0, spot: Spot.rightTree, moment: moment)
         for (x, phase) in [(116.0, 0.4), (188, 2.2), (288, 4.1)] {
             bush(context, x: x, time: time, phase: phase, isDark: dark)
         }
@@ -173,6 +212,91 @@ enum RooftopScenery: SceneryPainter {
         }
     }
 
+    // MARK: - What answers
+
+    /// Somebody at home: a rose lamp, not the amber that means trouble, and a
+    /// neighbour who waves.
+    private static func lamp(_ context: GraphicsContext, at: CGPoint, age: Double, time: Double, isDark: Bool) {
+        let rect = frame(at)
+        context.fill(Path(roundedRect: rect, cornerRadius: 2), with: HomePaper.pink(isDark))
+        var inside = context
+        inside.clip(to: Path(roundedRect: rect, cornerRadius: 2))
+        let rise = CGFloat(min(age / 0.35, 1))
+        let person = inside.homeAt(at.x - 1, at.y + 22 - rise * 12)
+        person.homeDot(0, -5, 4.2, HomePaper.plumShade(isDark))
+        person.fill(Path(ellipseIn: CGRect(x: -7, y: -1, width: 14, height: 14)), with: HomePaper.plumShade(isDark))
+        let wave = age < 2 ? sin(age * 14) * 0.5 : HomePaper.breeze(time, Double(at.x), speed: 0.6) * 0.1
+        person.homeAt(5, 1, turn: 0.5 + wave).fill(Path(roundedRect: CGRect(x: -1.4, y: -9, width: 2.8, height: 10), cornerRadius: 1.4), with: HomePaper.plumShade(isDark))
+        context.fill(Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: 2.4)), with: HomePaper.white(isDark))
+    }
+
+    /// A spanner pops up over a window that is asking for one.
+    private static func spanner(_ context: GraphicsContext, at: CGPoint, age: Double, isDark: Bool) {
+        guard age < 1.3 else { return }
+        let rise = CGFloat(HomePaper.settle(min(age / 0.3, 1)))
+        var tool = context.homeAt(at.x, at.y - 6 - rise * 20, turn: 0.7 + sin(age * 9) * 0.5 * (1 - age / 1.3))
+        tool.opacity = min((1.3 - age) / 0.3, 1)
+        tool.fill(Path(roundedRect: CGRect(x: -2, y: -5, width: 4, height: 15), cornerRadius: 2), with: HomePaper.white(isDark))
+        tool.stroke(
+            Path { $0.addArc(center: CGPoint(x: 0, y: -8), radius: 4.5, startAngle: .degrees(-50), endAngle: .degrees(230), clockwise: false) },
+            with: HomePaper.white(isDark), style: StrokeStyle(lineWidth: 3.2, lineCap: .round)
+        )
+    }
+
+    /// A weathercock on the tall roof: it turns lazily, and spins when touched.
+    private static func vane(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        let dark = moment.isDark
+        let p = moment.played(Spot.vane, 1.8)
+        let angle = sin(moment.time * 0.37) * 0.9 + (1 - pow(1 - p, 3)) * 8 * .pi
+        context.fill(Path(CGRect(x: 143.2, y: 11, width: 1.6, height: 9)), with: HomePaper.cream(dark))
+        var bird = context.homeAt(144, 13)
+        bird.scaleBy(x: CGFloat(cos(angle)), y: 1)
+        bird.fill(Path(CGRect(x: -10, y: -0.8, width: 20, height: 1.6)), with: HomePaper.yellow(dark))
+        bird.fill(Path { $0.addLines([CGPoint(x: 9, y: -3.5), CGPoint(x: 14, y: 0), CGPoint(x: 9, y: 3.5)]) }, with: HomePaper.yellow(dark))
+        bird.fill(Path(ellipseIn: CGRect(x: -6, y: -7, width: 10, height: 6)), with: HomePaper.yellow(dark))
+        bird.homeDot(4, -7.5, 2.8, HomePaper.yellow(dark))
+        bird.fill(Path { $0.addLines([CGPoint(x: -4, y: -4), CGPoint(x: -11, y: -9), CGPoint(x: -7, y: -2)]) }, with: HomePaper.yellowShade(dark))
+        bird.homeDot(4, -10.6, 1.4, HomePaper.red(dark))
+    }
+
+    /// The street's cat, on the green roof's ridge. Touched, it takes a walk
+    /// down the slope and back, or jumps.
+    private static func ridgeCat(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        let dark = moment.isDark
+        let time = moment.time
+        let age = moment.touched(Spot.cat)
+        let walks = moment.touchCount(Spot.cat) % 2 == 1
+        var x: CGFloat = 238
+        var y: CGFloat = 29
+        var faces: CGFloat = 1
+        var turn = 0.0
+        var stretch: CGFloat = 1
+        if walks, age < 2.6 {
+            let p = age / 2.6
+            let far = CGFloat(sin(p * .pi))
+            x += far * 28
+            y += far * 14 - CGFloat(abs(sin(age * 11))) * 2
+            faces = p < 0.5 ? 1 : -1
+            turn = 0.3 * Double(min(far * 4, 1))
+        } else if !walks, age < 0.7 {
+            let up = CGFloat(sin(age / 0.7 * .pi))
+            y -= up * 4
+            stretch = 1 + up * 0.25
+        }
+        var cat = context.homeAt(x, y, turn: turn, stretch: stretch)
+        cat.scaleBy(x: faces, y: 1)
+        let flick = HomePaper.breeze(time, 0.7, speed: 1.5)
+        cat.homeAt(-5, -2, turn: -flick * 0.4 - 0.3).stroke(
+            Path { $0.move(to: .zero); $0.addQuadCurve(to: CGPoint(x: -4, y: -10), control: CGPoint(x: -8, y: -1)) },
+            with: HomePaper.ink(dark), style: StrokeStyle(lineWidth: 2.6, lineCap: .round)
+        )
+        cat.fill(catShape, with: HomePaper.ink(dark))
+        if time.truncatingRemainder(dividingBy: 4.3) > 0.14 {
+            cat.homeDot(-2.2, -9.5, 1, HomePaper.yellow(dark))
+            cat.homeDot(1.4, -9.5, 1, HomePaper.yellow(dark))
+        }
+    }
+
     // MARK: - The street
 
     private static let dusk = Gradient(colors: [
@@ -191,8 +315,19 @@ enum RooftopScenery: SceneryPainter {
         (286, 17, 0.6), (320, 30, 0.9), (384, 40, 0.6),
     ]
 
-    private static func sky(_ context: GraphicsContext, time: Double, isDark: Bool) {
-        context.homeAt(356, 18, turn: 0.45).fill(crescent, with: HomePaper.yellow(isDark))
+    private static func sky(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        let time = moment.time
+        let isDark = moment.isDark
+        // The moon nods when touched, and lets a star go.
+        let nod = moment.wobble(Spot.moon, period: 0.8, lasting: 1.6)
+        context.homeAt(356, 18, turn: 0.45 + nod * 0.7, scale: 1 + CGFloat(abs(nod)) * 0.25).fill(crescent, with: HomePaper.yellow(isDark))
+        let shot = moment.played(Spot.moon, 1.0)
+        if shot < 1 {
+            var tail = context.homeAt(330 - CGFloat(shot) * 250, 8 + CGFloat(shot) * 22, turn: -0.09)
+            tail.opacity = sin(shot * .pi)
+            tail.fill(Path(roundedRect: CGRect(x: 0, y: -0.9, width: 26, height: 1.8), cornerRadius: 0.9), with: HomePaper.cream(isDark))
+            tail.homeAt(0, 0, turn: shot * 6, scale: 1.5).fill(HomePaper.star, with: HomePaper.white(isDark))
+        }
         for (index, star) in stars.enumerated() {
             let twinkle = HomePaper.breeze(time, Double(index) * 2.3, speed: 1.4)
             var copy = context.homeAt(star.0, star.1, scale: star.2 * (1 + CGFloat(twinkle) * 0.22))
@@ -262,11 +397,17 @@ enum RooftopScenery: SceneryPainter {
         ]
     }()
 
-    private static func houses(_ context: GraphicsContext, time: Double, isDark: Bool) {
+    private static func houses(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        let time = moment.time
+        let isDark = moment.isDark
+        var flue = 0
         for (index, house) in street.enumerated() {
             context.homeShadow(house.wall.midX, 93, width: house.wall.width + 22, height: 8)
             if let chimney = house.chimney {
                 smoke(context, from: chimney, time: time, phase: Double(index) * 0.37, isDark: isDark)
+                let spot = Spot.chimney + flue
+                billow(context, from: chimney, age: moment.touched(spot), ring: moment.touchCount(spot) % 2 == 0, isDark: isDark)
+                flue += 1
                 context.fill(Path(CGRect(x: chimney.x - 5, y: chimney.y, width: 10, height: 20)), with: house.shadeTone(isDark))
                 context.fill(Path(CGRect(x: chimney.x - 6.5, y: chimney.y - 3, width: 13, height: 4)), with: house.roofTone(isDark))
             }
@@ -299,20 +440,62 @@ enum RooftopScenery: SceneryPainter {
         }
     }
 
+    /// A big puff from a touched chimney, or every other time a smoke ring.
+    private static func billow(_ context: GraphicsContext, from: CGPoint, age: Double, ring: Bool, isDark: Bool) {
+        guard age < 1.8 else { return }
+        for index in 0..<(ring ? 2 : 7) {
+            let p = (age - Double(index) * (ring ? 0.3 : 0.07)) / 1.1
+            guard p > 0, p < 1 else { continue }
+            var puff = context
+            puff.opacity = (1 - p) * (isDark ? 0.55 : 0.9)
+            if ring {
+                let width = 10 + CGFloat(p) * 22
+                puff.stroke(
+                    Path(ellipseIn: CGRect(x: from.x + CGFloat(p) * 10 - width / 2, y: from.y - 8 - CGFloat(p) * 24, width: width, height: width * 0.45)),
+                    with: HomePaper.white(isDark), lineWidth: 3
+                )
+            } else {
+                puff.homeDot(
+                    from.x + CGFloat(HomePaper.chance(UInt32(index), 31) - 0.3) * CGFloat(p) * 34,
+                    from.y - 4 - CGFloat(p) * CGFloat(20 + index * 3),
+                    4 + CGFloat(p) * 7,
+                    HomePaper.white(isDark)
+                )
+            }
+        }
+    }
+
     private static let crownShade = Path { p in
         p.move(to: CGPoint(x: 0, y: -38))
         p.addCurve(to: CGPoint(x: 0, y: 4), control1: CGPoint(x: 20, y: -36), control2: CGPoint(x: 20, y: 2))
         p.addCurve(to: CGPoint(x: 0, y: -38), control1: CGPoint(x: 8, y: -8), control2: CGPoint(x: 8, y: -26))
     }
 
-    private static func tree(_ context: GraphicsContext, x: CGFloat, scale: CGFloat, phase: Double, time: Double, isDark: Bool) {
+    private static func tree(
+        _ context: GraphicsContext, x: CGFloat, scale: CGFloat, phase: Double, spot: Int, moment: SceneryMoment<Model>
+    ) {
+        let time = moment.time
+        let isDark = moment.isDark
         context.homeShadow(x, 93, width: 30 * scale)
         context.homeAt(x, 94, scale: scale).fill(Path(CGRect(x: -2.5, y: -26, width: 5, height: 26)), with: HomePaper.bark(isDark))
-        let crown = context.homeAt(x, 94 - 20 * scale, turn: HomePaper.breeze(time, phase, speed: 0.7) * 0.05, scale: scale)
+        let crown = context.homeAt(x, 94 - 20 * scale, turn: HomePaper.breeze(time, phase, speed: 0.7) * 0.05 + moment.wobble(spot, period: 0.4, lasting: 1.4) * 0.22, scale: scale)
         crown.fill(Path(ellipseIn: CGRect(x: -15, y: -38, width: 30, height: 42)), with: HomePaper.green(isDark))
         crown.fill(crownShade, with: HomePaper.greenShade(isDark))
         crown.homeDot(-6, -24, 3.5, HomePaper.sage(isDark))
         crown.homeDot(2, -12, 2.4, HomePaper.sage(isDark))
+        // Leaves come down when it is shaken.
+        let age = moment.touched(spot)
+        guard age < 1.8 else { return }
+        for index in 0..<5 {
+            let p = (age - Double(index) * 0.08) / 1.3
+            guard p > 0, p < 1 else { continue }
+            var leaf = context.homeAt(
+                x + CGFloat(index - 2) * 8 + CGFloat(sin(p * 7 + Double(index))) * 6,
+                58 + CGFloat(p) * 34, turn: p * 5 + Double(index), scale: 0.55
+            )
+            leaf.opacity = 1 - p * p * p
+            leaf.fill(HomePaper.leaf, with: index % 2 == 0 ? HomePaper.sage(isDark) : HomePaper.yellow(isDark))
+        }
     }
 
     private static func bush(_ context: GraphicsContext, x: CGFloat, time: Double, phase: Double, isDark: Bool) {

@@ -7,6 +7,11 @@ import SwiftUI
 /// its own time: a flag, lowered once it is over, or a kite when it lasts the
 /// whole day. The top stays the field's own colour, so words above keep their
 /// contrast.
+///
+/// A finger sweeping across takes the sun or moon through the day with it and
+/// the sky follows; letting go puts it back at now. The sun or moon tapped
+/// shows the month's moons, the house's window lights, the cloud pours, the
+/// trees give up a bird, the flags wave and the sky lets a star fall.
 enum SkyScenery: SceneryPainter {
     struct Event: Equatable, Sendable {
         var id: Int
@@ -61,25 +66,81 @@ enum SkyScenery: SceneryPainter {
         return 40 + (hour - 6) / 18 * 330
     }
 
+    /// The hour a place across the picture stands for: `x(minute:)` backwards.
+    static func minute(atX x: Double) -> Int {
+        let hour = x < 40 ? max(x - 14, 0) / 26 * 6 : 6 + (x - 40) / 330 * 18
+        return min(max(Int(hour * 60), 0), 1439)
+    }
+
+    private enum Spot {
+        static let body = 1, house = 2, leftTree = 3, rightTree = 4, cloud = 5, sky = 6, flag = 100
+    }
+
+    private static func bodyHeight(glide: Double) -> Double {
+        let hour = glide / 60
+        let isNight = hour < sunrise - 0.4 || hour > sunset + 0.4
+        let through = isNight
+            ? EveningPaper.fraction((hour - sunset) / (24 - sunset + sunrise))
+            : (hour - sunrise) / (sunset - sunrise)
+        return 58 - sin(min(max(through, 0), 1) * .pi) * 36
+    }
+
+    static func spots(_ model: Model) -> [ScenerySpot] {
+        let at = min(max(x(minute: model.minute), 22), 368)
+        var list = [
+            ScenerySpot(
+                Spot.body, CGRect(x: at - 18, y: bodyHeight(glide: Double(model.minute)) - 18, width: 36, height: 36), .toggle
+            )
+        ]
+        list += poles(model.events).enumerated().map { index, spot in
+            ScenerySpot(Spot.flag + index, CGRect(x: spot.x - 4, y: ridge(spot.x) - 30, width: 22, height: 34))
+        }
+        list += [
+            ScenerySpot(Spot.house, CGRect(x: 322, y: 54, width: 28, height: 26), .toggle),
+            ScenerySpot(Spot.leftTree, CGRect(x: 52, y: 48, width: 38, height: 32)),
+            ScenerySpot(Spot.rightTree, CGRect(x: 302, y: 50, width: 22, height: 28)),
+            ScenerySpot(Spot.cloud, CGRect(x: 138, y: 18, width: 56, height: 30)),
+            ScenerySpot(Spot.sky, CGRect(x: 0, y: 0, width: 390, height: 46)),
+        ]
+        return list
+    }
+
     static func draw(_ context: inout GraphicsContext, _ moment: SceneryMoment<Model>) {
         let dark = moment.isDark
         let time = moment.time
-        let hour = Double(moment.model.minute) / 60
+        // Where the finger is, is what time it is.
+        let held = moment.finger.map { minute(atX: Double($0.x)) }
+        let minute = held ?? moment.model.minute
+        let hour = Double(minute) / 60
         let isNight = hour < sunrise - 0.4 || hour > sunset + 0.4
 
         wash(context, hour: hour, isDark: dark)
         if isNight { stars(context, time: time) }
         // Nothing may pass in front of the moon: it would read as another phase.
-        if isNight { clouds(context, time: time, isDark: dark, isNight: true) }
-        body(context, moment: moment, isNight: isNight)
-        if !isNight { clouds(context, time: time, isDark: dark, isNight: false) }
+        if isNight {
+            clouds(context, time: time, isDark: dark, isNight: true)
+            rainCloud(context, moment: moment, isNight: true)
+        }
+        body(context, moment: moment, held: held, isNight: isNight)
+        if !isNight {
+            clouds(context, time: time, isDark: dark, isNight: false)
+            rainCloud(context, moment: moment, isNight: false)
+        }
+        shootingStar(context, moment: moment, isNight: isNight)
+        moons(context, moment: moment)
 
         context.fill(farHill, with: .color(EveningPaper.green(dark)))
         context.fill(farHillShade, with: .color(EveningPaper.greenShade(dark).opacity(0.55)))
-        tree(context, x: 66, y: 75, scale: 0.9, time: time, isDark: dark)
-        tree(context, x: 80, y: 78, scale: 0.65, time: time + 3, isDark: dark)
-        tree(context, x: 318, y: 74, scale: 0.75, time: time + 7, isDark: dark)
-        house(context, x: 336, y: 77, isDark: dark, isLit: isNight || hour > 17 || hour < 8)
+        let shakeLeft = moment.wobble(Spot.leftTree, period: 0.28, lasting: 1.1)
+        let shakeRight = moment.wobble(Spot.rightTree, period: 0.28, lasting: 1.1)
+        tree(context, x: 66, y: 75, scale: 0.9, time: time, shake: shakeLeft, isDark: dark)
+        tree(context, x: 80, y: 78, scale: 0.65, time: time + 3, shake: -shakeLeft, isDark: dark)
+        tree(context, x: 318, y: 74, scale: 0.75, time: time + 7, shake: shakeRight, isDark: dark)
+        bird(context, from: CGPoint(x: 68, y: 56), age: moment.touched(Spot.leftTree), isDark: dark)
+        bird(context, from: CGPoint(x: 318, y: 58), age: moment.touched(Spot.rightTree), isDark: dark)
+        let windowLit = (isNight || hour > 17 || hour < 8) != moment.isOn(Spot.house)
+        house(context, x: 336, y: 77, isDark: dark, isLit: windowLit)
+        smoke(context, moment: moment)
 
         kites(context, moment: moment)
         context.fill(nearHill, with: .color(EveningPaper.coral(dark)))
@@ -93,6 +154,120 @@ enum SkyScenery: SceneryPainter {
     private static let noon = Gradient(colors: [Color.mint.opacity(0), Color(.sRGB, red: 0.62, green: 0.86, blue: 0.76).opacity(0.34)])
     private static let dusk = Gradient(colors: [Color.pink.opacity(0), Color(.sRGB, red: 0.95, green: 0.48, blue: 0.44).opacity(0.72)])
     private static let night = Gradient(colors: [Color.blue.opacity(0), Color(.sRGB, red: 0.05, green: 0.08, blue: 0.22).opacity(0.62)])
+
+    private static let fixedMoons: [Double] = [0.12, 0.25, 0.5, 0.75, 0.88]
+
+    /// The month's moons in a row, tonight's ringed: the sun or moon tapped.
+    private static func moons(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        guard moment.isOn(Spot.body) else { return }
+        let tonight = Double(moment.model.moonPhase) / 100
+        let nearest = fixedMoons.indices.min { abs(fixedMoons[$0] - tonight) < abs(fixedMoons[$1] - tonight) }
+        for (index, phase) in fixedMoons.enumerated() {
+            let landed = EveningPaper.pop(moment.played(Spot.body, 0.45, delay: Double(index) * 0.07))
+            guard landed > 0.01 else { continue }
+            var c = context
+            c.translateBy(x: 75 + Double(index) * 60, y: 22 + EveningPaper.drift(moment.time, period: 5, phase: Double(index)) * 1.5)
+            c.scaleBy(x: landed, y: landed)
+            c.fill(disc, with: .color(.black.opacity(0.28)))
+            c.fill(litMoon(phase: phase, radius: 13), with: .color(EveningPaper.yellow(moment.isDark)))
+            if index == nearest {
+                c.stroke(Path(ellipseIn: CGRect(x: -17, y: -17, width: 34, height: 34)), with: .color(.white.opacity(0.85)), lineWidth: 1.5)
+            }
+        }
+    }
+
+    private static func shootingStar(_ context: GraphicsContext, moment: SceneryMoment<Model>, isNight: Bool) {
+        let age = moment.touched(Spot.sky)
+        guard age < 1.1 else { return }
+        let count = UInt32(truncatingIfNeeded: moment.touchCount(Spot.sky))
+        let startX = 40 + HomePaper.chance(count, 3) * 220
+        let t = age / 1.1
+        let x = startX + t * 130
+        let y = 6 + HomePaper.chance(count, 7) * 12 + t * 34
+        var c = context
+        c.opacity = sin(t * .pi)
+        if isNight {
+            var tail = Path()
+            tail.move(to: CGPoint(x: x, y: y))
+            tail.addLine(to: CGPoint(x: x - 34, y: y - 9))
+            c.stroke(tail, with: .color(.white.opacity(0.7)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            c.translateBy(x: x, y: y)
+            c.scaleBy(x: 1.6, y: 1.6)
+            c.fill(sparkle, with: .color(.white))
+        } else {
+            // By day, three birds cross instead.
+            for index in 0..<3 {
+                let dx = x - Double(index) * 16
+                let dy = y + Double(index % 2) * 7
+                let flap = sin(age * 18 + Double(index)) * 4
+                var wings = Path()
+                wings.move(to: CGPoint(x: dx - 7, y: dy - flap))
+                wings.addQuadCurve(to: CGPoint(x: dx, y: dy), control: CGPoint(x: dx - 3, y: dy - 3))
+                wings.addQuadCurve(to: CGPoint(x: dx + 7, y: dy - flap), control: CGPoint(x: dx + 3, y: dy - 3))
+                c.stroke(wings, with: .color(EveningPaper.cream(moment.isDark)), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+            }
+        }
+    }
+
+    /// A cloud that stays put over the hills, and pours when touched.
+    private static func rainCloud(_ context: GraphicsContext, moment: SceneryMoment<Model>, isNight: Bool) {
+        let isDark = moment.isDark
+        let age = moment.touched(Spot.cloud)
+        let x = 166 + EveningPaper.drift(moment.time, period: 13) * 7
+        let squash = moment.wobble(Spot.cloud, period: 0.35, lasting: 0.9) * 0.16
+        if age < 2.6 {
+            for index in 0..<14 {
+                let i = Double(index)
+                let t = EveningPaper.fraction(age * 1.6 + i * 0.618)
+                var drop = Path()
+                let dx = x - 24 + EveningPaper.fraction(i * 0.755) * 48
+                let dy = 38 + t * 40
+                drop.move(to: CGPoint(x: dx, y: dy))
+                drop.addLine(to: CGPoint(x: dx - 1.5, y: dy + 5))
+                var c = context
+                c.opacity = min(1, (2.6 - age) * 2) * (1 - t * 0.5)
+                c.stroke(drop, with: .color(EveningPaper.blueLight(isDark)), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            }
+        }
+        var c = context
+        c.translateBy(x: x, y: 32)
+        c.scaleBy(x: 0.72 * (1 + squash), y: 0.72 * (1 - squash))
+        c.opacity = isNight ? 0.32 : (isDark ? 0.45 : 1)
+        c.fill(cloud, with: .color(age < 2.6 ? EveningPaper.blueLight(isDark) : EveningPaper.cream(isDark)))
+    }
+
+    private static func bird(_ context: GraphicsContext, from start: CGPoint, age: Double, isDark: Bool) {
+        guard age < 1.5 else { return }
+        let t = age / 1.5
+        let x = start.x + t * 70
+        let y = start.y - sin(t * .pi * 0.7) * 34
+        let flap = sin(age * 22) * 5
+        var c = context
+        c.opacity = min(1, (1 - t) * 3)
+        c.fill(Path(ellipseIn: CGRect(x: x - 4.5, y: y - 3, width: 9, height: 6)), with: .color(EveningPaper.coral(isDark)))
+        c.fill(Path(ellipseIn: CGRect(x: x + 2, y: y - 5, width: 6, height: 5)), with: .color(EveningPaper.coral(isDark)))
+        var wing = Path()
+        wing.move(to: CGPoint(x: x - 3, y: y - 1))
+        wing.addLine(to: CGPoint(x: x - 1, y: y - 4 - flap))
+        wing.addLine(to: CGPoint(x: x + 3, y: y - 1))
+        c.fill(wing, with: .color(EveningPaper.cream(isDark)))
+    }
+
+    private static func smoke(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        let age = moment.touched(Spot.house)
+        guard age < 2 else { return }
+        for index in 0..<4 {
+            let t = age * 0.9 - Double(index) * 0.2
+            guard t > 0, t < 1 else { continue }
+            let size = 4 + t * 8
+            var c = context
+            c.opacity = (1 - t) * 0.7
+            c.fill(
+                Path(ellipseIn: CGRect(x: 342 + t * 14 - size / 2, y: 58 - t * 26 - size / 2, width: size, height: size)),
+                with: .color(.white)
+            )
+        }
+    }
 
     private static func wash(_ context: GraphicsContext, hour: Double, isDark: Bool) {
         let gradient: Gradient = switch hour {
@@ -134,25 +309,21 @@ enum SkyScenery: SceneryPainter {
     }
 
     /// The sun by day on its arc, tonight's moon after it.
-    private static func body(_ context: GraphicsContext, moment: SceneryMoment<Model>, isNight: Bool) {
+    private static func body(_ context: GraphicsContext, moment: SceneryMoment<Model>, held: Int?, isNight: Bool) {
         let dark = moment.isDark
-        let hour = Double(moment.model.minute) / 60
-        // Glides there from where it was when the hour moved on.
-        let from = Double(moment.previous.minute)
-        let to = Double(moment.model.minute)
+        // Glides there from where it was when the hour moved on; in a hand it
+        // goes where the hand goes.
+        let from = Double(held ?? moment.previous.minute)
+        let to = Double(held ?? moment.model.minute)
         let glide = from + (to - from) * EveningPaper.ease(moment.progress(1.4))
-        let minute = Int(glide)
-        let x = min(max(x(minute: minute), 22), 368)
-        let arc: Double
-        if isNight {
-            let through = EveningPaper.fraction((glide / 60 - sunset) / (24 - sunset + sunrise))
-            arc = sin(min(max(through, 0), 1) * .pi)
-        } else {
-            arc = sin(min(max((glide / 60 - sunrise) / (sunset - sunrise), 0), 1) * .pi)
-        }
-        let y = 58 - arc * 36 + EveningPaper.drift(moment.time, period: 11) * 0.8
+        let hour = glide / 60
+        let x = min(max(x(minute: Int(glide)), 22), 368)
+        let y = bodyHeight(glide: glide) + EveningPaper.drift(moment.time, period: 11) * 0.8
         var c = context
         c.translateBy(x: x, y: y)
+        let squash = moment.wobble(Spot.body, period: 0.35, lasting: 0.8) * 0.2
+        let grown = held == nil ? 1.0 : 1.18
+        c.scaleBy(x: grown * (1 + squash), y: grown * (1 - squash))
 
         if isNight {
             moon(c, phase: Double(moment.model.moonPhase) / 100, isDark: dark, time: moment.time)
@@ -291,12 +462,14 @@ enum SkyScenery: SceneryPainter {
     private static let crownLit = Path(ellipseIn: CGRect(x: -8, y: -23, width: 12, height: 13))
     private static let trunk = Path(CGRect(x: -1.2, y: -8, width: 2.4, height: 9))
 
-    private static func tree(_ context: GraphicsContext, x: Double, y: Double, scale: Double, time: Double, isDark: Bool) {
+    private static func tree(
+        _ context: GraphicsContext, x: Double, y: Double, scale: Double, time: Double, shake: Double, isDark: Bool
+    ) {
         var c = context
         c.translateBy(x: x, y: y)
         c.scaleBy(x: scale, y: scale)
         c.fill(trunk, with: .color(EveningPaper.ink(isDark).opacity(0.6)))
-        c.rotate(by: .degrees(EveningPaper.drift(time, period: 6.5) * 2))
+        c.rotate(by: .degrees(EveningPaper.drift(time, period: 6.5) * 2 + shake * 13))
         c.fill(crown, with: .color(EveningPaper.greenShade(isDark)))
         c.fill(crownLit, with: .color(EveningPaper.greenLight(isDark).opacity(0.75)))
     }
@@ -331,21 +504,21 @@ enum SkyScenery: SceneryPainter {
 
     /// Where each timed event's pole stands: at its hour, nudged right when the
     /// one before is too close.
-    private static func spots(_ events: [Event]) -> [(event: Event, x: Double)] {
+    private static func poles(_ events: [Event]) -> [(event: Event, x: Double)] {
         var last = -100.0
-        var spots: [(Event, Double)] = []
+        var poles: [(Event, Double)] = []
         for event in events.prefix(6) where !event.isAllDay {
             let x = min(max(x(minute: event.minute), last + 19), 370)
-            spots.append((event, x))
+            poles.append((event, x))
             last = x
         }
-        return spots
+        return poles
     }
 
     private static func flags(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
         let dark = moment.isDark
         let time = moment.time
-        for (index, spot) in spots(moment.model.events).enumerated() {
+        for (index, spot) in poles(moment.model.events).enumerated() {
             let event = spot.event
             let before = moment.previous.events.first { $0.id == event.id }
             let planted = before == nil ? EveningPaper.pop(moment.progress(0.9, delay: Double(index) * 0.08)) : 1
@@ -356,8 +529,11 @@ enum SkyScenery: SceneryPainter {
             let tall = 33.0 - Double(index % 2) * 4
 
             EveningPaper.shadow(context, x: spot.x + 2, y: foot, width: 13)
+            // A touched flag whips and hops.
+            let whip = moment.wobble(Spot.flag + index, period: 0.4, lasting: 1.3)
             var c = context
-            c.translateBy(x: spot.x, y: foot)
+            c.translateBy(x: spot.x, y: foot - abs(whip) * 5)
+            c.rotate(by: .degrees(whip * 12))
             c.scaleBy(x: 1, y: max(planted, 0.001))
             c.rotate(by: .degrees(EveningPaper.drift(time, period: 4.6, phase: Double(index)) * 1.2))
             c.fill(Path(CGRect(x: -1, y: -tall, width: 2, height: tall)), with: .color(EveningPaper.cream(dark)))
@@ -367,6 +543,7 @@ enum SkyScenery: SceneryPainter {
             let top = -tall + 1 + lowered * 12
             let breeze = 1 - lowered * 0.8
             let a = EveningPaper.drift(time, period: 1.5, phase: Double(index) * 2.1) * 2.6 * breeze
+                + moment.wobble(Spot.flag + index, period: 0.22, lasting: 1.3) * 5
             let b = EveningPaper.drift(time, period: 1.5, phase: Double(index) * 2.1 - 1.4) * 3 * breeze
             let droop = lowered * 5
             var cloth = Path()

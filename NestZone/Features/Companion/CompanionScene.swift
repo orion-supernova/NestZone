@@ -49,8 +49,11 @@ struct CompanionScene: View {
     var visits: [NestieVisit] = []
     /// A lean a hand is giving it (a sunbeam dragged about), read once a frame.
     var hand: HandLean?
-    /// A tap that was not on a visitor.
-    var onTap: (() -> Void)?
+    /// The scene answers every touch: Nestie in turn, and the things in the
+    /// sky and on the sill each in their own way (`ScenePlay`).
+    var playful = false
+    /// A visitor was said hello to.
+    var onVisitor: (() -> Void)?
 
     /// The companion as it is painted: in the colourway the card was handed, else its own.
     private var painted: Companion {
@@ -91,6 +94,12 @@ struct CompanionScene: View {
     @State private var crowns = CrownCache()
     /// The visitor last tapped, for its little answer.
     @State private var tappedVisitor: VisitorTap?
+    /// What is answering a finger right now, oldest first.
+    @State private var plays: [ScenePlay] = []
+    /// The person's own taps, for the haptic.
+    @State private var felt = 0
+    /// How many times she has been tapped, so her answers take turns.
+    @State private var answers = 0
 
     /// One tap's water: when it was poured, and a little to one side of the
     /// last, so two pours in a row don't fall as one.
@@ -184,6 +193,14 @@ struct CompanionScene: View {
                 Canvas(rendersAsynchronously: true) { context, size in SceneTiming.measure("front") { snapshot.drawFront(context, size: size, at: date) } }
             }
         }
+        .overlay {
+            if !plays.isEmpty {
+                ScenePlayLayer(
+                    plays: plays, frame: playFrame, seed: companion.seed, headroom: headroom, footroom: footroom, paused: isPaused
+                )
+            }
+        }
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.8), trigger: felt)
         .contentShape(.rect)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewSize = $0 }
         .onTapGesture(coordinateSpace: .local) { location in tapped(at: location) }
@@ -262,10 +279,65 @@ struct CompanionScene: View {
             point, visits: visits, at: now, width: viewSize.width / scale, dark: SceneFrame.dayness(hour) <= 0.35
         ) {
             tappedVisitor = VisitorTap(id: visit.id, from: visit.from, at: Date())
+            if playful { felt += 1 }
+            onVisitor?()
             return
         }
-        pet(at: location)
-        onTap?()
+        guard playful else {
+            pet(at: location)
+            return
+        }
+        felt += 1
+        let frame = playFrame
+        let subject = NestieSubject.height(species: companion.species, isPet: companion.species.isPet, stage: stage)
+        switch ScenePlay.hit(point, frame: frame, width: viewSize.width / scale, subject: subject) {
+        case .nestie: answer(at: location)
+        case let .thing(kind, x, y): play(kind, x: x, y: y)
+        }
+    }
+
+    /// The frame a finger and the play layer go by: the clock, what is out and
+    /// where the camera stands.
+    private var playFrame: SceneFrame {
+        snapshot.moment(viewSize, at: Date()).frame
+    }
+
+    private func play(_ kind: ScenePlay.Kind, x: Double, y: Double) {
+        let now = Date()
+        plays.removeAll { now.timeIntervalSince($0.at) > $0.kind.duration }
+        let play = ScenePlay(id: (plays.last?.id ?? 0) + 1, kind: kind, x: x, y: y, at: now)
+        plays.append(play)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(kind.duration))
+            plays.removeAll { $0.id == play.id }
+        }
+    }
+
+    /// Nestie's four answers, in turn: a lean into the finger, a hop with
+    /// sparkles, a song, and a happy shake with leaves coming off.
+    private func answer(at location: CGPoint) {
+        let turn = answers % 4
+        answers += 1
+        let scale = sceneScale
+        let x = location.x / scale, y = (location.y - headroom) / scale
+        switch turn {
+        case 0:
+            pet(at: location)
+        case 1:
+            let now = Date()
+            landedAt = now
+            bursts.append(Burst(kind: .sparkles, x: x, y: y, at: now, seed: UInt32.random(in: 0...UInt32.max)))
+            trim()
+        case 2:
+            play(.notes, x: x, y: y)
+            petSide = -petSide
+            pettedAt = Date()
+        default:
+            play(.drift, x: x, y: y)
+            petSide = -petSide
+            pettedAt = Date()
+            landedAt = Date()
+        }
     }
 
     /// Thirty frames a second is plenty for swaying leaves; the small one on
@@ -432,7 +504,7 @@ struct SceneSnapshot {
             return revive < 1.2 ? Ink.ease(revive / 0.9) : 0
         }()
         let motion = treeMotion(at: date)
-        let frame = SceneFrame(
+        var frame = SceneFrame(
             time: seconds, day: SceneFrame.dayness(hour), hour: hour,
             mood: shownMood(at: date), progress: shownProgress(at: date),
             reduceMotion: reduceMotion, bounce: motion.bounce, wobble: motion.wobble,
@@ -441,6 +513,7 @@ struct SceneSnapshot {
             headroom: headroom / max(scale, 0.001),
             footroom: footroom / max(scale, 0.001)
         )
+        if headroom < 0 { frame.lift = max((clearTop ?? 0) - headroom, 0) / scale }
         return Moment(frame: frame, scale: scale, width: size.width / scale, seconds: seconds, revive: revive)
     }
 

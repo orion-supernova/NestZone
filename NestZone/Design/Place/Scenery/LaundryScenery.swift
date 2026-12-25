@@ -18,16 +18,47 @@ enum LaundryScenery: SceneryPainter {
 
     static var height: CGFloat { 104 }
 
+    /// Garments answer from 100 up, in the order they hang.
+    private enum Spot {
+        static let basket = 1
+        static let cloud = 2
+        static let daisies = 3
+        static let tuft = 4
+        static let bird = 5
+        static let butterfly = 6
+        static func garment(_ index: Int) -> Int { 100 + index }
+    }
+
+    static func spots(_ model: Model) -> [ScenerySpot] {
+        let slots = slots(model.garments.count)
+        var spots = model.garments.indices.map {
+            ScenerySpot(Spot.garment($0), CGRect(x: slots.x($0) - 26, y: 18, width: 52, height: 52))
+        }
+        if model.isLoaded, model.garments.isEmpty {
+            spots.append(ScenerySpot(Spot.bird, CGRect(x: 192, y: 6, width: 46, height: 36)))
+        }
+        spots += [
+            ScenerySpot(Spot.basket, CGRect(x: 328, y: 66, width: 56, height: 30)),
+            ScenerySpot(Spot.cloud, CGRect(x: 272, y: 0, width: 56, height: 28)),
+            ScenerySpot(Spot.butterfly, CGRect(x: 118, y: 70, width: 40, height: 26)),
+            ScenerySpot(Spot.daisies, CGRect(x: 14, y: 72, width: 44, height: 26)),
+            ScenerySpot(Spot.tuft, CGRect(x: 254, y: 74, width: 40, height: 24)),
+        ]
+        return spots
+    }
+
     static func draw(_ context: inout GraphicsContext, _ moment: SceneryMoment<Model>) {
         let dark = moment.isDark
         let time = moment.time
-        cloud(context, time: time, isDark: dark)
+        cloud(context, moment: moment)
         context.fill(farHill, with: HomePaper.greenShade(dark))
         context.fill(nearHill, with: HomePaper.green(dark))
-        grass(context, time: time, isDark: dark)
+        grass(context, moment: moment)
         posts(context, isDark: dark)
 
-        let gust = Gust(time: time)
+        var gust = Gust(time: time)
+        // A finger drawn across the line pushes it down where it is.
+        if let finger = moment.finger { gust.finger = finger.x }
         line(context, gust: gust, time: time, isDark: dark)
 
         let now = moment.model.garments
@@ -55,10 +86,14 @@ enum LaundryScenery: SceneryPainter {
                 pegged = moment.progress(0.2, delay: 0.55 + Double(index) * 0.06)
             }
             hang(
-                context, garment,
+                context, garment, index: index,
                 x: x, scale: scale, drop: drop, pegged: pegged,
                 gust: gust, moment: moment
             )
+        }
+
+        if let late = now.firstIndex(where: \.isLate) {
+            moth(context, about: nowSlots.x(late), moment: moment)
         }
 
         for (index, garment) in before.enumerated() where !now.contains(where: { $0.seed == garment.seed }) {
@@ -67,7 +102,9 @@ enum LaundryScenery: SceneryPainter {
 
         // A catch in the basket, a squash as it lands.
         let landing = leaving ? moment.progress(0.45, delay: 0.75) : 1
-        basket(context, squash: CGFloat(sin(landing * .pi)) * (landing < 1 ? 0.14 : 0), hasCloth: leaving && moment.since > 0.7, isDark: dark)
+        let squash = CGFloat(sin(landing * .pi)) * (landing < 1 ? 0.14 : 0)
+        basket(context, squash: squash, hasCloth: leaving && moment.since > 0.7, moment: moment)
+        butterfly(context, moment: moment)
 
         if moment.model.isLoaded, now.isEmpty {
             bird(context, gust: gust, moment: moment, arriving: before.isEmpty ? 1 : moment.progress(0.9, delay: 0.9))
@@ -79,6 +116,12 @@ enum LaundryScenery: SceneryPainter {
     /// Every dozen seconds or so a gust runs along the line, left to right.
     private struct Gust {
         var at: CGFloat = -200
+        var finger: CGFloat = -200
+
+        func press(at x: CGFloat) -> CGFloat {
+            let d = Double(x - finger) / 30
+            return d * d < 6 ? CGFloat(exp(-d * d)) : 0
+        }
 
         init(time: Double) {
             guard time > 0 else { return }
@@ -99,6 +142,7 @@ enum LaundryScenery: SceneryPainter {
         let sag = 4 * u * (1 - u)
         return 17 + sag * (13 + CGFloat(HomePaper.breeze(time, Double(x) * 0.008, speed: 0.7)) * 1.2)
             - CGFloat(gust.strength(at: x)) * 3.5 * sag
+            + gust.press(at: x) * 7 * sag
     }
 
     private static func line(_ context: GraphicsContext, gust: Gust, time: Double, isDark: Bool) {
@@ -132,6 +176,7 @@ enum LaundryScenery: SceneryPainter {
     private static func hang(
         _ context: GraphicsContext,
         _ garment: Model.Garment,
+        index: Int,
         x: CGFloat,
         scale: CGFloat,
         drop: CGFloat,
@@ -146,8 +191,24 @@ enum LaundryScenery: SceneryPainter {
         var swing = HomePaper.breeze(time, phase, speed: 1.1) * 0.035 - blow * 0.16
         // The wobble after it is pegged on.
         if moment.since < 4, pegged > 0 { swing += sin(moment.since * 7) * exp(-moment.since * 1.8) * 0.04 }
+        // A touched garment swings on its pegs; its neighbours feel it a
+        // moment later, weaker the further along the line they hang.
+        let spot = Spot.garment(index)
+        let taps = moment.touchCount(spot)
+        let age = moment.touched(spot)
+        let shake = moment.wobble(spot, period: 0.62, lasting: 2)
+        swing += shake * 0.42
+        for other in moment.model.garments.indices where other != index {
+            let distance = abs(other - index)
+            let felt = moment.touched(Spot.garment(other)) - Double(distance) * 0.1
+            if felt > 0, felt < 1.3 {
+                let fade = 1 - felt / 1.3
+                swing += sin(felt * 10) * fade * fade * 0.22 / Double(distance)
+            }
+        }
         // The hem lags behind the shoulders.
         let shear = CGFloat(HomePaper.breeze(time, phase + 1.4, speed: 1.1)) * 0.07 - CGFloat(blow) * 0.22
+            + CGFloat(shake) * 0.18
         let half = 17 * scale
         let kind = Int(garment.seed % UInt32(cloth.count))
 
@@ -165,6 +226,11 @@ enum LaundryScenery: SceneryPainter {
         }
         body.concatenate(CGAffineTransform(a: 1, b: 0, c: shear, d: 1 - abs(shear) * 0.18, tx: 0, ty: 0))
         body.scaleBy(x: scale, y: scale)
+        // Every third touch turns it right round on the line.
+        if taps % 3 == 0, age < 0.7 {
+            let turn = CGFloat(cos(HomePaper.smooth(age / 0.7) * 2 * .pi))
+            body.scaleBy(x: abs(turn) < 0.08 ? 0.08 : turn, y: 1)
+        }
         draw(cloth: kind, in: body, variant: Int((garment.seed >> 8) % 2), isDark: dark)
 
         if pegged > 0 {
@@ -174,6 +240,72 @@ enum LaundryScenery: SceneryPainter {
             let right = x + half + (garment.isLate ? 4 : 0)
             peg(context, x: right, y: lineY(right, gust: gust, time: time) + (garment.isLate ? 0 : drop) + lift, isDark: dark)
         }
+
+        // Every other third, something was left in a pocket.
+        if taps % 3 == 2, age < 0.9 {
+            let p = CGFloat(age / 0.9)
+            var at = context.homeAt(x + p * 22, top + 26 - sin(p * .pi) * 22 + p * p * 56)
+            at.scaleBy(coinTurn: age)
+            at.homeDot(0, 0, 5.5, HomePaper.yellow(dark))
+            at.homeDot(0, 0, 2.6, HomePaper.yellowShade(dark))
+        }
+        // One that has been out too long shakes off dust.
+        if garment.isLate, age < 1 {
+            let p = age / 1
+            for index in 0..<6 {
+                let side = CGFloat(index % 2 == 0 ? -1 : 1)
+                var puff = context
+                puff.opacity = (1 - p) * 0.7
+                puff.homeDot(
+                    x + side * CGFloat(10 + index * 4) * CGFloat(0.4 + p),
+                    top + CGFloat(14 + index * 5) - CGFloat(p) * 10,
+                    2 + CGFloat(p) * 2.5,
+                    HomePaper.creamShade(dark)
+                )
+            }
+        }
+    }
+
+    /// A moth that has found the washing nobody brought in.
+    private static func moth(_ context: GraphicsContext, about x: CGFloat, moment: SceneryMoment<Model>) {
+        let time = moment.time
+        let at = context.homeAt(
+            x + CGFloat(sin(time * 0.9) * 22 + sin(time * 2.3) * 5),
+            52 + CGFloat(sin(time * 1.7) * 12),
+            turn: sin(time * 1.1) * 0.4
+        )
+        let beat = CGFloat(0.35 + abs(sin(time * 11)) * 0.65)
+        for side in [-1.0, 1.0] {
+            at.fill(
+                Path(ellipseIn: CGRect(x: side < 0 ? -6 * beat : 0, y: -3.5, width: 6 * beat, height: 6)),
+                with: HomePaper.creamShade(moment.isDark)
+            )
+        }
+        at.fill(Path(roundedRect: CGRect(x: -1, y: -3, width: 2, height: 7), cornerRadius: 1), with: HomePaper.bark(moment.isDark))
+    }
+
+    private static func butterfly(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        let time = moment.time
+        let dark = moment.isDark
+        var x = 138 + CGFloat(sin(time * 0.53) * 13)
+        var y = 84 + CGFloat(sin(time * 1.21) * 5)
+        // Touched, it loops the loop.
+        let p = moment.played(Spot.butterfly, 1.5)
+        if p < 1 {
+            let angle = HomePaper.smooth(p) * 2 * .pi
+            x += CGFloat(sin(angle)) * 30
+            y -= CGFloat(1 - cos(angle)) * 26
+        }
+        let at = context.homeAt(x, y, turn: sin(time * 0.9) * 0.3 - 0.2)
+        let beat = CGFloat(0.25 + abs(sin(time * (p < 1 ? 16 : 7))) * 0.75)
+        for side in [-1.0, 1.0] {
+            var wing = at
+            wing.scaleBy(x: CGFloat(side) * beat, y: 1)
+            wing.fill(Path(ellipseIn: CGRect(x: 0, y: -8, width: 9, height: 9)), with: HomePaper.coral(dark))
+            wing.fill(Path(ellipseIn: CGRect(x: 0, y: 0, width: 6.5, height: 6)), with: HomePaper.yellow(dark))
+            wing.homeDot(5, -4, 1.6, HomePaper.white(dark))
+        }
+        at.fill(Path(roundedRect: CGRect(x: -1.1, y: -6, width: 2.2, height: 11), cornerRadius: 1.1), with: HomePaper.ink(dark))
     }
 
     private static func fall(
@@ -398,24 +530,75 @@ enum LaundryScenery: SceneryPainter {
         p.addEllipse(in: CGRect(x: 26, y: 7, width: 24, height: 13))
     }
 
-    private static func cloud(_ context: GraphicsContext, time: Double, isDark: Bool) {
-        for (start, y, scale, speed) in [(286.0, 4.0, 0.8, 2.6), (60.0, 30.0, 0.55, 1.7)] {
-            let x = (start + time * speed + 60).truncatingRemainder(dividingBy: 470) - 60
-            var copy = context.homeAt(x, y, scale: scale)
-            copy.opacity = isDark ? 0.07 : 0.14
-            copy.fill(cloudShape, with: .color(.white), style: FillStyle(eoFill: false))
+    private static func cloud(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        let time = moment.time
+        let dark = moment.isDark
+        // One drifts past behind.
+        let x = (60 + time * 1.7 + 60).truncatingRemainder(dividingBy: 470) - 60
+        var far = context.homeAt(x, 30, scale: 0.55)
+        far.opacity = dark ? 0.07 : 0.14
+        far.fill(cloudShape, with: .color(.white))
+
+        // The near one bobs where it is, and rains when it is poked.
+        let squeeze = CGFloat(moment.wobble(Spot.cloud, period: 0.4, lasting: 0.9))
+        var near = context.homeAt(300 + CGFloat(sin(time * 0.31)) * 6, 13)
+        near.scaleBy(x: 0.9 + squeeze * 0.12, y: 0.9 - squeeze * 0.16)
+        let age = moment.touched(Spot.cloud)
+        near.opacity = age < 2.4 ? 0.75 : (dark ? 0.16 : 0.3)
+        near.translateBy(x: -25, y: -10)
+        near.fill(cloudShape, with: .color(.white))
+        guard age < 2.4 else { return }
+        for index in 0..<14 {
+            let fall = (age - Double(index) * 0.09) / 0.8
+            guard fall > 0, fall < 1 else { continue }
+            let drop = CGRect(
+                x: 278 + CGFloat(HomePaper.chance(UInt32(index), 21)) * 46,
+                y: 18 + CGFloat(fall * fall) * 68,
+                width: 2.6, height: 6
+            )
+            context.fill(Path(roundedRect: drop, cornerRadius: 1.3), with: HomePaper.sky(dark))
         }
     }
 
-    private static func grass(_ context: GraphicsContext, time: Double, isDark: Bool) {
-        for (index, spot) in [(24.0, 89.0), (33.0, 89.0), (158.0, 86.0), (268.0, 91.0), (277.0, 91.0)].enumerated() {
-            let turn = HomePaper.breeze(time, Double(index), speed: 1.3) * 0.18
-            context.homeAt(spot.0, spot.1, turn: turn - 0.15, scale: 0.55).fill(HomePaper.leaf, with: HomePaper.sage(isDark))
-            context.homeAt(spot.0 + 3, spot.1, turn: turn + 0.3, scale: 0.42).fill(HomePaper.leaf, with: HomePaper.sageShade(isDark))
+    private static func grass(_ context: GraphicsContext, moment: SceneryMoment<Model>) {
+        let time = moment.time
+        let dark = moment.isDark
+        let left = moment.wobble(Spot.daisies, period: 0.3, lasting: 1.4)
+        let right = moment.wobble(Spot.tuft, period: 0.3, lasting: 1.4)
+
+        // Who lives in the grass: a snail one time, a ladybird the next.
+        for (spot, home) in [(Spot.daisies, 40.0), (Spot.tuft, 272.0)] {
+            let age = moment.touched(spot)
+            guard age < 2.8 else { continue }
+            let out = CGFloat(min(age / 0.35, 1) * min((2.8 - age) / 0.35, 1))
+            if (moment.touchCount(spot) + spot) % 2 == 0 {
+                let at = context.homeAt(home + CGFloat(age) * 6, 92 + (1 - out) * 8, scale: out)
+                at.fill(Path(roundedRect: CGRect(x: -9, y: -4, width: 20, height: 5), cornerRadius: 2.5), with: HomePaper.pink(dark))
+                at.fill(Path(CGRect(x: 8, y: -11, width: 1.4, height: 8)), with: HomePaper.pink(dark))
+                at.homeDot(8.7, -11, 1.6, HomePaper.ink(dark))
+                at.homeDot(-2, -8, 7.5, HomePaper.coral(dark))
+                at.homeDot(-2, -8, 4.5, HomePaper.coralShade(dark))
+                at.homeDot(-1.5, -8, 1.8, HomePaper.cream(dark))
+            } else {
+                let at = context.homeAt(home + CGFloat(sin(age * 2.4)) * 7, 90 - out * 7 - CGFloat(age) * 2, turn: sin(age * 2.4) * 0.5, scale: out)
+                at.homeDot(0, -6, 3, HomePaper.ink(dark))
+                at.fill(Path(ellipseIn: CGRect(x: -6, y: -6, width: 12, height: 11)), with: HomePaper.red(dark))
+                at.fill(Path(CGRect(x: -0.6, y: -6, width: 1.2, height: 11)), with: HomePaper.ink(dark))
+                at.homeDot(-3, -1, 1.3, HomePaper.ink(dark))
+                at.homeDot(3, 1, 1.3, HomePaper.ink(dark))
+            }
         }
-        for (x, y) in [(112.0, 89.0), (222.0, 92.0), (312.0, 91.0)] {
-            context.homeDot(x, y, 2.6, HomePaper.cream(isDark))
-            context.homeDot(x, y, 1.1, HomePaper.yellowShade(isDark))
+
+        for (index, spot) in [(24.0, 89.0), (33.0, 89.0), (158.0, 86.0), (268.0, 91.0), (277.0, 91.0)].enumerated() {
+            let shake = index < 2 ? left : index > 2 ? right : 0
+            let turn = HomePaper.breeze(time, Double(index), speed: 1.3) * 0.18 + shake * 0.7
+            context.homeAt(spot.0, spot.1, turn: turn - 0.15, scale: 0.55).fill(HomePaper.leaf, with: HomePaper.sage(dark))
+            context.homeAt(spot.0 + 3, spot.1, turn: turn + 0.3, scale: 0.42).fill(HomePaper.leaf, with: HomePaper.sageShade(dark))
+        }
+        for (index, at) in [(46.0, 89.0), (112, 89), (222, 92), (312, 91)].enumerated() {
+            let hop = index == 0 ? CGFloat(abs(left)) * 6 : 0
+            context.homeDot(at.0, at.1 - hop, 2.6, HomePaper.cream(dark))
+            context.homeDot(at.0, at.1 - hop, 1.1, HomePaper.yellowShade(dark))
         }
     }
 
@@ -447,11 +630,22 @@ enum LaundryScenery: SceneryPainter {
         p.addRect(CGRect(x: -19, y: -3.5, width: 38, height: 1.6))
     }
 
-    private static func basket(_ context: GraphicsContext, squash: CGFloat, hasCloth: Bool, isDark: Bool) {
+    private static func basket(_ context: GraphicsContext, squash: CGFloat, hasCloth: Bool, moment: SceneryMoment<Model>) {
+        let isDark = moment.isDark
+        let bounce = CGFloat(moment.wobble(Spot.basket, period: 0.5, lasting: 1))
+        let squash = squash + bounce * 0.1
         context.homeShadow(357, 93, width: 52, height: 7)
         var copy = context
-        copy.translateBy(x: 355, y: 92)
+        copy.translateBy(x: 355, y: 92 - abs(bounce) * 11)
         copy.scaleBy(x: 1 + squash, y: 1 - squash)
+        // A sock jumps out, turns over and drops back in.
+        let age = moment.touched(Spot.basket)
+        if age < 1.2 {
+            let p = CGFloat(age / 1.2)
+            let flying = context.homeAt(355 - sin(p * .pi) * 38, 70 - sin(p * .pi) * 48, turn: Double(p) * 2 * .pi, scale: 0.6)
+            flying.fill(sock, with: moment.touchCount(Spot.basket) % 2 == 0 ? HomePaper.pink(isDark) : HomePaper.yellow(isDark))
+            flying.fill(sockCaps, with: HomePaper.red(isDark))
+        }
         // Washing already in it, peeking over the rim.
         copy.homeDot(-10, -19, 8, HomePaper.cream(isDark))
         copy.homeDot(7, -18, 7, hasCloth ? HomePaper.coral(isDark) : HomePaper.sky(isDark))
@@ -482,11 +676,26 @@ enum LaundryScenery: SceneryPainter {
         let hop = hops && age < 0.36 ? CGFloat(sin(age / 0.36 * .pi)) * 5 : 0
         let looksLeft = time > 0 && HomePaper.chance(UInt32(truncatingIfNeeded: Int(time / 3.3)), 9) > 0.6
 
-        let x = home + (1 - ease) * 130
-        let y = lineY(x, gust: gust, time: time) - hop - (1 - ease) * 26
+        // Touched: it sings, then takes a turn round the garden and comes back.
+        let sung = moment.touched(Spot.bird)
+        let away = sung > 1 && sung < 3 ? CGFloat(sin((sung - 1) / 2 * .pi)) : 0
+        if sung < 1.4 {
+            for index in 0..<3 {
+                let p = (sung - Double(index) * 0.22) / 0.8
+                guard p > 0, p < 1 else { continue }
+                var note = context.homeAt(230 + CGFloat(index * 9) + CGFloat(sin(p * 6)) * 3, 24 - CGFloat(p) * 20)
+                note.opacity = 1 - p * p
+                note.fill(Path(ellipseIn: CGRect(x: -3, y: 0, width: 6, height: 4.6)), with: HomePaper.cream(dark))
+                note.fill(Path(CGRect(x: 1.6, y: -9, width: 1.5, height: 11)), with: HomePaper.cream(dark))
+                note.fill(Path(CGRect(x: 1.6, y: -9, width: 5, height: 2.4)), with: HomePaper.cream(dark))
+            }
+        }
+
+        let x = home + (1 - ease) * 130 + away * 118
+        let y = lineY(home, gust: gust, time: time) - hop - (1 - ease) * 26 - away * 14 + CGFloat(sin(Double(away) * 9)) * 5
         var bird = context.homeAt(x, y - 2)
-        bird.scaleBy(x: looksLeft ? -1 : 1, y: 1)
-        let flap = arriving < 1 ? sin(moment.since * 30) * 0.7 : HomePaper.breeze(time, 2) * 0.04
+        bird.scaleBy(x: (away > 0 ? sung > 2 : looksLeft) ? -1 : 1, y: 1)
+        let flap = arriving < 1 || away > 0 ? sin(time * 30) * 0.7 : HomePaper.breeze(time, 2) * 0.04
 
         bird.stroke(
             Path { p in
@@ -511,5 +720,12 @@ enum LaundryScenery: SceneryPainter {
             birdWing.applying(CGAffineTransform(translationX: 4, y: 10)),
             with: HomePaper.coralShade(dark)
         )
+    }
+}
+
+private extension GraphicsContext {
+    /// A coin turning over as it flies.
+    mutating func scaleBy(coinTurn age: Double) {
+        scaleBy(x: max(CGFloat(abs(cos(age * 12))), 0.15), y: 1)
     }
 }

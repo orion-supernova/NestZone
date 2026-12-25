@@ -15,6 +15,20 @@ public enum StickyColor: String, CaseIterable, Sendable, Identifiable {
 
     public var id: String { rawValue }
 
+    /// The same seven as cut paper, for a place's ground: paler, so a board of
+    /// them reads as paper and not as warning labels.
+    public var softPaper: Color {
+        switch self {
+        case .yellow: Palette.softYellow
+        case .orange: Palette.softOrange
+        case .pink: Palette.softPink
+        case .red: Palette.softRed
+        case .green: Palette.softGreen
+        case .blue: Palette.softBlue
+        case .purple: Palette.softPurple
+        }
+    }
+
     public var paper: Color {
         switch self {
         case .yellow: Palette.paperYellow
@@ -96,6 +110,14 @@ extension Palette {
     public static let paperBlue = Color(hex: "60A5FA")
     public static let paperPurple = Color(hex: "A78BFA")
 
+    public static let softYellow = Color(hex: "FFE08A")
+    public static let softOrange = Color(hex: "FFCB9A")
+    public static let softPink = Color(hex: "F6CFDB")
+    public static let softRed = Color(hex: "F9BFAE")
+    public static let softGreen = Color(hex: "C9EBD3")
+    public static let softBlue = Color(hex: "BFDDFB")
+    public static let softPurple = Color(hex: "DDD0F5")
+
     // Ink on the paper. The footer's second line used to be black at 45%,
     // which is 2.7:1 on every swatch, and the author at 65% was 4.4:1 on red
     // and purple. Black at 75% is 5.4:1 or better on all seven and 85% is 6.5:1
@@ -137,7 +159,11 @@ public struct StickyNote<Footer: View>: View {
     /// creation like the tilt, so the first frame is already the lifted one.
     @State private var landing: Double
 
+    /// 1 until the note has settled into its angle after first appearing.
+    @State private var unsettled = 1.0
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @LivePlace private var place
 
     /// - Parameter isNew: lands with a slap on its first appearance. The haptic
     ///   that goes with it is the caller's to fire, because only the caller
@@ -180,13 +206,16 @@ public struct StickyNote<Footer: View>: View {
         .frame(height: 158)
         .frame(maxWidth: .infinity)
         .background(paper)
-        // 2pt, not 20: paper corners are cut, not rounded.
-        .clipShape(.rect(cornerRadius: 2))
+        // 2pt, not 20: paper corners are cut, not rounded. In a place the
+        // sheets are cut softer, like everything else there.
+        .clipShape(.rect(cornerRadius: place == nil ? 2 : 14))
         // In the air it hangs level and a size up; coming down it swings into
         // its angle and the spring carries both a little past rest — the slap.
-        .rotationEffect(.degrees(tilt * (1 - airborne)))
-        .scaleEffect(CGFloat((isPressed ? 0.95 : 1) * (1 + 0.15 * airborne)))
-        .shadow(color: .black.opacity(0.18), radius: 4, x: 1, y: 3)
+        .rotationEffect(.degrees(tilt * (1 - airborne) * (place == nil || reduceMotion ? 1 : 1 + 1.6 * unsettled)))
+        // A press lifts the sheet off the board in a place, and presses it in
+        // on the plain one.
+        .scaleEffect(CGFloat((isPressed ? (place == nil ? 0.95 : 1.06) : 1) * (1 + 0.15 * airborne)))
+        .shadow(color: .black.opacity(0.18), radius: isPressed && place != nil ? 10 : 4, x: 1, y: isPressed && place != nil ? 9 : 3)
         .contentShape(.rect)
         .onTapGesture { repin() }
         .onAppear(perform: land)
@@ -198,6 +227,9 @@ public struct StickyNote<Footer: View>: View {
     /// One-shot: `landing` only ever goes from 1 to 0, so a note that is
     /// already down is untouched by every later appearance.
     private func land() {
+        if unsettled > 0 {
+            withAnimation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.45)) { unsettled = 0 }
+        }
         guard landing > 0 else { return }
         if reduceMotion {
             landing = 0
@@ -209,14 +241,16 @@ public struct StickyNote<Footer: View>: View {
     /// Colour, plus a soft sheen so it reads as a sheet rather than a swatch.
     private var paper: some View {
         ZStack {
-            Rectangle().fill(color.paper)
-            LinearGradient(
-                colors: [.white.opacity(0.35), .clear, .black.opacity(0.06)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            if place == nil {
+                Rectangle().fill(color.paper)
+                Rectangle().fill(Self.sheen)
+            } else {
+                Rectangle().fill(color.softPaper)
+            }
         }
     }
+
+    private static var sheen: LinearGradient { PaperSheen.gradient }
 
     private func repin() {
         guard !reduceMotion else {
@@ -247,8 +281,166 @@ public struct StickyNote<Footer: View>: View {
     }
 }
 
+private enum PaperSheen {
+    static let gradient = LinearGradient(
+        colors: [.white.opacity(0.35), .clear, .black.opacity(0.06)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
+}
+
 extension StickyNote where Footer == EmptyView {
     public init(text: String, color: StickyColor, seed: String) {
         self.init(text: text, color: color, seed: seed) { EmptyView() }
+    }
+}
+
+// MARK: - Small paper reactions
+
+/// A pin with a round head, pushed home: it drops in, sinks and settles each
+/// time `punches` goes up.
+public struct PaperPin: View {
+    private let punches: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(punches: Int) { self.punches = punches }
+
+    private struct Drop {
+        var rise: CGFloat = 0
+        var scale: CGFloat = 1
+    }
+
+    public var body: some View {
+        Circle()
+            .fill(Palette.pinRed)
+            .overlay(alignment: .topLeading) {
+                Circle().fill(.white.opacity(0.55)).frame(width: 4.5, height: 4.5).padding(3)
+            }
+            .frame(width: 15, height: 15)
+            .shadow(color: .black.opacity(0.25), radius: 1.5, x: 1, y: 2)
+            .keyframeAnimator(initialValue: Drop(), trigger: reduceMotion ? 0 : punches) { pin, drop in
+                pin.scaleEffect(drop.scale).offset(y: drop.rise)
+            } keyframes: { _ in
+                KeyframeTrack(\.rise) {
+                    MoveKeyframe(-26)
+                    CubicKeyframe(2, duration: 0.18)
+                    SpringKeyframe(0, duration: 0.25)
+                }
+                KeyframeTrack(\.scale) {
+                    MoveKeyframe(1.9)
+                    CubicKeyframe(0.8, duration: 0.18)
+                    SpringKeyframe(1, duration: 0.25)
+                }
+            }
+    }
+}
+
+/// A checkbox whose tick draws itself.
+public struct PaperCheck: View {
+    private let isOn: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(isOn: Bool) { self.isOn = isOn }
+
+    private struct Tick: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: rect.minX + rect.width * 0.28, y: rect.minY + rect.height * 0.52))
+            path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.44, y: rect.minY + rect.height * 0.68))
+            path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.73, y: rect.minY + rect.height * 0.36))
+            return path
+        }
+    }
+
+    public var body: some View {
+        ZStack {
+            Circle().strokeBorder(isOn ? Palette.success : Palette.textSecondary, lineWidth: 2)
+            Circle()
+                .fill(Palette.success)
+                .scaleEffect(isOn ? 1 : 0.2)
+                .opacity(isOn ? 1 : 0)
+                .animation(reduceMotion ? nil : Motion.pop, value: isOn)
+            Tick()
+                .trim(from: 0, to: isOn ? 1 : 0)
+                .stroke(Palette.tickInk, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.28).delay(isOn ? 0.1 : 0), value: isOn)
+        }
+        .frame(width: 25, height: 25)
+    }
+}
+
+/// Scraps of paper that fly out once each time `trigger` goes up. Nothing is
+/// drawn, and nothing runs, the rest of the time.
+public struct PaperPop: View {
+    private let trigger: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(trigger: Int) { self.trigger = trigger }
+
+    private static let tones = [Palette.scrapCoral, Palette.softYellow, Palette.scrapSky, Palette.scrapSage]
+
+    public var body: some View {
+        Color.clear
+            .frame(width: 1, height: 1)
+            .keyframeAnimator(initialValue: 1.0, trigger: reduceMotion ? 0 : trigger) { content, t in
+                content.overlay {
+                    if t < 1 {
+                        ZStack {
+                            ForEach(0..<9, id: \.self) { index in
+                                let angle = Double(index) * 0.7 + 0.3
+                                let reach = (index.isMultiple(of: 2) ? 34.0 : 22.0) * (1 - (1 - t) * (1 - t))
+                                RoundedRectangle(cornerRadius: 1.5)
+                                    .fill(Self.tones[index % Self.tones.count])
+                                    .frame(width: index.isMultiple(of: 3) ? 7 : 5, height: 5)
+                                    .rotationEffect(.degrees(angle * 80 + t * 260))
+                                    .offset(x: cos(angle) * reach, y: sin(angle) * reach + 18 * t * t)
+                                    .opacity(1 - t * t)
+                            }
+                        }
+                        .fixedSize()
+                    }
+                }
+            } keyframes: { _ in
+                MoveKeyframe(0)
+                LinearKeyframe(1, duration: 0.6)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+extension Palette {
+    public static let pinRed = Color(hex: "C93F29")
+    /// The tick on a filled box, against `success` in both appearances.
+    public static let tickInk = Color(hex: "FFFFFF")
+    public static let scrapCoral = Color(hex: "E9836B")
+    public static let scrapSky = Color(hex: "7FA8E8")
+    public static let scrapSage = Color(hex: "5FB48A")
+}
+
+extension View {
+    /// The row surface for a list that is sheets in a place: the rows of one
+    /// group share one sheet of `tone`. With no `position`, the usual glass row.
+    public func sheetRow(_ position: PaperRowPosition?, tone: PaperTone = .plain) -> some View {
+        modifier(SheetRow(position: position, tone: tone))
+    }
+}
+
+private struct SheetRow: ViewModifier {
+    let position: PaperRowPosition?
+    let tone: PaperTone
+    @Environment(\.glassListStyle) private var style
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let position {
+            content
+                .padding(.horizontal, style.rowPaddingH)
+                .padding(.vertical, style.rowPaddingV + 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .paperRow(position, tone: tone, cornerRadius: Metrics.cardRadius)
+        } else {
+            content.glassRow()
+        }
     }
 }

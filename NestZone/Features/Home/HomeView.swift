@@ -3,6 +3,10 @@ import SwiftUI
 
 /// Today.
 ///
+/// With places in colour it is paper: a card for each thing that needs
+/// somebody, two tall pictures for tonight and movie night, the day's chores
+/// and what is coming as sheets. The plain look keeps its rows.
+///
 /// From the top: the day in one sentence, the one thing that is wrong (if
 /// anything is), then this person's sections in their order — each drawn only
 /// when it has something in it, unless it was set to Always — and a short row
@@ -134,6 +138,7 @@ public struct HomeView<Companion: View, Face: View>: View {
         }
         .environment(\.place, inColour ? .today : nil)
         .task { await store.send(.task).finish() }
+        .onChange(of: store.wantsMovies) { store.send(.movieTileChanged) }
         .alert($store.scope(state: \.alert, action: \.alert))
     }
 
@@ -158,43 +163,121 @@ public struct HomeView<Companion: View, Face: View>: View {
     }
 
     private func page(overWindow: Bool) -> some View {
-            VStack(alignment: .leading, spacing: 22) {
-                if store.user.map({ !$0.hasName }) == true {
-                    NameReminderRow { store.send(.delegate(.openEditName)) }
-                        .appear(0)
-                }
-                header.appear(0)
-                if store.showsSetup, !overWindow {
-                    setupCard.appear(1)
-                }
-                // The urgent thing sits right under the window's edge.
-                if let hero = store.hero {
-                    heroCard(hero).appear(1)
-                }
-                if store.showsSetup, overWindow {
-                    setupCard.appear(1)
-                }
-                ForEach(Array(store.layout.shown.enumerated()), id: \.element) { index, section in
-                    self.section(section).appear(index + 2)
-                }
-                shelf
+        // Read once: the cards are worked out from most of the day's state.
+        let needs = inColour ? store.todayNeeds : []
+        let sections = store.layout.shown
+        // In paper the two pictures share one row, where the first of them is.
+        let firstTile = sections.first { $0 == .tonight || $0 == .movieNight }
+        // Something urgent brings the cards to the window's edge, whatever
+        // place Customize gave the section.
+        let needsOnTop = inColour && store.hero != nil && !needs.isEmpty
+        return VStack(alignment: .leading, spacing: inColour ? 16 : 22) {
+            if store.user.map({ !$0.hasName }) == true {
+                NameReminderRow { store.send(.delegate(.openEditName)) }
+                    .appear(0)
             }
-            .animation(Motion.spring, value: store.layout.shown)
-            .animation(Motion.spring, value: store.hero)
-            .padding(.horizontal, Metrics.screenPadding)
-            .padding(.bottom, Metrics.scrollBottomInset)
-            .padding(.top, overWindow ? WaveEdge.depth : 0)
-            // The page is a sheet of paper laid over the foot of the window.
-            .background(alignment: .top) {
-                if overWindow {
+            header.appear(0)
+            if store.showsSetup, !overWindow {
+                setupCard.appear(1)
+            }
+            // The urgent thing sits right under the window's edge.
+            if needsOnTop {
+                block(.needsYou) { NeedCards(store: store, needs: needs) { lastOwnTick = .now } }.appear(1)
+            } else if !inColour, let hero = store.hero {
+                heroCard(hero).appear(1)
+            }
+            if store.showsSetup, overWindow {
+                setupCard.appear(1)
+            }
+            if inColour, isAllClear(needs), !typeSize.isAccessibilitySize, !store.showsSetup {
+                AllClearScene()
+                    .appear(1)
+                    .transition(.scale(scale: 0.94).combined(with: .opacity))
+            }
+            ForEach(Array(sections.enumerated()), id: \.element) { index, section in
+                Group {
                     if inColour {
-                        WaveEdge().fill(HousePlace.today.ground)
+                        paperSection(section, needs: needs, needsOnTop: needsOnTop, firstTile: firstTile)
                     } else {
-                        WaveEdge().fill(Color(.systemBackground)).frame(height: WaveEdge.depth + 4)
+                        self.section(section)
                     }
                 }
+                .appear(index + 2)
             }
-            .padding(.top, overWindow ? -WaveEdge.depth : 0)
+            shelf
+        }
+        .animation(Motion.spring, value: store.layout.shown)
+        .animation(Motion.spring, value: store.hero)
+        .animation(Motion.spring, value: needs.map(\.id))
+        .padding(.horizontal, Metrics.screenPadding)
+        .padding(.bottom, Metrics.scrollBottomInset)
+        .padding(.top, overWindow ? WaveEdge.depth : 0)
+        // The page is a sheet of paper laid over the foot of the window.
+        .background(alignment: .top) {
+            if overWindow {
+                if inColour {
+                    WaveEdge().fill(HousePlace.today.ground)
+                } else {
+                    WaveEdge().fill(Color(.systemBackground)).frame(height: WaveEdge.depth + 4)
+                }
+            }
+        }
+        .padding(.top, overWindow ? -WaveEdge.depth : 0)
+    }
+
+    private func isAllClear(_ needs: [HomeFeature.State.Need]) -> Bool {
+        needs.isEmpty && dayIsKnown && store.glance.isEmpty
+    }
+
+    /// A section as paper. What has no paper form is the plain one, which
+    /// turns to paper by itself.
+    @ViewBuilder
+    private func paperSection(
+        _ section: TodaySection,
+        needs: [HomeFeature.State.Need],
+        needsOnTop: Bool,
+        firstTile: TodaySection?
+    ) -> some View {
+        let visibility = store.layout.visibility(of: section)
+        switch section {
+        case .needsYou:
+            if !needs.isEmpty {
+                if !needsOnTop {
+                    block(section) { NeedCards(store: store, needs: needs) { lastOwnTick = .now } }
+                }
+            } else if visibility == .always {
+                block(section) { quietLine(L10n.homeNeedsYouClear) }
+            }
+        case .tonight, .movieNight:
+            if section == firstTile, store.showsTonightTile || store.showsMovieTile {
+                TodayTiles(store: store, showsTonight: store.showsTonightTile, showsMovie: store.showsMovieTile)
+                    .animation(Motion.spring, value: store.showsTonightTile)
+            }
+        case .tasks:
+            let chores = store.sheetChores
+            if !chores.isEmpty {
+                block(section) {
+                    ChoreSheet(store: store, chores: chores) { lastOwnTick = .now }
+                }
+            } else if visibility == .always, store.loaded.contains(.tasks), store.chores.isEmpty {
+                block(section) { quietLine(L10n.homeTasksClear) }
+            }
+        case .upNext:
+            if !store.comingUp.isEmpty {
+                block(section) {
+                    ComingUpSheet(
+                        occurrences: store.comingUp,
+                        now: store.now,
+                        open: { store.send(.delegate(.openEvent($0))) },
+                        join: { store.send(.joinTapped($0)) }
+                    )
+                }
+            } else {
+                self.section(section)
+            }
+        case .pinnedNote, .dinnerPresence, .stats:
+            self.section(section)
+        }
     }
 
     #if DEBUG || MEASURE
@@ -231,7 +314,7 @@ public struct HomeView<Companion: View, Face: View>: View {
                 .foregroundStyle(.secondaryText)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 glanceText(glance)
-                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .modifier(GlanceFont(isPaper: inColour))
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.numericText())
                     .animation(Motion.spring, value: glance)
@@ -966,6 +1049,20 @@ public struct HomeView<Companion: View, Face: View>: View {
         }
         .buttonStyle(.pressable)
         .glassCard(cornerRadius: Metrics.tightRadius, interactive: true)
+    }
+}
+
+/// The sentence in the display voice on paper, rounded bold without it.
+private struct GlanceFont: ViewModifier {
+    let isPaper: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isPaper {
+            content.displayFont(.title2)
+        } else {
+            content.font(.system(.title2, design: .rounded, weight: .bold))
+        }
     }
 }
 

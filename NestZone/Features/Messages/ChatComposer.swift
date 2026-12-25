@@ -8,6 +8,8 @@ import SwiftUI
 struct ChatComposer: View {
     @Bindable var store: StoreOf<ChatFeature>
     var isFocused: FocusState<Bool>.Binding
+    /// A new message is on its way, not an edit being saved.
+    var onSend: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Your own sends, counted — what the send button's bounce and tap key on.
@@ -49,6 +51,7 @@ struct ChatComposer: View {
 
                 Button {
                     sends += 1
+                    if !store.isEditing { onSend() }
                     // Animated where it is made, so your bubble rises out of
                     // the composer rather than appearing in the thread.
                     store.send(.sendTapped, animation: Motion.spring)

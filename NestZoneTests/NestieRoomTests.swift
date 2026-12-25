@@ -89,17 +89,86 @@ struct NestieRoomTests {
         #expect(PourOutcome(held: 4) == .soggy)
     }
 
-    @Test("The window steps back for something urgent and for large text")
+    @Test("Big is over half the screen, urgent or not, and large text gets words first")
     func sizes() {
-        #expect(NestieSize.big.height(container: 844, urgent: false, accessibility: false) == 397)
-        #expect(NestieSize.big.height(container: 667, urgent: false, accessibility: false) == 267)
-        #expect(NestieSize.big.height(container: 844, urgent: true, accessibility: false) == 321)
+        #expect(NestieSize.big.height(container: 844, urgent: false, accessibility: false) == 464)
+        #expect(NestieSize.big.height(container: 667, urgent: false, accessibility: false) == 367)
+        #expect(NestieSize.big.height(container: 844, urgent: true, accessibility: false) == 464)
+        #expect(NestieSize.small.height(container: 844, urgent: false, accessibility: false) == 287)
         #expect(NestieSize.big.height(container: 844, urgent: false, accessibility: true) == 253)
         #expect(NestieSize.off.height(container: 844, urgent: false, accessibility: false) == nil)
         var sizes = NestieSizes()
         sizes[HomeID("a")] = .small
         #expect(NestieSizes(rawValue: sizes.rawValue)?[HomeID("a")] == .small)
         #expect(sizes[HomeID("b")] == .big)
+    }
+
+    @Test("The camera closes in on a seedling and fills most of the window with a grown one")
+    func framing() {
+        func shown(stage: Int) -> (scale: Double, share: Double) {
+            let subject = NestieSubject.height(species: .magnolia, isPet: false, stage: stage)
+            let framing = NestieFraming(
+                size: CGSize(width: 402, height: 464), barFoot: 103, isPet: false,
+                showsChip: false, accessibility: false, subject: subject
+            )
+            let scale = Double(464 - framing.headroom - framing.footroom) / SceneSpace.height
+            return (scale, subject * scale / 464)
+        }
+        #expect(shown(stage: 0).scale > shown(stage: 5).scale)
+        #expect(shown(stage: 0).scale <= 402.0 / 250 + 0.001)
+        #expect(shown(stage: 5).share > 0.55)
+    }
+
+    @Test("A tile is full right after its care and runs down over a day, never to nothing")
+    func careLevel() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(CareLevel.level(last: now, now: now) == 1)
+        #expect(CareLevel.level(last: now.addingTimeInterval(-12 * 3600), now: now) < 0.7)
+        #expect(CareLevel.level(last: now.addingTimeInterval(-9 * 86_400), now: now) == CareLevel.low)
+        #expect(CareLevel.level(last: nil, now: now) == CareLevel.low)
+    }
+
+    @Test("A stage is celebrated once, and a companion never seen is only noted")
+    func stageSeen() {
+        #expect(StageSeen.toCelebrate("", id: "a", stage: 3) == nil)
+        let noted = StageSeen.write(2, id: "a", into: "")
+        #expect(StageSeen.toCelebrate(noted, id: "a", stage: 3) == 3)
+        #expect(StageSeen.toCelebrate(StageSeen.write(3, id: "a", into: noted), id: "a", stage: 3) == nil)
+        #expect(StageSeen.strip(count: 6) == [0, 1, 3, 4, 5])
+        #expect(StageSeen.strip(count: 7) == [0, 2, 3, 5, 6])
+    }
+
+    @Test("The shop's nearest four: what the jar pays for first, cheapest first")
+    func cosy() {
+        var house = CompanionHouse()
+        house.leaves = 100
+        let offers = [
+            CosyPick(item: .balcony, price: .leaves(300)), CosyPick(item: .scarf, price: .leaves(100)),
+            CosyPick(item: .goldPot, price: .sparkles(240)), CosyPick(item: .bow, price: .leaves(60)),
+            CosyPick(item: .terracotta, price: .leaves(80)),
+        ]
+        #expect(CosyPicks.nearest(offers, house: house).map(\.item) == [.bow, .terracotta, .scarf, .balcony])
+    }
+
+    @Test("Food comes out of the right thing")
+    func feedKit() {
+        #expect(FeedKit(family: .plant, species: .magnolia) == .can)
+        #expect(FeedKit(family: .pet, species: .kitten) == .bag)
+        #expect(FeedKit(family: .egg, species: .kitten) == .bottle)
+        #expect(FeedKit(family: .egg, species: .duckling) == .lamp)
+        #expect(FeedKit(family: .pet, species: .penguin) == .bucket)
+    }
+
+    @Test("A finger finds what is under it, front to back")
+    func playHit() {
+        var layout = SceneLayout()
+        layout.right = DecorItem.wateringCan.rawValue
+        let frame = SceneFrame(time: 0, day: 1, hour: 12, mood: 1, progress: 1, reduceMotion: false, layout: layout, southern: false)
+        let can = CGPoint(x: 180 + SceneSpace.floorOffset, y: SceneSpace.floor - 10)
+        #expect(ScenePlay.hit(can, frame: frame, width: 360, subject: 200) == .thing(.floor(.wateringCan), x: 180 + SceneSpace.floorOffset, y: SceneSpace.floor))
+        #expect(ScenePlay.hit(CGPoint(x: 180, y: 260), frame: frame, width: 360, subject: 200) == .nestie)
+        let (x, y) = ScenePainter.sunSpot(width: 360, frame: frame)
+        #expect(ScenePlay.hit(CGPoint(x: x, y: y), frame: frame, width: 360, subject: 100) == .thing(.sun, x: x, y: y))
     }
 
     @Test("A server from before the acts, names and visits still decodes")

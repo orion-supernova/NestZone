@@ -67,13 +67,23 @@ public struct MessagesView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     scenery
-                    GlassList {
+                    if place != nil {
+                        Text(L10n.msgConversations)
+                            .displayFont(.title3)
+                            .accessibilityAddTraits(.isHeader)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Metrics.screenPadding)
+                            .padding(.bottom, Metrics.stackSpacing)
+                    }
+                    // In a place the chats lie on one sheet of paper.
+                    GlassList(style: place == nil ? nil : GlassListStyle.default.with(rowGap: 0)) {
                         ForEach(Array(store.sorted.enumerated()), id: \.element.id) { index, conversation in
                             ConversationRow(
                                 title: store.state.title(for: conversation),
                                 preview: conversation.lastMessage,
                                 timestamp: conversation.lastMessageAt,
-                                members: store.state.avatarMembers(for: conversation)
+                                members: store.state.avatarMembers(for: conversation),
+                                position: PaperRowPosition(index: index, count: store.sorted.count)
                             ) { store.send(.conversationTapped(conversation)) }
                                 // Only the first screenful staggers; a row further
                                 // down waiting out its capped delay read as the list
@@ -121,7 +131,10 @@ private struct ConversationRow: View {
     let preview: String?
     let timestamp: Timestamp?
     let members: [AvatarStack.Member]
+    let position: PaperRowPosition
     let action: () -> Void
+
+    @LivePlace private var place
 
     var body: some View {
         Button(action: action) {
@@ -152,7 +165,21 @@ private struct ConversationRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
-        .glassCard(interactive: true)
+        .modifier(ConversationSurface(isPlace: place != nil, position: position))
+    }
+}
+
+private struct ConversationSurface: ViewModifier {
+    let isPlace: Bool
+    let position: PaperRowPosition
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isPlace {
+            content.paperRow(position)
+        } else {
+            content.glassCard(interactive: true)
+        }
     }
 }
 
@@ -162,6 +189,11 @@ struct ChatView: View {
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Shared(.pro) private var pro
+    /// A thread is pushed, so it has no `place`; it reads the setting itself to
+    /// stay on the table's ground, with bubbles of paper.
+    @Shared(.placesInColour) private var placesInColour
+    /// Your own sends, for the paper plane.
+    @State private var flights = 0
     @FocusState private var isComposerFocused: Bool
     /// Off until the thread's first delivery has been drawn, so opening a chat
     /// does not slide its whole history in one bubble at a time.
@@ -250,7 +282,24 @@ struct ChatView: View {
                 if !loading { isSettled = true }
             }
         }
-        .background(Backdrop(tint: theme.accent))
+        .background {
+            if placesInColour {
+                PlacePalette.plumGround.ignoresSafeArea()
+            } else {
+                Backdrop(tint: theme.accent)
+            }
+        }
+        .overlay {
+            if all.isEmpty, !store.isLoading {
+                ChatEmptyScene()
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if !reduceMotion {
+                PaperPlaneFlight(flights: flights)
+                    .padding(.trailing, Metrics.screenPadding)
+            }
+        }
         // Swipe the keyboard down; a tap anywhere in the thread does the same,
         // through `dismissEverything`.
         .scrollDismissesKeyboard(.interactively)
@@ -266,7 +315,7 @@ struct ChatView: View {
                 if store.isCounterpartBlocked {
                     BlockedComposerBar(name: store.title) { store.send(.unblockTapped) }
                 } else if pro.isPro {
-                    ChatComposer(store: store, isFocused: $isComposerFocused)
+                    ChatComposer(store: store, isFocused: $isComposerFocused) { flights += 1 }
                 } else {
                     ProReadOnlyBanner(feature: .messages)
                 }
@@ -356,6 +405,7 @@ struct ChatView: View {
             canHold: canHold,
             canReply: !state.isCounterpartBlocked,
             isPinned: pin?.messageID == message.id,
+            isPaper: placesInColour,
             isBeingEdited: store.editing == message.id,
             me: state.currentUserID,
             reactions: state.reactions(of: message),

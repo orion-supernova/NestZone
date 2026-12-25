@@ -235,12 +235,8 @@ public struct MovieNightView: View {
         VStack(spacing: Metrics.sectionSpacing) {
             Spacer(minLength: 0)
 
-            Image(systemName: "popcorn.fill")
-                .font(.system(size: 46))
-                .foregroundStyle(.accentText)
-                .frame(width: 108, height: 108)
-                .glassEffect(.regular.tint(theme.accent.opacity(0.18)), in: .circle)
-                .bounces()
+            // The deck to come, as a hand of paper posters to spread.
+            PosterFan(posters: [], cardSize: CGSize(width: 120, height: 180))
                 .appear(0)
 
             VStack(spacing: 8) {

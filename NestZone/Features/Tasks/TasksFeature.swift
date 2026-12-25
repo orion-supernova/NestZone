@@ -85,8 +85,14 @@ public struct TasksFeature: Sendable {
             }
         }
 
-        public var visible: [HouseTask] {
+        public var visible: [HouseTask] { visible(holding: [:]) }
+
+        /// `visible` with some chores drawn as they were before this phone
+        /// ticked them, so a row can stay in its slot while it leaves. A
+        /// picture only: it stands in only while the chore itself is done.
+        public func visible(holding: [TaskID: HouseTask]) -> [HouseTask] {
             tasks
+                .map { $0.isCompleted ? holding[$0.id] ?? $0 : $0 }
                 .filter { !hidden.contains($0.id) }
                 .filter { task in
                     switch filter {
@@ -109,6 +115,46 @@ public struct TasksFeature: Sendable {
                     default: return Timestamp.newestFirst(lhs.created, rhs.created)
                     }
                 }
+        }
+
+        /// One sheet of the list in a place: a heading and the chores under it.
+        public struct Sheet: Equatable, Identifiable, Sendable {
+            public enum Kind: Int, Sendable {
+                case late, today, later, finished, everything, found
+            }
+
+            public let kind: Kind
+            public let tasks: [HouseTask]
+            public var id: Kind { kind }
+        }
+
+        /// `visible`, cut into sheets. To do goes by when a chore is wanted: a
+        /// day that has gone, today, and everything else (no date included).
+        /// Done and All are one sheet each, and search results one plain one.
+        /// The order inside a sheet is `visible`'s.
+        public func sheets(
+            holding: [TaskID: HouseTask] = [:], now: Date = .now, calendar: Calendar = .current
+        ) -> [Sheet] {
+            let shown = visible(holding: holding)
+            guard !shown.isEmpty else { return [] }
+            if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return [Sheet(kind: .found, tasks: shown)]
+            }
+            switch filter {
+            case .done: return [Sheet(kind: .finished, tasks: shown)]
+            case .all: return [Sheet(kind: .everything, tasks: shown)]
+            case .open: break
+            }
+            let today = calendar.startOfDay(for: now)
+            func kind(_ task: HouseTask) -> Sheet.Kind {
+                guard let due = task.dueDate?.date else { return .later }
+                if calendar.isDate(due, inSameDayAs: now) { return .today }
+                return due < today ? .late : .later
+            }
+            let grouped = Dictionary(grouping: shown, by: kind)
+            return [Sheet.Kind.late, .today, .later].compactMap { kind in
+                grouped[kind].map { Sheet(kind: kind, tasks: $0) }
+            }
         }
 
         public func assigneeName(for task: HouseTask) -> String? {

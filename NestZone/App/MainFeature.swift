@@ -140,9 +140,15 @@ public struct MainFeature: Sendable {
             case .today: today.path.isEmpty
             case .lists: lists.path.isEmpty
             case .plans: plans.path.isEmpty
-            case .house: house.path.isEmpty
+            case .house: house.path.isEmpty && !isScanningReceipt
             case .messages: messages.path.isEmpty
             }
+        }
+
+        /// Money's scanner covers the whole screen, tab bar included.
+        private var isScanningReceipt: Bool {
+            guard case let .finance(finance)? = house.segments[id: .finance]?.screen else { return false }
+            return finance.isScanning
         }
 
         enum FirstRunStep: Equatable { case awaitingPlus, paywall, plusWelcome }
@@ -451,6 +457,11 @@ public struct MainFeature: Sendable {
                 case .capture:
                     state.presentCapture()
                     return .none
+                case let .captureKind(kind):
+                    state.presentCapture(kind: kind)
+                    return .none
+                case let .openRecipe(recipe):
+                    return open(.recipe(recipe), from: state.selectedTab, &state)
                 case let .openModule(module):
                     return open(.module(module), from: state.selectedTab, &state)
                 case .editToday:

@@ -90,10 +90,23 @@ public struct ShoppingFeature: Sendable {
 
         public init(homeID: HomeID) { self.homeID = homeID }
 
+        /// The items as the screen draws them: some as they were before this
+        /// phone ticked them, so a row can stay in its slot while it leaves. A
+        /// picture only, and only while the item itself is bought.
+        private func drawn(_ holding: [ShoppingItemID: ShoppingItem]) -> [ShoppingItem] {
+            items.map { $0.isPurchased ? holding[$0.id] ?? $0 : $0 }
+        }
+
         /// Outstanding items, grouped by category and ordered so the aisles read
         /// in a stable order rather than by whatever the dictionary yields.
         public var pendingByCategory: [(category: ShoppingItem.Category, items: [ShoppingItem])] {
-            let pending = unsourced
+            pendingByCategory(holding: [:])
+        }
+
+        public func pendingByCategory(
+            holding: [ShoppingItemID: ShoppingItem]
+        ) -> [(category: ShoppingItem.Category, items: [ShoppingItem])] {
+            let pending = unsourced(holding: holding)
             return ShoppingItem.Category.allCases.compactMap { category in
                 let matching = pending
                     .filter { $0.category == category }
@@ -115,7 +128,13 @@ public struct ShoppingFeature: Sendable {
         /// correctly after its event has been deleted — the title is
         /// denormalised onto the row for that reason.
         public var eventGroups: [(eventID: EventID, title: String, items: [ShoppingItem])] {
-            let sourced = items.filter { !$0.isPurchased && $0.eventID != nil }
+            eventGroups(holding: [:])
+        }
+
+        public func eventGroups(
+            holding: [ShoppingItemID: ShoppingItem]
+        ) -> [(eventID: EventID, title: String, items: [ShoppingItem])] {
+            let sourced = drawn(holding).filter { !$0.isPurchased && $0.eventID != nil }
             return Self.grouped(sourced) { $0.eventID }
                 .map { id, group in
                     (
@@ -143,7 +162,13 @@ public struct ShoppingFeature: Sendable {
         /// correctly after the problem has been closed and tidied away — the
         /// title is denormalised onto the row for exactly that reason.
         public var partGroups: [(issueID: IssueID, title: String, items: [ShoppingItem])] {
-            let sourced = items.filter {
+            partGroups(holding: [:])
+        }
+
+        public func partGroups(
+            holding: [ShoppingItemID: ShoppingItem]
+        ) -> [(issueID: IssueID, title: String, items: [ShoppingItem])] {
+            let sourced = drawn(holding).filter {
                 !$0.isPurchased && $0.issueID != nil && $0.eventID == nil
             }
             return Self.grouped(sourced) { $0.issueID }
@@ -168,7 +193,13 @@ public struct ShoppingFeature: Sendable {
         /// Anything already gathered under an event is skipped: a row appears
         /// under its event, or its recipe, or its aisle — never twice.
         public var mealGroups: [(recipeID: RecipeID, title: String, items: [ShoppingItem])] {
-            let sourced = items.filter {
+            mealGroups(holding: [:])
+        }
+
+        public func mealGroups(
+            holding: [ShoppingItemID: ShoppingItem]
+        ) -> [(recipeID: RecipeID, title: String, items: [ShoppingItem])] {
+            let sourced = drawn(holding).filter {
                 !$0.isPurchased && $0.recipeID != nil && $0.eventID == nil && $0.issueID == nil
             }
             let byRecipe = Self.grouped(sourced) { $0.recipeID }
@@ -187,14 +218,20 @@ public struct ShoppingFeature: Sendable {
 
         /// Everything the event and meal groups do not already cover, so an
         /// item appears in exactly one place.
-        private var unsourced: [ShoppingItem] {
-            items.filter {
+        private func unsourced(holding: [ShoppingItemID: ShoppingItem]) -> [ShoppingItem] {
+            drawn(holding).filter {
                 !$0.isPurchased && $0.recipeID == nil && $0.eventID == nil && $0.issueID == nil
             }
         }
 
         public var purchased: [ShoppingItem] {
-            items
+            purchased(holding: [:])
+        }
+
+        public func purchased(
+            holding: [ShoppingItemID: ShoppingItem]
+        ) -> [ShoppingItem] {
+            drawn(holding)
                 .filter(\.isPurchased)
                 .sorted { Timestamp.newestFirst($0.updated, $1.updated) }
         }
@@ -205,7 +242,13 @@ public struct ShoppingFeature: Sendable {
 
         /// Everything outstanding, newest first — the flat view.
         public var pendingFlat: [ShoppingItem] {
-            unsourced.sorted { Timestamp.newestFirst($0.created, $1.created) }
+            pendingFlat(holding: [:])
+        }
+
+        public func pendingFlat(
+            holding: [ShoppingItemID: ShoppingItem]
+        ) -> [ShoppingItem] {
+            unsourced(holding: holding).sorted { Timestamp.newestFirst($0.created, $1.created) }
         }
 
         public var totalCount: Int { items.count }
