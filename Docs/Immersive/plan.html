@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Immersive NestZone: the plan</title>
+<style>
+:root{--bg:#fbe9e3;--card:#fff;--ink:#2a1730;--muted:#6d5a70;--line:#2a173018;--today:#1c5747;--home:#2b4a9e;--kitchen:#c2391f;--money:#f2b632;--plum:#6b2852;--soft:#2a17300d}
+@media(prefers-color-scheme:dark){:root{--bg:#17101a;--card:#231a27;--ink:#f6edf3;--muted:#b9a6b8;--line:#ffffff1c;--soft:#ffffff10;--today:#2c7a64;--home:#4a6cc9;--kitchen:#d2553c;--plum:#94467a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:36px 16px 80px}
+h1,h2,h3{font-family:"Young Serif",ui-serif,Georgia,serif;font-weight:500;line-height:1.2;text-wrap:balance}
+h1{font-size:36px;margin:0 0 10px}h2{font-size:25px;margin:52px 0 12px}h3{font-size:18px;margin:26px 0 6px}
+p,li{max-width:70ch}.lead{font-size:18px}.muted{color:var(--muted)}
+.card{background:var(--card);border-radius:20px;padding:16px 20px;margin:14px 0}
+.scroll{overflow-x:auto;background:var(--card);border-radius:20px;padding:6px 16px;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:14.5px;min-width:560px}
+th,td{text-align:left;vertical-align:top;padding:10px 10px 10px 0;border-top:1px solid var(--line)}tr:first-child th{border-top:0;color:var(--muted);font-weight:600}
+ul,ol{padding-left:22px}li{margin:5px 0}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:5px}
+img{width:100%;height:auto;display:block;border-radius:14px}figure{margin:18px 0}figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+a{color:inherit;text-underline-offset:3px}
+.phones{display:flex;flex-wrap:wrap;gap:22px;margin:18px 0}
+.phones figure{flex:1 1 230px;max-width:270px;margin:0}
+.ph{aspect-ratio:390/844;border-radius:34px;overflow:hidden;background:var(--card);border:6px solid #2a1730;position:relative;font-size:12px;color:#2a1730;display:flex;flex-direction:column}
+.sc{background:linear-gradient(#a9d8f0,#fbe3c6);position:relative;flex:none}
+.sc svg{position:absolute;inset:0;width:100%;height:100%}
+.pill{position:absolute;background:#ffffffd9;border-radius:99px;padding:5px 11px;font-weight:600}
+.sheet{background:#fbe9e3;flex:1;padding:12px 12px 0;border-radius:18px 18px 0 0;margin-top:-14px;position:relative}
+.sheet b{font:500 15px ui-serif,Georgia,serif;display:block;margin-bottom:8px}
+.row{background:#fff;border-radius:12px;padding:9px 10px;margin:6px 0}
+.dock{position:absolute;left:10px;right:10px;bottom:48px;background:#ffffffeb;border-radius:99px;padding:6px 10px;display:flex;justify-content:space-between;box-shadow:0 2px 10px #0002}
+.tabs{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:space-around;font-size:10px;color:#6d5a70}
+.sw{display:inline-block;width:13px;height:13px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+</style>
+</head>
+<body><main>
+<h1>Immersive NestZone</h1>
+<p class="lead">Nestie gets the top half of Today, comes along to every tab, and has a room of its own you care for it in by hand. Every other place gets its own colour and a small scene made from what is really going on in the house.</p>
+<p class="muted">Written 2026-12-25 from the "two directions" prototype, three specialist studies and the app as it is. It is a plan: nothing here is built, and sizes and costs are targets until measured on a phone.</p>
+
+<div class="phones">
+<figure><div class="ph"><div class="sc" style="height:47%"><svg viewBox="0 0 390 397" preserveAspectRatio="xMidYMax slice"><path d="M0 300q100-60 200-20t190-20v140H0z" fill="#8fbf8a"/><rect y="345" width="390" height="60" fill="#d9a77c"/><path d="M165 300h60l-8 55h-44z" fill="#b9573a"/><path d="M195 300V210" stroke="#5c4033" stroke-width="8"/><circle cx="195" cy="180" r="58" fill="#4f8f5b"/><circle cx="160" cy="200" r="30" fill="#5fa36a"/><circle cx="232" cy="198" r="32" fill="#437d4e"/></svg><span class="pill" style="left:10px;bottom:24px">Magnolia, thirsty</span><span class="pill" style="right:10px;bottom:24px">Water</span></div><div class="sheet"><b>3 things need you today</b><div class="row">Take out the bins</div><div class="row">Electricity, due tomorrow</div><div class="row">Dinner: lentil soup</div></div><div class="dock"><span>🌳</span><span>Dinner 19:00</span><span>＋</span></div><div class="tabs"><span>Today</span><span>Lists</span><span>Plans</span><span>House</span><span>Messages</span></div></div><figcaption><b>Today.</b> The scene scrolls away with the page and leaves Nestie's face in the bar.</figcaption></figure>
+<figure><div class="ph"><div style="background:#2b4a9e;color:#fff;padding:34px 14px 0;height:23%;position:relative;flex:none"><span style="font:500 19px ui-serif,Georgia,serif">Tasks <span style="opacity:.8">Shopping</span></span><svg viewBox="0 0 240 70" style="width:100%;margin-top:10px"><path d="M0 12q120 26 240 0" stroke="#fff" fill="none" stroke-width="2"/><path d="M40 19h28v32H40z" fill="#f2b632"/><path d="M100 24h30v28h-30z" fill="#fbe9e3"/><path d="M160 21h26v36h-26z" fill="#e58a77"/></svg></div><div class="sheet" style="background:#e4ebfa"><div class="row">Take out the bins</div><div class="row">Water the balcony</div><div class="row">Hoover the hall</div></div><div class="dock"><span>🌳</span><span>Dinner 19:00</span><span>＋</span></div><div class="tabs"><span>Today</span><span>Lists</span><span>Plans</span><span>House</span><span>Messages</span></div></div><figcaption><b>A place.</b> One garment per chore due. Tick one and it drops off the line. Nestie is in the dock.</figcaption></figure>
+<figure><div class="ph"><div class="sc" style="height:100%"><svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice"><path d="M0 560q100-80 200-30t190-30v344H0z" fill="#8fbf8a"/><rect y="640" width="390" height="204" fill="#d9a77c"/><path d="M130 560h130l-18 110h-94z" fill="#b9573a"/><path d="M195 560V380" stroke="#5c4033" stroke-width="15"/><circle cx="195" cy="310" r="112" fill="#4f8f5b"/><circle cx="125" cy="355" r="58" fill="#5fa36a"/><circle cx="268" cy="350" r="62" fill="#437d4e"/></svg><span class="pill" style="left:12px;top:26px">✕</span><span class="pill" style="right:12px;top:26px">Jar 240</span><span class="pill" style="left:50%;transform:translateX(-50%);bottom:86px;white-space:nowrap">Hold to pour</span><span class="pill" style="left:12px;right:12px;bottom:26px;text-align:center">Water · Light · Say hello</span></div></div><figcaption><b>The Visit.</b> Tap Nestie anywhere and its room fills the screen.</figcaption></figure>
+</div>
+<p class="muted">Layout sketches only. The real scene is the painted Nestie the app already has.</p>
+
+<h2>What you asked for, and how it works on iOS</h2>
+<div class="scroll"><table>
+<tr><th>In the prototype</th><th>What we build</th><th>Why</th></tr>
+<tr><td>Seven items in the bar, Nestie raised in the middle</td><td>The five tabs stay. Nestie and Add sit in the dock above them, on every tab</td><td>iOS shows five tabs at most, and a tab can't hold a live picture. A home-made bar would lose Liquid Glass, badges, minimising and VoiceOver support</td></tr>
+<tr><td>Nestie always there, about half the screen</td><td>47% of Today, 28% when something is urgent, a face in the bar after scrolling, a portrait in the dock elsewhere, full screen in the Visit</td><td>Half a screen on Tasks or Shopping would bury the list people came for</td></tr>
+<tr><td>Pour, move the sun, stroke, play</td><td>All of them, by hand, with a one-tap version of each</td><td>Dragging the sun moves a beam of light, not the whole scene's light: relighting would redraw the tree on every frame</td></tr>
+<tr><td>Need bars that run down, points per action</td><td>Three wishes that ease to half and rest there</td><td>Bars that empty make people feel guilty. Copying the points would finish a companion in 3 days instead of 14</td></tr>
+<tr><td>A colour world and scene per place</td><td>Yes, all ten places, with real data in the scene</td><td>Gently moving, and paused whenever it is not on screen</td></tr>
+<tr><td>Everything in cut paper</td><td>Paper for edges, colours and objects. Nestie, pets and decorations stay painted</td><td>People have earned and bought that art</td></tr>
+<tr><td>A butterfly that gives 10 Leaves</td><td>Visitors on a schedule, the same for the whole house, no coins</td><td>Coins for opening the app turn it into a slot machine</td></tr>
+</table></div>
+
+<figure><img src="reference/paper-places.png" alt="The prototype's coloured places"><figcaption>The prototype's places (local file, not in the repository).</figcaption></figure>
+<figure><img src="reference/paper-nestie.png" alt="The prototype's Nestie screens"><figcaption>The prototype's Nestie screens.</figcaption></figure>
+
+<h2>Where the three studies disagreed</h2>
+<div class="scroll"><table>
+<tr><th>Question</th><th>Settled as</th></tr>
+<tr><td>Nestie in the dock: always, or only when the dock is empty?</td><td><b>Always.</b> Tapping it opens the Visit. The live thing and + keep their places</td></tr>
+<tr><td>One colour per tab, or per place?</td><td><b>Per place.</b> If recolouring behind the segment switch makes switching slower than the budget, fall back to one per tab</td></tr>
+<tr><td>Does the Visit zoom open and drag closed?</td><td><b>No.</b> A full-screen cover with an X. Stroking a cat is a drag, and must never close the room</td></tr>
+<tr><td>Letting go early</td><td>Once water is flowing, letting go counts as a little sip. A scroll, a call or a tap that never poured sends nothing</td></tr>
+<tr><td>Parallax on Today</td><td>Plain scrolling first, with a stretch when pulled down. Parallax is added only if the frame budget has room</td></tr>
+<tr><td>A separate Classic look</td><td>No third layout. <b>Nestie: Big, Small, Off</b> and <b>Places in colour: on, off</b>, per phone. Off and off is today's plain app</td></tr>
+<tr><td>Theme colours against place colours</td><td>The theme colours what you touch, the place colours where you are. Accent never sits on a place's field: it fails contrast</td></tr>
+</table></div>
+
+<h2>The places</h2>
+<div class="scroll"><table>
+<tr><th>Place</th><th>Scene, from data already on the screen</th><th>When you finish something</th></tr>
+<tr><td><i class="sw" style="background:var(--home)"></i>Tasks</td><td>Washing line, one garment per chore due</td><td>It drops off the line</td></tr>
+<tr><td><i class="sw" style="background:var(--kitchen)"></i>Shopping</td><td>A bowl that fills as things are bought</td><td>Fruit lands in it</td></tr>
+<tr><td><i class="sw" style="background:var(--today)"></i>Calendar</td><td>Today's sky, with a flag at each event</td><td>The sun moves on</td></tr>
+<tr><td><i class="sw" style="background:var(--kitchen)"></i>Meals</td><td>A laid table with tonight's dish</td><td>The plate arrives</td></tr>
+<tr><td><i class="sw" style="background:var(--plum)"></i>Movies</td><td>A lamp, lit while a round is open</td><td>The lamp dims on a match</td></tr>
+<tr><td><i class="sw" style="background:var(--money)"></i>Money</td><td>One envelope per bill due this week</td><td>Stamped Paid. No bounce, no confetti</td></tr>
+<tr><td><i class="sw" style="background:var(--home)"></i>Problems</td><td>House windows, lit where something is open</td><td>The window goes calm</td></tr>
+<tr><td><i class="sw" style="background:var(--home)"></i>Notes</td><td>Corkboard with the pinned notes</td><td></td></tr>
+<tr><td><i class="sw" style="background:var(--plum)"></i>Messages</td><td>One steaming mug per unread chat. Nothing inside a thread</td><td></td></tr>
+</table></div>
+<p>When a housemate does something while Today is open, a paper bird brings it in: "Maya finished: Take out the bins". Every phone already receives who did what, so this needs no server change.</p>
+
+<h2>The order of work</h2>
+<p>Each step is its own commit and stays behind a build flag until you say go. A step that misses its frame budget gets one fix round, then is made cheaper. Nothing is stacked on a step that stutters.</p>
+
+<h3>Step 0. Measure and prove</h3>
+<ul>
+<li>Baselines on the iPhone: frames, memory and battery on Today. There are none for memory or battery today.</li>
+<li>Pause Nestie whenever Today is not in front. From reading the code, nothing stops it on another tab or behind Settings. Worth shipping alone.</li>
+<li>Prove on the phone: the scene at 400 pt, the header under the bar, stroking against scrolling.</li>
+<li>One art sheet: six companions on four place headers, day and night. Every backdrop needs more sky and more wall for the bigger window.</li>
+</ul>
+<h3>Step 1. Today and the Visit</h3>
+<ul>
+<li>Move the companion's sheets and ceremonies off the card first, with nothing changing on screen.</li>
+<li>Today: Big, Small and Off, the wave edge, the list on its sheet, the face in the bar.</li>
+<li>Nestie in the dock and the Visit, with Decorate, Album, Holidays and the jar inside.</li>
+<li>Hold to pour, feed or warm, and stroking for every companion. All of it sends the care the server already knows.</li>
+<li>Housemates arriving live, and "While you were out" once on opening.</li>
+</ul>
+<h3>Step 2. The ten places</h3>
+<ul>
+<li>Colour, edge, headings, solid cards and a still scene on all ten together. One plain tab would break the spell.</li>
+<li>Tasks and Shopping get live scenes and reactions first, then the other eight.</li>
+</ul>
+<p><b>This is the first release: steps 0 to 2, as 2.3.0.</b> 2.2.0 stays small, with documents and the smoother Nestie.</p>
+<h3>Step 3. Living Nestie</h3>
+<ul>
+<li>Server first: an optional <code>act</code> on <code>companion:care</code> and three optional fields. Versions 1.12 to 2.1 keep working.</li>
+<li>Three acts for each family of plants and pets, "Raised by the house", a name for each companion.</li>
+<li>Fewer pushes: the daily "watered Nestie" one goes out only when it woke Nestie up.</li>
+</ul>
+<h3>Step 4. Depth</h3>
+<ul><li>Visitors, sound, the dollhouse as Problems' Rooms, the album as a garden.</li></ul>
+
+<h2>Growth stays fair</h2>
+<p>Median days to raise a companion, from 2,000 simulated runs of made-up households:</p>
+<div class="scroll"><table>
+<tr><th>House</th><th>Today</th><th>With this plan</th><th>Prototype's points</th></tr>
+<tr><td>Quiet couple</td><td>34</td><td>28</td><td>10</td></tr>
+<tr><td>Normal couple</td><td>14</td><td>14</td><td>3</td></tr>
+<tr><td>Four flatmates</td><td>15</td><td>14</td><td>3</td></tr>
+<tr><td>Very active family</td><td>12</td><td>12</td><td>2</td></tr>
+</table></div>
+<p class="muted">"With this plan" assumes a third of today's missed care days start to happen. The rules themselves do not change.</p>
+
+<h2>Done means</h2>
+<ul>
+<li>On an iPhone 16e with four things due, Nestie fills about half of Today and three full rows still show without scrolling.</li>
+<li>No late frames on the phone while Today scrolls, and none over 33 ms.</li>
+<li>Nestie draws nothing at all while it is not on screen.</li>
+<li>Three minutes on Today costs at most 10% more battery than now, and at most 40 MB more memory.</li>
+<li>Segment switches: 90 ms at most the first time, 55 ms warm.</li>
+<li>With the titles covered, somebody can tell Tasks, Shopping, Money and Messages apart.</li>
+<li>Stroking a pet for ten seconds, in any direction, never closes the room.</li>
+<li>Two phones: tick a chore on one, and the other shows who did it within seconds, without buzzing.</li>
+<li>Everything works with VoiceOver, Reduce Motion and the largest text, in English, Turkish and Swedish, light and dark.</li>
+</ul>
+
+<h2>Decided</h2>
+<p><b>The owner said yes to all five on 2026-12-25</b>, and asked for more: scenery that keeps moving (laundry swaying on the line, steam from the pots), and extras that make it feel alive. So place scenes are gently alive, not still. That replaces "nothing new runs continuously on a screen at rest" for these scenes only: they move by cheap transforms, stop when off screen, covered or in Low Power Mode, and hold still under Reduce Motion.</p>
+<div class="card"><ol>
+<li><b>Painted Nestie in a paper house?</b> Yes, so nobody loses art they own.</li>
+<li><b>Place colours replace the theme wash, and list cards turn solid instead of glass?</b> Yes, with the switch to go back. It changes two rules in CLAUDE.md.</li>
+<li><b>Big Nestie for everyone, people who update included?</b> Yes. Small and Off are in Customize.</li>
+<li><b>Young Serif for headings only?</b> Yes. It is free and has every Turkish and Swedish letter.</li>
+<li><b>Growth stays the same: no extra for a perfect pour, visitors or bills?</b> Yes.</li>
+</ol></div>
+
+<h2>What could go wrong</h2>
+<ul>
+<li><b>Stutter or battery drain</b> from a scene almost twice the size. Step 0 exists for this. The cuts, in order: height to 38%, then 20 frames a second at rest, then a still header with the live scene only in the Visit.</li>
+<li><b>Art made for a card looks wrong in a tall window.</b> Checked on art sheets before any screen is built.</li>
+<li><b>Today gets worse at its job.</b> The rule is at least two full rows and the sentence above the dock, and the scene gives way.</li>
+<li><b>Sheets shown twice or not at all</b> when the card's presentations move. That move is its own commit, checked with every demo flow.</li>
+<li><b>Store screenshots</b> have to be retaken in all three languages.</li>
+</ul>
+
+<h2>The details</h2>
+<ul>
+<li><a href="experience.md">Experience</a>: every place, state, gesture and line of copy in English and Turkish.</li>
+<li><a href="architecture.md">iOS architecture</a>: files, APIs, budgets and the order of commits.</li>
+<li><a href="care-loop.md">Care loop and server</a>: acts per family, fields, visitors, pushes and tests.</li>
+</ul>
+<p class="muted">Where one of them differs from this page, this page wins.</p>
+</main></body></html>

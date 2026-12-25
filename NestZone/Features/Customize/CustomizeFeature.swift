@@ -18,16 +18,22 @@ public struct CustomizeFeature: Sendable {
         public var homeID: HomeID?
         /// The dock's setting, held here until Done like the layout.
         public var dock = DockSetting()
+        /// How big Nestie is on Today, held until Done.
+        public var nestie = NestieSize.big
 
         @Shared(.todayLayoutRaw) var layoutRaw: String
         @Shared(.dockSettings) var dockSettings: DockSettings
         @Shared(.pro) var pro: ProStatus
+        @Shared(.nestieSizes) var nestieSizes: NestieSizes
 
         public init(homeID: HomeID? = nil) {
             self.layout = .default
             self.homeID = homeID
             self.layout = TodayLayout(raw: layoutRaw)
-            if let homeID { self.dock = dockSettings[homeID] }
+            if let homeID {
+                self.dock = dockSettings[homeID]
+                self.nestie = nestieSizes[homeID]
+            }
         }
     }
 
@@ -36,6 +42,9 @@ public struct CustomizeFeature: Sendable {
         case sectionsMoved(from: IndexSet, to: Int)
         case dockModePicked(DockMode)
         case dockThingPicked(DockThing)
+        case nestieSizePicked(NestieSize)
+        /// With Nestie off Today, the way to her from here.
+        case visitTapped
         case resetTapped
         case doneTapped
         case cancelTapped
@@ -43,6 +52,7 @@ public struct CustomizeFeature: Sendable {
 
         public enum Delegate: Equatable {
             case finished
+            case visitNestie
         }
     }
 
@@ -67,7 +77,15 @@ public struct CustomizeFeature: Sendable {
                 state.dock.thing = thing
                 return .none
 
+            case let .nestieSizePicked(size):
+                state.nestie = size
+                return .none
+
+            case .visitTapped:
+                return .send(.delegate(.visitNestie))
+
             case .resetTapped:
+                state.nestie = .big
                 state.layout = .default
                 state.dock = DockSetting()
                 return .none
@@ -78,6 +96,7 @@ public struct CustomizeFeature: Sendable {
                 state.$layoutRaw.withLock { [raw = state.layout.raw] in $0 = raw }
                 if let homeID = state.homeID {
                     state.$dockSettings.withLock { [dock = state.dock] in $0[homeID] = dock }
+                    state.$nestieSizes.withLock { [size = state.nestie] in $0[homeID] = size }
                 }
                 return .send(.delegate(.finished))
 

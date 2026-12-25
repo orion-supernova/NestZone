@@ -58,7 +58,9 @@ struct NestieBench: View {
                 Text(verbatim: "Tuesday evening")
                     .font(.system(.title2, design: .rounded, weight: .bold))
                 filler
-                CompanionCard(store: store)
+                NestieStage(store: store, safeTop: 0, headroom: 0)
+                    .frame(height: 397)
+                    .padding(.horizontal, -Metrics.screenPadding)
                     .environment(\.isScrolling, isScrolling)
                 filler
                 filler
@@ -69,6 +71,10 @@ struct NestieBench: View {
         .onScrollPhaseChange { _, phase in isScrolling = phase.isScrolling }
         .scrollPosition($position)
         .background(Backdrop(tint: .indigo))
+        .modifier(CompanionPresentations(store: store, isTop: !store.isRoomOpen, runsTasks: true))
+        .fullScreenCover(isPresented: Binding(
+            get: { store.isRoomOpen }, set: { if !$0 { store.send(.roomClosed) } }
+        )) { NestieRoom(store: store) }
         .task { await store.send(.task).finish() }
         .task { await flick() }
         .task { await Bench.run(store: store, server: server) }

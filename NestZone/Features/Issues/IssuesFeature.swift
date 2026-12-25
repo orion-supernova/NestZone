@@ -371,6 +371,9 @@ public struct IssuesFeature: Sendable {
         /// One tap up the ladder, from a row's context menu.
         case advanceTapped(IssueID)
         case statusFailed(IssueID, IssueStatus, AppError)
+        /// "I'll handle it" on a problem nobody has taken.
+        case claimTapped(IssueID)
+        case claimFailed(IssueID, AppError)
 
         case deleteTapped(IssueID)
         case undoDeleteTapped
@@ -690,6 +693,22 @@ public struct IssuesFeature: Sendable {
                 state.issues[id: id]?.status = previous
                 return .send(.writeFailed(error))
 
+            // MARK: Taking one on
+
+            case let .claimTapped(id):
+                guard let me = state.currentUserID, let issue = state.issues[id: id],
+                      issue.isOpen, issue.assignedTo == nil else { return .none }
+                state.issues[id: id]?.assignedTo = me
+                return .run { _ in
+                    try await issuesClient.assign(id, me)
+                } catch: { error, send in
+                    await send(.claimFailed(id, AppError(error)))
+                }
+
+            case let .claimFailed(id, error):
+                state.issues[id: id]?.assignedTo = nil
+                return .send(.writeFailed(error))
+
             // MARK: Deleting
 
             case let .deleteTapped(id):
@@ -822,7 +841,7 @@ extension IssuesFeature {
     /// Plus is asked to upgrade for.
     static func writes(_ action: Action) -> Bool {
         switch action {
-        case .addTapped, .reportInRoomTapped, .meTooTapped, .advanceTapped: true
+        case .addTapped, .reportInRoomTapped, .meTooTapped, .advanceTapped, .claimTapped: true
         default: false
         }
     }

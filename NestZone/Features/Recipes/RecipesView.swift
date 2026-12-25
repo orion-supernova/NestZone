@@ -6,6 +6,12 @@ public struct RecipesView: View {
 
     @Environment(\.theme) private var theme
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @LivePlace private var place
+    /// The card with its delete button out, one at a time.
+    @State private var revealedID: RecipeID?
+    /// The first shelf arrives sheet by sheet; one switched to, all at once.
+    @State private var hasSwitched = false
 
     public init(store: StoreOf<RecipesFeature>) {
         self.store = store
@@ -24,7 +30,9 @@ public struct RecipesView: View {
             ) { MealPrepView(store: $0) }
             .hostedSheet(item: $store.servingsEdit) { _ in DayServingsSheet(store: store) }
             .alert($store.scope(state: \.alert, action: \.alert))
-            .animation(Motion.spring, value: store.visible)
+            // The paper shelf moves its own sheets (`paperResults`); sprung from
+            // here, changing shelf slid every sheet to the other shelf's place.
+            .animation(place == nil ? Motion.spring : nil, value: store.visible)
     }
 
     // Split in two so the compiler can type-check the chain.
@@ -46,7 +54,7 @@ public struct RecipesView: View {
                             Label { Text(L10n.recipesAddFindOnWeb) } icon: { Image(systemName: "globe") }
                         }
                     } label: {
-                        Image(systemName: "plus")
+                        Image(systemName: "plus").barAddInk()
                     }
                     .accessibilityLabel(Text(L10n.commonAdd))
                 }
@@ -79,7 +87,97 @@ public struct RecipesView: View {
     ///
     /// The cost is the `GlassEffectContainer`: it cannot span List cells, so
     /// the cards no longer reach for one another. Glass rows, separate shapes.
+    @ViewBuilder
     private var content: some View {
+        if place == nil {
+            list
+        } else {
+            paper
+        }
+    }
+
+    /// In a place the shelf is sheets of paper two to a row, which a `List`
+    /// cannot lay out; the swipe is `SwipeToDelete`, as on the other stacks.
+    private var paper: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
+                MealsSceneryRow(store: store)
+                    .padding(.bottom, -Metrics.sectionSpacing + 8)
+
+                TonightHero(
+                    plan: store.tonight,
+                    onOpen: { store.send(.tonightTapped) },
+                    onCook: { store.send(.tonightCookTapped) },
+                    onShop: { store.send(.tonightShopTapped) },
+                    onChange: { store.send(.changeTonightTapped) },
+                    onEvent: { store.send(.tonightEventTapped) }
+                )
+                .padding(.horizontal, Metrics.screenPadding)
+                .animation(Motion.spring, value: store.tonight)
+                .accessibilityIdentifier("MealsTonight")
+
+                weekStrip
+                    .padding(.horizontal, Metrics.screenPadding)
+
+                VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
+                    filterBar
+                    paperResults
+                }
+            }
+            .padding(.bottom, Metrics.scrollBottomInset)
+        }
+    }
+
+    @ViewBuilder
+    private var paperResults: some View {
+        if store.isWaiting {
+            SkeletonList(rows: 4, height: 190)
+                .padding(.horizontal, Metrics.screenPadding)
+        } else if store.visible.isEmpty {
+            emptyState
+        } else {
+            let columns = typeSize.isAccessibilitySize ? 1 : 2
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: columns),
+                spacing: 12
+            ) {
+                ForEach(Array(store.visible.enumerated()), id: \.element.id) { index, recipe in
+                    card(recipe, index: index)
+                        .appearInPlace(index < 8 && !hasSwitched ? index : 0)
+                }
+            }
+            .animation(Motion.travel, value: store.visible)
+            .padding(.horizontal, Metrics.screenPadding)
+            // Ours and Explore are two shelves, not one that is reordered.
+            .id(store.tab)
+            .transition(.identity)
+        }
+    }
+
+    @ViewBuilder
+    private func card(_ recipe: Recipe, index: Int) -> some View {
+        // Sheets take their colour by row and side, so no two neighbours match.
+        let tone = index + index / 2
+        let sheet = RecipeSheetCard(recipe: recipe, index: tone, showsOrigin: store.tab == .mine) {
+            store.send(.recipeTapped(recipe))
+        }
+        // Only the home's own shelf: an Explore recipe is bundled with the app
+        // and there is nothing to delete.
+        if store.tab == .mine {
+            SwipeToDelete(
+                cornerRadius: Metrics.cardRadius,
+                isRevealed: Binding(
+                    get: { revealedID == recipe.id },
+                    set: { revealedID = $0 ? recipe.id : nil }
+                ),
+                onDelete: { store.send(.deleteTapped(recipe.id)) }
+            ) { sheet }
+        } else {
+            sheet
+        }
+    }
+
+    private var list: some View {
         List {
             tonightCard
                 .glassListRow(insets: .init(
@@ -231,7 +329,10 @@ public struct RecipesView: View {
                     selected: store.tab,
                     title: { $0 == .mine ? L10n.recipesTabCookbook : L10n.recipesTabExplore },
                     inset: 0
-                ) { store.tab = $0 }
+                ) {
+                    hasSwitched = true
+                    store.tab = $0
+                }
                 .frame(width: 270)
 
                 if store.tab == .mine {
@@ -273,6 +374,31 @@ extension RecipesFeature.State.OriginFilter {
         case .saved: L10n.recipesFilterSaved
         case .imported: L10n.recipesFilterImported
         }
+    }
+}
+
+/// The hob and the table, saying what tonight is.
+private struct MealsSceneryRow: View {
+    let store: StoreOf<RecipesFeature>
+    @LivePlace private var place
+
+    var body: some View {
+        // Nothing at all in the plain look, not an empty row.
+        if place != nil {
+            PlaceScenery(SupperScenery.self, model: model)
+                .padding(.bottom, Metrics.stackSpacing)
+        }
+    }
+
+    private var model: SupperScenery.Model {
+        guard let plan = store.tonight else { return SupperScenery.Model() }
+        let dinner: SupperScenery.Model.Dinner = switch plan.kind {
+        case .cook: .cook
+        case .order: .order
+        case .out: .out
+        }
+        let dish = plan.recipe?.id.rawValue ?? plan.title ?? ""
+        return SupperScenery.Model(dinner: dinner, seed: HomePaper.seed(dish))
     }
 }
 

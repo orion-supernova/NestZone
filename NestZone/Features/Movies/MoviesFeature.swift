@@ -10,6 +10,23 @@ public struct MoviesFeature: Sendable {
         public var homeID: HomeID
         public var lists: IdentifiedArrayOf<MovieList> = []
         public var isLoading = true
+        /// The movie night under way, if any: the lamp, the mugs and the popcorn
+        /// at the top. `NowFeature` holds the subscription; this is handed down.
+        public var round: Poll?
+        /// The open round's films and answers, for the card that leads to it.
+        public var roundDetail: PollDetail?
+        /// Films this person has still to answer in the open round.
+        public var filmsLeft = 0
+        /// People who have been through the whole deck.
+        public var finishedCount = 0
+        /// The posters of the round's films still to answer, for the fan.
+        public var roundPosters: [URL] = []
+        /// Two posters for each watchlist and how many films it holds, built
+        /// when the films change so no list is filtered in a `body`.
+        public var covers: [MovieListID: [URL]] = [:]
+        public var counts: [MovieListID: Int] = [:]
+        /// The newest posters on any list, for the fan when no round is open.
+        public var latestPosters: [URL] = []
         /// The system search in the bar: matches a watchlist's name.
         public var searchText = ""
         @Presents public var destination: Destination.State?
@@ -49,6 +66,10 @@ public struct MoviesFeature: Sendable {
         case task
         case binding(BindingAction<State>)
         case listsUpdated([MovieList])
+        case storedUpdated([StoredMovie])
+        /// Follows the open round while this screen is on show.
+        case watchRound
+        case roundDetailUpdated(PollDetail)
         case loadFailed(AppError)
         case listTapped(MovieList)
         case createListTapped
@@ -70,9 +91,10 @@ public struct MoviesFeature: Sendable {
         }
     }
 
-    private enum CancelID { case lists }
+    private enum CancelID { case lists, stored, round }
 
     @Dependency(\.movies) var movies
+    @Dependency(\.polls) var polls
     @Dependency(\.paywall) var paywall
     /// Your own lists are Plus; the presets and what is already in a custom
     /// list stay free.
@@ -85,14 +107,71 @@ public struct MoviesFeature: Sendable {
         Reduce { state, action in
             switch action {
             case .task:
-                return .run { [homeID = state.homeID] send in
-                    for try await lists in movies.lists(homeID) {
-                        await send(.listsUpdated(lists))
+                return .merge(
+                    .run { [homeID = state.homeID] send in
+                        for try await lists in movies.lists(homeID) {
+                            await send(.listsUpdated(lists))
+                        }
+                    } catch: { error, send in
+                        await send(.loadFailed(AppError(error)))
                     }
-                } catch: { error, send in
-                    await send(.loadFailed(AppError(error)))
+                    .cancellable(id: CancelID.lists, cancelInFlight: true),
+
+                    // The posters on the watchlists' covers. Without them the
+                    // covers are drawn ones, so a failure says nothing.
+                    .run { [homeID = state.homeID] send in
+                        for try await stored in movies.allMovies(homeID) {
+                            await send(.storedUpdated(stored))
+                        }
+                    } catch: { _, _ in }
+                        .cancellable(id: CancelID.stored, cancelInFlight: true)
+                )
+
+            case let .storedUpdated(stored):
+                var covers: [MovieListID: [URL]] = [:]
+                var counts: [MovieListID: Int] = [:]
+                var latest: [URL] = []
+                for film in stored.sorted(by: { Timestamp.newestFirst($0.created, $1.created) }) {
+                    let url = film.posterURL(width: .w342)
+                    if let url, latest.count < 3 { latest.append(url) }
+                    guard let list = film.listID else { continue }
+                    counts[list, default: 0] += 1
+                    if let url, covers[list, default: []].count < 2 { covers[list, default: []].append(url) }
                 }
-                .cancellable(id: CancelID.lists, cancelInFlight: true)
+                state.covers = covers
+                state.counts = counts
+                state.latestPosters = latest
+                return .none
+
+            case .watchRound:
+                guard let round = state.round, round.isOpen else {
+                    state.roundDetail = nil
+                    state.filmsLeft = 0
+                    state.finishedCount = 0
+                    state.roundPosters = []
+                    return .cancel(id: CancelID.round)
+                }
+                return .run { send in
+                    for try await detail in polls.detail(round.id) {
+                        await send(.roundDetailUpdated(detail))
+                    }
+                } catch: { _, _ in
+                    // The card simply says less.
+                }
+                .cancellable(id: CancelID.round, cancelInFlight: true)
+
+            case let .roundDetailUpdated(detail):
+                let answered = Set(detail.myVotes.map(\.targetExternalID))
+                let left = detail.items
+                    .filter { !answered.contains($0.externalID) }
+                    .sorted { ($0.order ?? 0) < ($1.order ?? 0) }
+                state.roundDetail = detail
+                state.filmsLeft = left.count
+                state.finishedCount = detail.finishedVoterCount
+                state.roundPosters = left.prefix(3).compactMap {
+                    TMDbImageWidth.url(for: $0.thumbnailURL, width: .w342)
+                }
+                return .none
 
             case let .listsUpdated(lists):
                 let wasLoading = state.isLoading

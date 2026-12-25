@@ -16,6 +16,7 @@ public struct CalendarView: View {
     /// they are done.
     @Shared(.calendarSyncActive) private var syncActive
     @Shared(.pro) private var pro: ProStatus
+    @LivePlace private var place
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var daySelection
@@ -34,6 +35,10 @@ public struct CalendarView: View {
     /// (a link opening an event, a month step that also moves the day) is silent.
     @State private var scrubs = 0
     @State private var dayTaps = 0
+    /// Which way the last month step went, for the page turn.
+    @State private var turnsForward = true
+    /// Your own "going"s, each worth a little confetti.
+    @State private var yeses = 0
 
     public init(store: StoreOf<CalendarFeature>) {
         self.store = store
@@ -42,6 +47,13 @@ public struct CalendarView: View {
     public var body: some View {
         ScrollView {
             LazyVStack(spacing: Metrics.sectionSpacing) {
+                // Asked here, not inside: an empty piece would still be spaced.
+                if place != nil {
+                    Staged(1) {
+                        CalendarSceneryStrip(store: store)
+                            .padding(.bottom, 12 - Metrics.sectionSpacing)
+                    }
+                }
                 if store.state.showsShareNudge { shareNudge }
                 Staged(1) {
                     monthScrubber
@@ -57,7 +69,8 @@ public struct CalendarView: View {
                     upgrade: { store.send(.pollComposeTapped) }
                 )
 
-                billsDue
+                // On paper the month comes first and what it costs after it.
+                if place == nil { billsDue }
 
                 // Overlaid rather than stacked. In the lazy stack the face on its
                 // way out and the one on its way in sat one above the other for
@@ -97,6 +110,7 @@ public struct CalendarView: View {
                         .transition(.opacity.combined(with: .offset(y: 10)))
                     }
                 }
+                if place != nil { billsDue }
             }
             .padding(.bottom, Metrics.scrollBottomInset)
             .animation(Motion.spring, value: store.mode)
@@ -221,7 +235,7 @@ public struct CalendarView: View {
                 plusTool(L10n.calendarPlusAway, "airplane") { store.send(.awayTapped) }
             }
         } label: {
-            Image(systemName: "plus")
+            Image(systemName: "plus").barAddInk()
         }
         .accessibilityLabel(Text(L10n.calendarAddEvent))
     }
@@ -277,7 +291,7 @@ public struct CalendarView: View {
             } label: {
                 VStack(spacing: 1) {
                     Text(store.month.date, format: .startOfLine(.dateTime.month(.wide).year()))
-                        .font(.headline)
+                        .modifier(PaperHeading(style: .title2, plain: .headline, isPaper: place != nil))
                         .contentTransition(.numericText())
                     if !store.month.isCurrent {
                         Text(L10n.calendarJumpToToday)
@@ -295,7 +309,7 @@ public struct CalendarView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 8)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .modifier(ScrubberSurface(isPaper: place != nil))
         .padding(.horizontal, Metrics.screenPadding)
         .animation(Motion.spring, value: store.month)
         .sensoryFeedback(.selection, trigger: scrubs)
@@ -308,6 +322,7 @@ public struct CalendarView: View {
     ) -> some View {
         Button {
             scrubs += 1
+            turnsForward = step > 0
             store.send(.monthStepped(by: step))
         } label: {
             Image(systemName: symbol)
@@ -516,15 +531,20 @@ public struct CalendarView: View {
                 GlassCard(padding: 12) {
                     VStack(spacing: 6) {
                         weekdayHeadings
-                        grid
+                        ZStack {
+                            grid
+                                // A new page for each month, in a place only:
+                                // the plain look cross-fades the cells.
+                                .id(place == nil ? Date.distantPast : store.month.date)
+                                .transition(PageTurn(isForward: turnsForward, isStill: reduceMotion))
+                        }
+                        .animation(Motion.spring, value: store.month)
                     }
                 }
                 .padding(.horizontal, Metrics.screenPadding)
                 // A horizontal drag anywhere on the grid changes the month, which is
-                // the gesture everybody tries first. Simultaneous rather than
-                // exclusive, so a vertical scroll that starts on the grid still
-                // reaches the scroll view.
-                .simultaneousGesture(monthSwipe)
+                // the gesture everybody tries first.
+                .gesture(monthSwipe)
             }
 
             Staged(3, fades: false) {
@@ -580,15 +600,13 @@ public struct CalendarView: View {
         .transition(.opacity)
     }
 
-    private var monthSwipe: some Gesture {
-        DragGesture(minimumDistance: 24)
-            .onEnded { value in
-                let horizontal = value.translation.width
-                guard abs(horizontal) > abs(value.translation.height) * 1.5,
-                      abs(horizontal) > 50 else { return }
-                scrubs += 1
-                store.send(.monthStepped(by: horizontal < 0 ? 1 : -1))
-            }
+    private var monthSwipe: SidewaysPan {
+        SidewaysPan(onEnded: { value in
+            guard let horizontal = value?.translation.width, abs(horizontal) > 50 else { return }
+            scrubs += 1
+            turnsForward = horizontal < 0
+            store.send(.monthStepped(by: horizontal < 0 ? 1 : -1))
+        })
     }
 
     /// What is on the selected day, under the grid.
@@ -598,9 +616,19 @@ public struct CalendarView: View {
         return VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(dayHeading(store.selectedDay))
-                        .font(.title3.weight(.semibold))
-                        .contentTransition(.numericText())
+                    HStack(spacing: 6) {
+                        if place != nil {
+                            Image(systemName: "leaf.fill")
+                                .font(.footnote)
+                                .foregroundStyle(Palette.leaf)
+                                .rotationEffect(.degrees(reduceMotion ? 0 : Double(dayTaps) * 72))
+                                .animation(Motion.pop, value: dayTaps)
+                                .accessibilityHidden(true)
+                        }
+                        Text(dayHeading(store.selectedDay))
+                            .modifier(PaperHeading(style: .title3, plain: .title3.weight(.semibold), isPaper: place != nil))
+                            .contentTransition(.numericText())
+                    }
                     if !items.isEmpty {
                         Text(L10n.calendarEventCount(items.count))
                             .font(.caption)
@@ -712,6 +740,7 @@ public struct CalendarView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)
         .glassCard(cornerRadius: Metrics.tightRadius)
+        .paperTone(.mint)
         .transition(.opacity.combined(with: .scale(scale: 0.97)))
     }
 
@@ -759,7 +788,7 @@ public struct CalendarView: View {
                         // A bar rather than dots: at week resolution the useful
                         // signal is "how much", not "what kind".
                         Capsule()
-                            .fill(isSelected ? Color.white.opacity(0.8) : theme.accent.opacity(0.6))
+                            .fill(isSelected ? theme.onAccent.opacity(0.8) : theme.accent.opacity(0.6))
                             .frame(width: 14, height: 3)
                             .opacity(count > 0 ? 1 : 0)
                     }
@@ -826,7 +855,7 @@ public struct CalendarView: View {
                     VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(dayHeading(section.day))
-                                .font(.subheadline.weight(.semibold))
+                                .modifier(PaperHeading(style: .headline, plain: .subheadline.weight(.semibold), isPaper: place != nil))
                             Text(section.day.date(), format: .dateTime.weekday(.wide))
                                 .font(.caption)
                                 .foregroundStyle(.secondaryText)
@@ -905,6 +934,13 @@ public struct CalendarView: View {
         }
         .buttonStyle(.plain)
         .glassCard(tinted: occurrence.kind.tint.opacity(0.18))
+        // Waiting for your answer, it is the yellow sheet.
+        .paperTone(occurrence.rsvp(of: store.currentUserID) == nil ? .sun : .sky)
+        .overlay {
+            ConfettiBurst(trigger: yeses)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .padding(.horizontal, Metrics.screenPadding)
     }
 
@@ -925,7 +961,10 @@ public struct CalendarView: View {
                     // acknowledge.
                     let now = store.state.occurrences[id: occurrence.id]?
                         .rsvp(of: store.currentUserID)
-                    if now != mine { rsvpTaps.record(now) }
+                    if now != mine {
+                        rsvpTaps.record(now)
+                        if now == .going { yeses += 1 }
+                    }
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: status.symbol)
@@ -987,6 +1026,7 @@ public struct CalendarView: View {
                         store.send(.eventTapped(occurrence.id))
                     }
                     .glassCard(cornerRadius: Metrics.tightRadius)
+                    .paperTone(.turn(index))
                 }
                 .contextMenu {
                     // Nothing to answer once it is over, and nothing to edit
@@ -1230,5 +1270,54 @@ private struct PlusSheets: ViewModifier {
             )) { store in
                 AwaySheet(store: store)
             }
+    }
+}
+
+/// Today's sky at the top of the calendar. A view of its own, so that only it
+/// reads the events for the picture.
+private struct CalendarSceneryStrip: View {
+    let store: StoreOf<CalendarFeature>
+
+    /// Today's events as last seen. The screen only holds the month (or week)
+    /// being looked at, and scrubbing away must not take the flags down.
+    @State private var kept: [EventOccurrence] = []
+
+    var body: some View {
+        TimelineView(.everyMinute) { timeline in
+            let now = timeline.date
+            let window = store.state.window
+            // Not while loading: what is held then may be another window's.
+            let covers = !store.isLoading && window.from <= now && now < window.to
+            let today = Self.today(covers ? Array(store.occurrences) : kept, now: now)
+            PlaceScenery(SkyScenery.self, model: SkyScenery.Model(now: now, calendar: .current, events: today.map { item in
+                SkyScenery.Event(
+                    id: item.id.hashValue,
+                    minute: Self.minute(of: item.startsAt.date, on: now),
+                    isAllDay: item.isAllDay,
+                    isPast: !item.isAllDay && item.endsAt.date <= now
+                )
+            }))
+            .onChange(of: covers ? today : nil, initial: true) { _, seen in
+                if let seen { kept = seen }
+            }
+        }
+    }
+
+    /// What touches this day, in the order it starts.
+    private static func today(_ all: [EventOccurrence], now: Date) -> [EventOccurrence] {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: now)
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+        return all
+            .filter { $0.startsAt.date < end && ($0.endsAt.date > start || $0.startsAt.date >= start) }
+            .sorted { $0.startsAt < $1.startsAt }
+    }
+
+    /// Minutes past midnight; something that began before today stands at it.
+    private static func minute(of date: Date, on now: Date) -> Int {
+        let calendar = Calendar.current
+        guard date >= calendar.startOfDay(for: now) else { return 0 }
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 }

@@ -115,7 +115,7 @@ public struct DayCell: View, Equatable {
     }
 
     private var numberColour: Color {
-        if isSelected { return .white }
+        if isSelected { return theme.onAccent }
         if !isInMonth { return Palette.textTertiary }
         if isToday { return theme.accent }
         return .primary
@@ -145,7 +145,7 @@ public struct DayCell: View, Equatable {
                     // is what tells you where you came from.
                     if isSelected {
                         Circle()
-                            .fill(theme.accent)
+                            .fill(theme.accentFill)
                             .matchedGeometryEffect(id: "calendarDay", in: namespace)
                     } else if isToday {
                         Circle().strokeBorder(theme.accent.opacity(0.5), lineWidth: 1.5)

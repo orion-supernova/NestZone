@@ -3,12 +3,13 @@
 // The rules here are pure: which species a vote offers, how its ballots add
 // up, who wins. The writes that use them are in convex/companion.ts (opening,
 // closing, applying the winner) and convex/polls.ts (the guard on a ballot).
+// What it says, and how often it may, are at the end.
 
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
 import { CATALOG } from "./companionData";
-import { DAY_MS, SPECIES, isUsable, shopContext, standingOfSpecies } from "./companion";
+import { DAY_MS, SPECIES, daysBetween, isUsable, shopContext, standingOfSpecies } from "./companion";
 
 /** How many a vote offers: a plant, a pet, and the best of the rest. */
 export const VOTE_OPTIONS = 3;
@@ -168,7 +169,9 @@ export function ranking(options: string[], counts: Tally, grown: Set<string>): s
  * nobody named for not voting, and nothing at all when a vote ends with no
  * yes: the card on Today asks, the phone doesn't. (Two more, not once per
  * companion and so not `NoteKey`s, follow below: the thirsty nudge, once per
- * quiet stretch and naming nobody, and the day's first care.)
+ * quiet stretch and naming nobody, and the care that woke it up.) None of them
+ * says the companion's own name: that is the house's, and a push is read on a
+ * lock screen.
  *
  * Every other push this server sends is English, because nothing on the
  * server knows a reader's language (`users` and `push_tokens` carry none).
@@ -217,19 +220,53 @@ export const NESTIE_THIRSTY: Record<"plant" | "pet", Copy> = {
 export const SOMEONE: Record<"en" | "tr", string> = { en: "Someone", tr: "Biri" };
 
 /**
- * The rest of the house hears the day's first watering or pat
- * (`companion:care`). `{name}` is the carer's.
+ * The rest of the house hears that somebody woke Nestie up: the care that
+ * ended a quiet stretch (`companion:care`), not every day's first. `{name}` is
+ * the carer's.
  */
 export const NESTIE_CARED: Record<"plant" | "pet", Copy> = {
   plant: {
-    en: { title: "{name} watered Nestie", body: "Nestie's looking fresh." },
-    tr: { title: "{name} Nestie'yi suladı", body: "Nestie şimdi pırıl pırıl." },
+    en: { title: "{name} woke Nestie up", body: "Nestie's looking fresh." },
+    tr: { title: "{name} Nestie'yi uyandırdı", body: "Nestie şimdi pırıl pırıl." },
   },
   pet: {
-    en: { title: "{name} gave Nestie a pat", body: "Nestie's all smiles." },
-    tr: { title: "{name} Nestie'yi sevdi", body: "Nestie'nin keyfi yerinde." },
+    en: { title: "{name} woke Nestie up", body: "Nestie's all smiles." },
+    tr: { title: "{name} Nestie'yi uyandırdı", body: "Nestie'nin keyfi yerinde." },
   },
 };
+
+// MARK: - How often it may say it
+
+/** The pushes the cap is about. The other keys (`NoteKey`) always go out. */
+export type NudgeKey = "care" | "thirsty";
+type NotesSent = Doc<"companion_homes">["notes_sent"];
+
+const NOTE_DAYS = 7;
+export const NUDGES_PER_WEEK = 2;
+
+function thisWeek(sent: NotesSent, today: string): NonNullable<NotesSent> {
+  return (sent ?? []).filter((note) => daysBetween(note.day, today) < NOTE_DAYS);
+}
+
+/**
+ * Whether an ordinary push may go out on this day of the house's: nothing of
+ * Nestie's has yet today, a milestone included, and fewer than two ordinary
+ * ones have in the last seven days, today among them.
+ */
+export function mayNudge(sent: NotesSent, today: string): boolean {
+  const week = thisWeek(sent, today);
+  if (week.some((note) => note.day === today)) return false;
+  return week.filter((note) => note.key === "care" || note.key === "thirsty").length < NUDGES_PER_WEEK;
+}
+
+/** `notes_sent` with this one in it and anything older than the week gone. */
+export function withNote(
+  sent: NotesSent,
+  today: string,
+  key: NoteKey | NudgeKey,
+): NonNullable<NotesSent> {
+  return [...thisWeek(sent, today), { day: today, key }];
+}
 
 /**
  * The feed's and the push's category. Not `polls`: every build routes a

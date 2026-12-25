@@ -27,6 +27,9 @@ public struct RecipeDetailFeature: Sendable {
         /// can say so instead of opening an alert. `0` means everything was
         /// already outstanding.
         public var addedToList: Int?
+        /// "Add missing" was asked from tonight's card and the list has not
+        /// answered yet.
+        var isShopRequested = false
         public var isAddingToList = false
         /// Outstanding shopping-list names for this home, lowercased. Live, so
         /// the screen can say what it would actually add rather than offering
@@ -196,6 +199,7 @@ public struct RecipeDetailFeature: Sendable {
         /// A button on the lock screen or in the Dynamic Island.
         case liveActivityCommand(CookingCommand)
         case shoppingUpdated([ShoppingItem])
+        case shoppingUnavailable
         case mealsUpdated([MealPlan])
         case presenceUpdated(PresenceRange)
         case goToShoppingTapped
@@ -247,22 +251,49 @@ public struct RecipeDetailFeature: Sendable {
 
     public init() {}
 
+    /// What tonight's card asked for, taken once.
+    ///
+    /// Adding what is missing has to know what is already on the list, or it
+    /// sends every line, so it waits in state for the list's first answer. A
+    /// sample is in no list and has nothing to wait for.
+    private func takeOpenIntent(_ state: inout State) -> Effect<Action> {
+        @Shared(.recipeOpenIntent) var intent
+        guard let wanted = intent, wanted.recipeID == state.recipe.id else { return .none }
+        $intent.withLock { $0 = nil }
+        if wanted.act == .shop, !state.recipe.isSample {
+            state.isShopRequested = true
+            return .none
+        }
+        return afterArrival(cooks: wanted.act == .cook)
+    }
+
+    /// Once the push is over: a cover presented during it is dropped.
+    private func afterArrival(cooks: Bool) -> Effect<Action> {
+        .run { send in
+            try await clock.sleep(for: .milliseconds(550))
+            await send(cooks ? .beginCookingTapped : .addToShoppingTapped)
+        }
+    }
+
     public var body: some ReducerOf<Self> {
         Reduce { state, action in
             switch action {
             case .task:
+                let asked = takeOpenIntent(&state)
                 // A sample is not in any home's list, so there is nothing to
                 // compare it against until it is saved.
-                guard !state.recipe.isSample else { return .none }
+                guard !state.recipe.isSample else { return asked }
                 return .merge(
+                    asked,
                     .run { [homeID = state.homeID] send in
                         for try await items in shopping.byHome(homeID) {
                             await send(.shoppingUpdated(items))
                         }
-                    } catch: { _, _ in
+                    } catch: { _, send in
                         // Without this the screen simply offers to add
                         // everything, which is what it did before it knew any
-                        // better.
+                        // better. Nothing is added by itself, though.
+                        await send(.shoppingUnavailable)
                     }
                     .cancellable(id: CancelID.shopping, cancelInFlight: true),
 
@@ -292,6 +323,12 @@ public struct RecipeDetailFeature: Sendable {
                         .filter { !$0.isPurchased }
                         .map { State.listKey($0.name) }
                 )
+                guard state.isShopRequested else { return .none }
+                state.isShopRequested = false
+                return afterArrival(cooks: false)
+
+            case .shoppingUnavailable:
+                state.isShopRequested = false
                 return .none
 
             case let .mealsUpdated(plans):
@@ -378,6 +415,8 @@ public struct RecipeDetailFeature: Sendable {
             case .addToShoppingTapped:
                 guard !state.isAddingToList, !state.recipe.ingredients.isEmpty else { return .none }
                 state.isAddingToList = true
+                // Asked by hand before the list answered: not a second time.
+                state.isShopRequested = false
                 let names = state.toBuyIndices.map { state.shoppingName(at: $0) }
                 return .run { [recipe = state.recipe, homeID = state.homeID] send in
                     // An Explore recipe is bundled with the app, so its id is

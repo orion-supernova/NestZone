@@ -147,12 +147,13 @@ struct MainView: View {
         )) {
             Tab(value: MainFeature.Tab.today) {
                 RouteStackView(store: store.scope(state: \.today, action: \.today)) {
-                    HomeView(store: store.scope(state: \.homeTab, action: \.home)) { compact in
-                        if CompanionFlag.isEnabled {
-                            CompanionCard(store: store.scope(state: \.companion, action: \.companion), compact: compact)
-                        }
+                    HomeView(store: store.scope(state: \.homeTab, action: \.home), showsCompanion: CompanionFlag.isEnabled) { safeTop, headroom in
+                        NestieStage(store: store.scope(state: \.companion, action: \.companion), safeTop: safeTop, headroom: headroom)
+                    } face: {
+                        NestieFace(store: store.scope(state: \.companion, action: \.companion), side: 34)
                     }
                     .sessionToolbar(store)
+                    .modifier(RootStage(store: store, tab: .today))
                 }
             } label: {
                 Label { Text(L10n.tabBarHome) } icon: { Image(systemName: "sun.max.fill") }
@@ -168,6 +169,8 @@ struct MainView: View {
             Tab(value: MainFeature.Tab.messages) {
                 MessagesStack(store: store.scope(state: \.messages, action: \.messages)) {
                     MessagesView(store: store.scope(state: \.messages, action: \.messages))
+                        .modifier(PlaceField(place: .messages, title: L10n.messagesScreenTitle))
+                        .modifier(RootStage(store: store, tab: .messages))
                 }
             } label: {
                 Label {
@@ -223,6 +226,20 @@ struct MainView: View {
         }
         // Over the tabs otherwise: Today's own link.
         .customizeSheet(store, when: false)
+        // Nestie's sheets and ceremonies live here, on a host that is always
+        // there, until her room is up; then the room hosts them.
+        .modifier(CompanionPresentations(
+            store: store.scope(state: \.companion, action: \.companion),
+            isTop: !store.companion.isRoomOpen, runsTasks: true
+        ))
+        // The room is its own screen, closed by its own button and never by a drag.
+        .fullScreenCover(isPresented: Binding(
+            get: { store.companion.isRoomOpen },
+            set: { if !$0 { store.send(.companion(.roomClosed)) } }
+        )) {
+            NestieRoom(store: store.scope(state: \.companion, action: \.companion))
+        }
+        .modifier(NestieInView(store: store))
         .nowSheets(store.scope(state: \.now, action: \.now))
         .hostedSheet(item: $store.scope(state: \.editName, action: \.editName)) {
             EditNameSheet(store: $0)
@@ -318,6 +335,14 @@ struct MainView: View {
         // `-calendarMode`: see StoreDemoLaunch.
         .task { await StoreDemoLaunch.run(store) }
         #endif
+        // `-nestieRoom 1` opens the room once the house has arrived.
+        #if DEBUG || MEASURE
+        .task {
+            guard UserDefaults.standard.bool(forKey: "nestieRoom") else { return }
+            try? await Task.sleep(for: .seconds(2.5))
+            store.send(.companion(.roomOpened))
+        }
+        #endif
         // The house's companion is shared, so it is read for the life of the
         // tab bar too; Release builds draw none of it and never ask.
         .task { if CompanionFlag.isEnabled { await store.send(.companion(.task)).finish() } }
@@ -351,6 +376,7 @@ struct MainView: View {
         Tab(value: MainFeature.Tab(group)) {
             RouteStackView(store: stack) {
                 SegmentedRoot(group: group, store: stack)
+                    .modifier(RootStage(store: store, tab: MainFeature.Tab(group)))
             }
         } label: {
             Label { Text(group.title) } icon: { Image(systemName: group.symbol) }
@@ -374,6 +400,8 @@ private struct SegmentedRoot: View {
     @Environment(\.theme) private var theme
     /// Read for `isLoaded` alone, to hold a Plus module back (see `body`).
     @Shared(.pro) private var pro
+    @Shared(.placesInColour) private var inColour
+    @Environment(\.colorScheme) private var scheme
     /// The modules whose screens have been shown, and so are built and kept.
     /// A module nobody opens is never built.
     @State private var visited: Set<HubModule> = []
@@ -407,6 +435,7 @@ private struct SegmentedRoot: View {
                         phase: phase(of: module),
                         isSelected: module == store.selected
                     )
+                    .environment(\.place, inColour ? module.place : nil)
                 }
             }
         }
@@ -455,6 +484,7 @@ private struct SegmentedRoot: View {
             let others = group.modules.filter { $0 != opened }
             for module in others + [opened] + others + [opened] {
                 try? await Task.sleep(for: .seconds(asked > 1 ? asked : 1.5))
+                FrameMeter.shared.note("\(module)")
                 store.send(.segmentPicked(module))
             }
         }
@@ -470,11 +500,25 @@ private struct SegmentedRoot: View {
         .safeAreaBar(edge: .top) {
             SegmentSwitch(
                 modules: group.modules,
-                selected: store.selected ?? group.defaultModule
+                selected: store.selected ?? group.defaultModule,
+                place: place
             ) { store.send(.segmentPicked($0)) }
             .padding(.horizontal, Metrics.screenPadding)
             .padding(.bottom, 4)
+            // The place's field runs up behind the bar and the status bar.
+            .background {
+                if let place {
+                    place.field
+                        .ignoresSafeArea(edges: .top)
+                        .animation(Motion.fade, value: place)
+                }
+            }
         }
+        .toolbarColorScheme(place?.barScheme(scheme), for: .navigationBar)
+    }
+
+    private var place: HousePlace? {
+        inColour ? (store.selected ?? group.defaultModule).place : nil
     }
 
     /// The phase follows the stage, not the tap, and that is safe because
@@ -534,9 +578,12 @@ private struct SegmentPage: View {
 private struct SegmentSwitch: View {
     let modules: [HubModule]
     let selected: HubModule
+    /// What the names are written on, or `nil` for the plain look.
+    let place: HousePlace?
     let pick: (HubModule) -> Void
 
     @Environment(\.theme) private var theme
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Calendar and Money wear a small lock for a house without Plus.
     @Shared(.pro) private var pro
@@ -548,6 +595,8 @@ private struct SegmentSwitch: View {
     @State private var taps = 0
     /// What Plus adds on the chosen screen, opened by tapping its name again.
     @State private var extras: HubModule?
+    /// A name was held, so letting go of it does not also choose it.
+    @State private var isHeld = false
 
     private static let underlineWidth: CGFloat = 18
     private static let stretchedWidth: CGFloat = 30
@@ -576,6 +625,11 @@ private struct SegmentSwitch: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // The Plus marks beside the names take the faces drawn for a field as
+        // dark as this one.
+        .environment(\.colorScheme, place?.barScheme(scheme) ?? scheme)
+        .environment(\.fieldInk, place?.onField)
+        .environment(\.fieldTone, place?.field)
         .animation(Motion.spring, value: selected)
         .onChange(of: selected) { _, _ in
             // Under Reduce Motion the underline only moves; it does not also
@@ -592,9 +646,15 @@ private struct SegmentSwitch: View {
         // The tick is the person's own tap; a segment restored at launch or
         // opened by a link changes `selected` and stays silent.
         .sensoryFeedback(.selection, trigger: taps)
+        .onChange(of: extras) { _, now in if now == nil { isHeld = false } }
         .hostedSheet(item: $extras) { module in
-            PlusExtrasSheet(features: module.plusArea?.features ?? [], screen: module.title)
+            PlusExtrasSheet(features: module.plusFeatures, screen: module.title, isWhole: module.needsPlus)
         }
+    }
+
+    private func explain(_ module: HubModule) {
+        guard !module.plusFeatures.isEmpty, pro.isLoaded else { return }
+        extras = module
     }
 
     private func names(_ style: Font.TextStyle) -> some View {
@@ -602,9 +662,11 @@ private struct SegmentSwitch: View {
             ForEach(modules) { module in
                 let isSelected = module == selected
                 Button {
+                    // Lifting a finger that was holding the name is not a tap.
+                    guard !isHeld else { isHeld = false; return }
                     guard !isSelected else {
-                        // The chosen name again: what its "+" stands for.
-                        if module.plusArea != nil, pro.isLoaded { extras = module }
+                        // The chosen name again: what its PLUS stands for.
+                        explain(module)
                         return
                     }
                     taps += 1
@@ -613,8 +675,7 @@ private struct SegmentSwitch: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .firstTextBaseline, spacing: 0) {
                             Text(module.title)
-                                .font(.system(style, design: .rounded, weight: .bold))
-                                .foregroundStyle(isSelected ? .primary : Palette.textSecondary)
+                                .modifier(SegmentName(style: style, place: place, isSelected: isSelected))
                                 .lineLimit(1)
                             if module.needsPlus {
                                 PlusMark(isLocked: !pro.isPro, style: style)
@@ -638,7 +699,7 @@ private struct SegmentSwitch: View {
                         ZStack {
                             if isSelected {
                                 Capsule()
-                                    .fill(theme.accent)
+                                    .fill(place?.onField ?? theme.accent)
                                     // Inside the matched frame, so it stretches
                                     // about its own centre as it slides rather
                                     // than being thrown wider off course.
@@ -652,12 +713,21 @@ private struct SegmentSwitch: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                // Held, any name says what its PLUS stands for.
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+                    guard !module.plusFeatures.isEmpty, pro.isLoaded else { return }
+                    isHeld = true
+                    explain(module)
+                })
                 .id(module)
                 .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
                 .accessibilityIdentifier("Segment.\(module.rawValue)")
-                .accessibilityValue(module.plusArea != nil && pro.isLoaded ? Text(L10n.plusFootnote) : Text(verbatim: ""))
+                .accessibilityValue(
+                    !pro.isLoaded || module.plusFeatures.isEmpty ? Text(verbatim: "")
+                        : module.needsPlus ? Text(L10n.plusKeyAll) : Text(L10n.plusFootnote)
+                )
                 .accessibilityActions {
-                    if module.plusArea != nil, pro.isLoaded {
+                    if !module.plusFeatures.isEmpty, pro.isLoaded {
                         Button { extras = module } label: { Text(L10n.plusFootnoteHint) }
                     }
                 }
@@ -665,6 +735,106 @@ private struct SegmentSwitch: View {
         }
         .fixedSize(horizontal: true, vertical: false)
         .animation(Motion.fade, value: pro.isLoaded)
+    }
+}
+
+/// A module's name: the display voice on its place's field, or the plain look.
+private struct SegmentName: ViewModifier {
+    let style: Font.TextStyle
+    let place: HousePlace?
+    let isSelected: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let place {
+            content.displayFont(style == .title3 ? .title2 : style)
+                .foregroundStyle(isSelected ? place.onField : place.onFieldDim)
+        } else {
+            content.font(.system(style, design: .rounded, weight: .bold))
+                .foregroundStyle(isSelected ? .primary : Palette.textSecondary)
+        }
+    }
+}
+
+/// The field for a tab with no segments (Messages): the same colour behind the
+/// bar, and the place for the screen under it.
+private struct PlaceField: ViewModifier {
+    let place: HousePlace
+    /// Set in the display voice where the other tabs have their segment names.
+    let title: LocalizedStringResource
+    @Shared(.placesInColour) private var inColour
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.place, inColour ? place : nil)
+            .safeAreaBar(edge: .top, spacing: 0) {
+                if inColour {
+                    PlusHeading(title: title, features: [.messages], ink: place.onField)
+                        .environment(\.fieldInk, place.onField)
+                        .environment(\.fieldTone, place.field)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Metrics.screenPadding)
+                        .padding(.bottom, 10)
+                        .background { place.field.ignoresSafeArea(edges: .top) }
+                }
+            }
+            .navigationBarTitleDisplayMode(inColour ? .inline : .large)
+            .toolbar(removing: inColour ? .title : nil)
+            .toolbarColorScheme(inColour ? place.barScheme(scheme) : nil, for: .navigationBar)
+    }
+}
+
+/// Messages' name with its Plus mark, and what the mark means on a tap.
+private struct PlusHeading: View {
+    let title: LocalizedStringResource
+    let features: Set<ProFeature>
+    let ink: Color
+    @Shared(.pro) private var pro
+    @State private var isExplaining = false
+
+    var body: some View {
+        Button { isExplaining = pro.isLoaded } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(title)
+                    .displayFont(.title2)
+                    .foregroundStyle(ink)
+                PlusMark(isLocked: !pro.isPro, style: .title3)
+                    .opacity(pro.isLoaded ? 1 : 0)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHint(Text(L10n.plusFootnoteHint))
+        .hostedSheet(isPresented: $isExplaining) {
+            PlusExtrasSheet(features: features, screen: title, isWhole: true)
+        }
+    }
+}
+
+/// Tells Nestie whether Today is in front of a person, so a ceremony or a
+/// housemate's moment waits for them. A modifier of its own, so only this
+/// reads what that takes.
+private struct NestieInView: ViewModifier {
+    let store: StoreOf<MainFeature>
+
+    func body(content: Content) -> some View {
+        content.onChange(of: store.state.isInFront(.today), initial: true) { _, isInFront in
+            store.send(.companion(.inViewChanged(isInFront)))
+        }
+    }
+}
+
+/// Tells a tab's root whether it is in front of a person: its tab chosen,
+/// nothing pushed on it and no sheet over the tab bar. Read here, in a few
+/// lines of its own, so a push does not redraw the tab bar's body.
+private struct RootStage: ViewModifier {
+    let store: StoreOf<MainFeature>
+    let tab: MainFeature.Tab
+
+    func body(content: Content) -> some View {
+        content.environment(\.rootOnStage, store.state.isOnStage(tab))
     }
 }
 
@@ -878,7 +1048,17 @@ extension HubModule {
         case .calendar: .calendar
         case .recipes: .meals
         case .movies: .movies
-        case .shopping, .notes, .finance, .maintenance: nil
+        case .shopping: .shopping
+        case .notes, .finance, .maintenance: nil
+        }
+    }
+
+    /// What its Plus mark stands for; empty for a module without one.
+    var plusFeatures: Set<ProFeature> {
+        switch self {
+        case .finance: [.finance, .expenseFromElsewhere]
+        case .maintenance: [.issues]
+        default: plusArea?.features ?? []
         }
     }
 }

@@ -119,8 +119,8 @@ struct FinaleView: View {
     }
 
     /// The pictures the finale shows, as the cache keeps them: the grown
-    /// species' stills and the crown's. The card draws them while the finale
-    /// is on its way (`CompanionCard`), so the cover opens on ready bitmaps.
+    /// species' stills and the crown's. The host draws them while the finale
+    /// is on its way (`CompanionPresentations`), so the cover opens on ready bitmaps.
     static func warmJobs(_ album: [Species], home: HomeID, big: Bool) -> [(StillSpec, AnyView)] {
         var jobs: [(StillSpec, AnyView)] = album.map { species in
             let portrait = portrait(species, home: home)

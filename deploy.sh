@@ -53,7 +53,7 @@ PBXPROJ="$PROJECT/project.pbxproj"
 BUILD_DIR="$ROOT/build"
 ARCHIVE="$BUILD_DIR/$SCHEME.xcarchive"
 EXPORT_DIR="$BUILD_DIR/export"
-SIM_DESTINATION="platform=iOS Simulator,name=iPhone 17"
+SIM_DESTINATION="${SIM_DESTINATION:-platform=iOS Simulator,name=iPhone 18 Pro}"
 
 # Where work happens, and what Xcode Cloud watches. `stage` is not a second
 # copy of the code — it is a pointer at the commit that is being released, and

@@ -56,12 +56,13 @@ const refTable = v.union(
   v.literal("report_holds"),
   v.literal("home_assets"),
   v.literal("expenses"),
+  v.literal("money_files"),
 );
 
 /** Every table with a `v.id("_storage")` field (schema.ts), plus the holds. */
 const REF_TABLES = [
   "users", "tasks", "notes", "recipes", "messages", "issues", "issue_comments", "reports",
-  "report_holds", "home_assets", "expenses",
+  "report_holds", "home_assets", "expenses", "money_files",
 ] as const;
 
 const pageResult = v.object({
@@ -136,6 +137,15 @@ export const refPage = internalQuery({
         for (const r of p.page) {
           for (const id of r.receipts ?? []) push(id);
           for (const id of r.receipt_thumbs ?? []) push(id);
+        }
+        return { ids, continueCursor: p.continueCursor, isDone: p.isDone };
+      }
+      case "money_files": {
+        // Documents on bills and expenses (2.2.0).
+        const p = await ctx.db.query("money_files").paginate(opts);
+        for (const r of p.page) {
+          push(r.file);
+          push(r.thumb);
         }
         return { ids, continueCursor: p.continueCursor, isDone: p.isDone };
       }

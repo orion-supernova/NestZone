@@ -22,7 +22,7 @@ public struct TextRole: ShapeStyle {
 
     public func resolve(in environment: EnvironmentValues) -> Color {
         switch role {
-        case .secondary: Palette.textSecondary
+        case .secondary: environment.paperTone == .plain ? Palette.textSecondary : PaperTone.secondaryInk
         case .tertiary: Palette.textTertiary
         case .accent: environment.theme.ink
         case .onAccent: environment.theme.onAccent
@@ -55,8 +55,23 @@ extension View {
     /// capitals, 13pt and the least legible line on the screen; capitals also
     /// cost reading speed and fall apart in Turkish dotted and dotless i.
     public func groupLabel() -> some View {
-        font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondaryText)
-            .accessibilityAddTraits(.isHeader)
+        modifier(GroupLabel())
+    }
+}
+
+private struct GroupLabel: ViewModifier {
+    @LivePlace private var place
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if place != nil {
+            content.displayFont(.title3)
+                .foregroundStyle(.primary)
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            content.font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondaryText)
+                .accessibilityAddTraits(.isHeader)
+        }
     }
 }

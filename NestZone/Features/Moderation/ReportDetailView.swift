@@ -72,14 +72,26 @@ struct ReportDetailView: View {
                         .glassCard()
                 }
                 if let url = detail.fileURL {
+                    // A document may be a PDF, which cannot be drawn as a
+                    // picture: its first page stands in, and the file opens
+                    // by the link under it.
+                    let isDocument = detail.report.kind == .moneyFile
                     RemoteImage(
-                        url: url,
+                        url: isDocument ? (detail.thumbURL ?? url) : url,
                         targetSize: CGSize(width: 800, height: 800),
                         contentMode: .fit
                     )
                     .frame(maxWidth: .infinity, maxHeight: 360)
                     .clipShape(.rect(cornerRadius: Metrics.cardRadius, style: .continuous))
                     .accessibilityLabel(Text(L10n.moderationPhotoAccessibility))
+                    if isDocument {
+                        Link(destination: url) {
+                            Label { Text(L10n.moderationOpenFile) } icon: {
+                                Image(systemName: "arrow.up.right.square")
+                            }
+                            .font(.footnote.weight(.medium))
+                        }
+                    }
                 }
                 if let title = detail.snapshot.issueTitle, !title.isEmpty {
                     Text(L10n.moderationOnProblem(title))

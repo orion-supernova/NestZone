@@ -1,14 +1,13 @@
 import SwiftUI
 
 /// What a recipe looks like: its photograph when it has one, a photo bundled
-/// with the app for the Explore recipes that came with one, and otherwise a
-/// colour card with a large food emoji. The emoji is the one the house picked,
-/// else the one the dish's name and ingredients suggest (`RecipeEmoji`).
-/// Whatever the picture, the card is what shows while it loads.
+/// with the app for the Explore recipes that came with one, and otherwise its
+/// dish drawn on a plate (`PlateArt`) on a coloured tablecloth: the one the
+/// house picked, else the one its name and ingredients suggest. Whatever the
+/// picture, the plate is what shows while it loads.
 ///
-/// The palette is a table built once; nothing here builds a gradient in a
-/// `body`. The same dish always gets the same colour, so a list does not
-/// shuffle its look between launches.
+/// The same dish always gets the same cloth, so a list does not shuffle its
+/// look between launches.
 struct RecipeArt: View {
     let recipe: Recipe
     /// The pixel size to decode a picture at: the card or the hero.
@@ -18,7 +17,9 @@ struct RecipeArt: View {
     var isHero = false
 
     var body: some View {
-        if let url = recipe.imageURL {
+        if Self.isPlain {
+            card
+        } else if let url = recipe.imageURL {
             RemoteImage(url: url, targetSize: size, persistence: .disk) { card }
         } else if let bundled = BundledPhotos.photo(for: recipe) {
             BundledPhotoView(asset: bundled.asset, size: size) { card }
@@ -27,16 +28,25 @@ struct RecipeArt: View {
         }
     }
 
+    /// `-plainCovers 1` (Debug, MEASURE): every recipe as if it had no photo.
+    private static let isPlain: Bool = {
+        #if DEBUG || MEASURE
+        UserDefaults.standard.bool(forKey: "plainCovers")
+        #else
+        false
+        #endif
+    }()
+
     private var card: some View {
-        RecipeCover(emoji: RecipeEmoji.of(recipe), tint: Look.index(for: recipe.title), isCentered: isHero, emojiSize: isHero ? 128 : 104)
+        RecipeCover(plate: PlateArt(recipe: recipe), tint: Look.index(for: recipe.title), isCentered: isHero, plateSize: isHero ? 216 : 176)
     }
 
     /// The cover colours, shared with the dinner deck so a dish with no photo
     /// is the same colour on its card, its page and in the deck's room.
     enum Look {
+        /// No blue: the plates have a blue rim.
         static let tints: [Color] = [
-            Palette.amber, Palette.hotPink, Palette.violet, Palette.cyan,
-            Palette.eventOutdoor, Palette.indigo, Palette.eventParty, Palette.oceanBlue,
+            PlacePalette.redField, PlacePalette.greenField, PlacePalette.plumField, PlacePalette.honeyField,
         ]
 
         /// A stable hash of the title: `hashValue` changes on every launch.
@@ -46,55 +56,76 @@ struct RecipeArt: View {
     }
 }
 
-/// A dish with no photograph, drawn like one: a deep two-tone ground in the
-/// dish's colour, a faint giant copy of its emoji running off the top corner
-/// as texture, and the emoji itself where a photo would put the food. The emoji sits top
-/// right, clear of the title and the facts the card writes bottom left.
-///
-/// Everything is a stored table per tint: no gradient is built in a `body`.
+/// A dish with no photograph: its plate seen from above, laid with a fork and
+/// a knife on a checked cloth in the dish's colour. On a card the plate runs
+/// off the top corner, clear of the words; on a page it is in the middle.
 struct RecipeCover: View {
-    let emoji: String
+    let plate: PlateArt
     /// Index into `RecipeArt.Look.tints`.
     let tint: Int
     var isCentered = false
-    var emojiSize: CGFloat = 104
+    var plateSize: CGFloat = 176
 
     var body: some View {
         ZStack(alignment: isCentered ? .center : .topTrailing) {
-            Rectangle().fill(Self.grounds[tint % Self.grounds.count])
-
-            // Texture: the dish again, huge and faint, off the top leading
-            // corner. One extra glyph, so it costs a text draw and no blur.
-            Text(verbatim: emoji)
-                .font(.system(size: emojiSize * 2.6))
-                .rotationEffect(.degrees(16))
-                .opacity(0.13)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .offset(x: -emojiSize * 0.75, y: -emojiSize * 0.9)
-
-            // The dish itself, lifted off the ground by its shadow.
-            Text(verbatim: emoji)
-                .font(.system(size: emojiSize))
-                .rotationEffect(.degrees(-10))
-                .shadow(color: Self.shadow, radius: 14, y: 10)
-                .frame(width: emojiSize * 1.42, height: emojiSize * 1.42)
-                .padding(.top, isCentered ? 0 : emojiSize * 0.3)
-                .padding(.trailing, isCentered ? 0 : emojiSize * 0.3)
-                .offset(y: isCentered ? -emojiSize * 0.15 : 0)
+            Rectangle().fill(RecipeArt.Look.tints[tint % RecipeArt.Look.tints.count])
+            Canvas { context, size in Self.cloth(context, size) }
+            HStack(spacing: plateSize * 0.07) {
+                if isCentered { Cutlery(isKnife: false).frame(width: plateSize * 0.12, height: plateSize * 0.8) }
+                plate.frame(width: plateSize, height: plateSize)
+                if isCentered { Cutlery(isKnife: true).frame(width: plateSize * 0.12, height: plateSize * 0.8) }
+            }
+            .offset(x: isCentered ? 0 : plateSize * 0.2, y: isCentered ? 2 : -plateSize * 0.06)
         }
         .clipped()
         .accessibilityHidden(true)
     }
 
-    private static let shadow = Color.black.opacity(0.3)
-    /// The tint at the top leading corner, deepening to a dark shade of
-    /// itself, so white type reads at the foot without a muddy wash.
-    private static let grounds: [LinearGradient] = RecipeArt.Look.tints.map {
-        LinearGradient(
-            colors: [$0, $0.mix(with: .black, by: 0.55)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+    /// Two sets of pale stripes, which cross into checks.
+    private static func cloth(_ context: GraphicsContext, _ size: CGSize) {
+        let step: CGFloat = 26
+        let thread = GraphicsContext.Shading.color(.white.opacity(0.055))
+        for x in stride(from: 0, to: size.width, by: step * 2) {
+            context.fill(Path(CGRect(x: x, y: 0, width: step, height: size.height)), with: thread)
+        }
+        for y in stride(from: 0, to: size.height, by: step * 2) {
+            context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: step)), with: thread)
+        }
+    }
+
+    /// A fork or a knife in cut paper.
+    private struct Cutlery: View {
+        let isKnife: Bool
+
+        var body: some View {
+            Canvas { context, size in
+                let shape = isKnife ? Self.knife(size) : Self.fork(size)
+                context.fill(shape.offsetBy(dx: 2, dy: 3), with: .color(.black.opacity(0.18)))
+                context.fill(shape, with: .color(PlacePalette.cutlery))
+            }
+        }
+
+        private static func fork(_ size: CGSize) -> Path {
+            let w = size.width - 3, h = size.height - 4
+            var p = Path()
+            for index in 0..<3 {
+                p.addRoundedRect(in: CGRect(x: w * (0.08 + 0.33 * CGFloat(index)), y: 0, width: w * 0.18, height: h * 0.26), cornerSize: CGSize(width: w * 0.09, height: w * 0.09))
+            }
+            p.addRoundedRect(in: CGRect(x: w * 0.08, y: h * 0.19, width: w * 0.84, height: h * 0.15), cornerSize: CGSize(width: w * 0.3, height: w * 0.3))
+            p.addRoundedRect(in: CGRect(x: w * 0.36, y: h * 0.28, width: w * 0.28, height: h * 0.72), cornerSize: CGSize(width: w * 0.14, height: w * 0.14))
+            return p
+        }
+
+        private static func knife(_ size: CGSize) -> Path {
+            let w = size.width - 3, h = size.height - 4
+            var p = Path()
+            p.move(to: CGPoint(x: w * 0.3, y: h * 0.56))
+            p.addLine(to: CGPoint(x: w * 0.3, y: 0))
+            p.addQuadCurve(to: CGPoint(x: w * 0.82, y: h * 0.56), control: CGPoint(x: w * 0.95, y: h * 0.12))
+            p.closeSubpath()
+            p.addRoundedRect(in: CGRect(x: w * 0.3, y: h * 0.52, width: w * 0.3, height: h * 0.48), cornerSize: CGSize(width: w * 0.14, height: w * 0.14))
+            return p
+        }
     }
 }
 

@@ -61,6 +61,51 @@ final class FrameMeter: NSObject {
         let link = CADisplayLink(target: self, selector: #selector(tick))
         link.add(to: .main, forMode: .common)
         self.link = link
+        // A phone that dozes off mid-recording logs nothing.
+        UIApplication.shared.isIdleTimerDisabled = true
+        if UserDefaults.standard.integer(forKey: "autoScroll") > 0 { Task { await scrollForever() } }
+    }
+
+    /// Names what is on screen in the log, so a window can be told from the next.
+    func note(_ what: String) {
+        guard link != nil else { return }
+        log.notice("at \(what, privacy: .public)")
+    }
+
+    /// `-autoScroll 1` flicks whatever page is in front to its foot and back,
+    /// over and over, so any screen's scroll can be measured untouched. With
+    /// `-segmentCycle 8` it does each segment of a tab in turn.
+    private func scrollForever() async {
+        try? await Task.sleep(for: .seconds(4))
+        var step: CGFloat = 1
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(0.6))
+            guard let page = Self.page() else { continue }
+            let top = -page.adjustedContentInset.top
+            let foot = max(top, page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.height)
+            let next = page.contentOffset.y + step * 480
+            if next >= foot { step = -1 } else if next <= top { step = 1 }
+            log.notice("scroll \(Int(page.contentOffset.y)) of \(Int(foot))")
+            page.setContentOffset(CGPoint(x: page.contentOffset.x, y: min(max(next, top), foot)), animated: true)
+        }
+    }
+
+    /// The tallest page that is drawn: a kept segment stays in the window at no
+    /// opacity.
+    private static func page() -> UIScrollView? {
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        var found: UIScrollView?
+        func look(_ view: UIView) {
+            guard !view.isHidden, view.alpha > 0.01, view.layer.opacity > 0.01 else { return }
+            if let page = view as? UIScrollView, page.bounds.height > 400,
+               page.contentSize.height > page.bounds.height, view.window != nil,
+               page.convert(page.bounds, to: nil).minX.magnitude < 40 {
+                if page.bounds.height * page.bounds.width >= (found.map { $0.bounds.height * $0.bounds.width } ?? 0) { found = page }
+            }
+            view.subviews.forEach(look)
+        }
+        window.map(look)
+        return found
     }
 
     @objc private func tick(_ link: CADisplayLink) {

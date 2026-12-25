@@ -262,14 +262,14 @@ struct CompanionServerTests {
     func careRollsBack() async {
         let gate = Gate<Bool>()
         var client = CompanionClient()
-        client.care = { _ in try await gate.wait() }
+        client.care = { _, _ in try await gate.wait() }
         let store = store(house(current: growing()), client: client)
         await store.send(.careTapped)
         #expect(store.state.caredToday)
         gate.fail(AppError.offline)
         await store.receive(\.careAnswered)
         #expect(!store.state.caredToday)
-        #expect(store.state.writes.care == nil)
+        #expect(store.state.writes.care.isEmpty)
         #expect(store.state.alert == nil)
     }
 
@@ -277,13 +277,13 @@ struct CompanionServerTests {
     func careFolds() async {
         let gate = Gate<Bool>()
         var client = CompanionClient()
-        client.care = { _ in try await gate.wait() }
+        client.care = { _, _ in try await gate.wait() }
         let store = store(house(current: growing()), client: client)
         await store.send(.careTapped)
         gate.release(true)
         await store.receive(\.careAnswered)
         #expect(store.state.caredToday)
-        #expect(store.state.writes.care == nil)
+        #expect(store.state.writes.care.isEmpty)
     }
 
     @Test("Decorate: the layout is there in flight and put back when the write fails")

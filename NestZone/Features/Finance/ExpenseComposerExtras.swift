@@ -73,34 +73,38 @@ struct ExpenseExtrasView: View {
         GlassCard {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(L10n.mpReceipts, symbol: "receipt")
-                ScrollView(.horizontal) {
-                    HStack(spacing: 10) {
-                        ForEach(Array(store.receiptShots.enumerated()), id: \.offset) { index, shot in
-                            ZStack(alignment: .topTrailing) {
-                                if let image = UIImage(data: shot.thumbnail.data) {
-                                    Image(uiImage: image).resizable().scaledToFill()
-                                        .frame(width: 72, height: 96).clipShape(.rect(cornerRadius: 10, style: .continuous))
-                                }
-                                Button { store.send(.receiptRemoved(index)) } label: {
-                                    Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette)
-                                        .foregroundStyle(.white, .black.opacity(0.55))
-                                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                                }
-                                .accessibilityLabel(Text(L10n.commonDelete))
+                // The photos picked so far, then any documents, then the ways
+                // to add: a photo, a scan that also reads the lines, a file.
+                MoneyFilesStrip(
+                    store: store.scope(state: \.documents, action: \.documents),
+                    sources: [.files],
+                    tile: CGSize(width: 72, height: 96)
+                ) {
+                    ForEach(Array(store.receiptShots.enumerated()), id: \.offset) { index, shot in
+                        ZStack(alignment: .topTrailing) {
+                            if let image = UIImage(data: shot.thumbnail.data) {
+                                Image(uiImage: image).resizable().scaledToFill()
+                                    .frame(width: 72, height: 96).clipShape(.rect(cornerRadius: 10, style: .continuous))
                             }
-                        }
-                        if store.isEncoding { ProgressView().frame(width: 72, height: 96) }
-                        PhotosPicker(selection: $picked, maxSelectionCount: 4, matching: .images) {
-                            ReceiptTile(symbol: "photo.badge.plus", title: L10n.mpAddReceipt)
-                        }
-                        .buttonStyle(.pressable)
-                        if ReceiptCamera.isAvailable {
-                            Button { gatePlus { scanning = true } } label: { ReceiptTile(symbol: "doc.viewfinder", title: L10n.mpScan) }
-                                .buttonStyle(.pressable)
+                            Button { store.send(.receiptRemoved(index)) } label: {
+                                Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette)
+                                    .foregroundStyle(.white, .black.opacity(0.55))
+                                    .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                            }
+                            .accessibilityLabel(Text(L10n.commonDelete))
                         }
                     }
+                    if store.isEncoding { ProgressView().frame(width: 72, height: 96) }
+                } trailing: {
+                    PhotosPicker(selection: $picked, maxSelectionCount: 4, matching: .images) {
+                        ReceiptTile(symbol: "photo.badge.plus", title: L10n.mpAddReceipt)
+                    }
+                    .buttonStyle(.pressable)
+                    if ReceiptCamera.isAvailable {
+                        Button { gatePlus { scanning = true } } label: { ReceiptTile(symbol: "doc.viewfinder", title: L10n.mpScan) }
+                            .buttonStyle(.pressable)
+                    }
                 }
-                .scrollIndicators(.hidden)
             }
         }
     }

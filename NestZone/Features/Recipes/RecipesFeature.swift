@@ -188,6 +188,9 @@ public struct RecipesFeature: Sendable {
         case tonightTapped
         case changeTonightTapped
         case tonightEventTapped
+        /// Start cooking, or add what is missing, straight from tonight's card.
+        case tonightCookTapped
+        case tonightShopTapped
         case composeTapped
         /// "Find on the web": the recipe browser. Browsing is free.
         case findOnWebTapped
@@ -258,6 +261,14 @@ public struct RecipesFeature: Sendable {
             await send(.servingsFailed(date, AppError(error)))
         }
         .cancellable(id: CancelID.servingsWrite(date), cancelInFlight: true)
+    }
+
+    /// Tonight's recipe page, with what it should do once it is open.
+    private func openTonight(_ state: inout State, to act: RecipeOpenIntent.Act) -> Effect<Action> {
+        guard let recipe = state.tonight?.recipe else { return .none }
+        @Shared(.recipeOpenIntent) var intent
+        $intent.withLock { $0 = RecipeOpenIntent(recipeID: recipe.id, act: act) }
+        return .send(.recipeTapped(recipe))
     }
 
     /// The week's live read, from today, remembering which day that was.
@@ -488,6 +499,12 @@ public struct RecipesFeature: Sendable {
 
             case .changeTonightTapped:
                 return .send(.delegate(.decideDinner))
+
+            case .tonightCookTapped:
+                return openTonight(&state, to: .cook)
+
+            case .tonightShopTapped:
+                return openTonight(&state, to: .shop)
 
             case .tonightEventTapped:
                 guard let plan = state.tonight, let event = plan.event else { return .none }

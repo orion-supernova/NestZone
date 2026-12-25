@@ -16,6 +16,8 @@ public enum ReportKind: String, Codable, Sendable {
     case expenseComment
     /// A photo on an appliance; the report also names the appliance.
     case assetPhoto
+    /// A document on a bill or an expense (a photo or a PDF), by storage id.
+    case moneyFile
 }
 
 /// The reasons the report sheet offers, in the order it lists them.
@@ -215,6 +217,8 @@ public struct ReportDetail: Decodable, Equatable, Sendable {
     public var snapshot: ReportSnapshot
     /// The reported picture, if there is one (a photo, a face, a message's image).
     public var fileURL: URL?
+    /// Its small copy: for a reported PDF, the first page as a picture.
+    public var thumbURL: URL?
     public var stillExists: Bool
     public var targetInHome: Bool
     public var targetChatSuspended: Bool
@@ -224,6 +228,7 @@ public struct ReportDetail: Decodable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case report, snapshot
         case fileURL = "file_url"
+        case thumbURL = "thumb_url"
         case stillExists = "still_exists"
         case targetInHome = "target_in_home"
         case targetChatSuspended = "target_chat_suspended"
@@ -236,6 +241,7 @@ public struct ReportDetail: Decodable, Equatable, Sendable {
         report = try c.decode(ReportRow.self, forKey: .report)
         snapshot = try c.decode(ReportSnapshot.self, forKey: .snapshot)
         fileURL = (try? c.decodeIfPresent(String.self, forKey: .fileURL)).flatMap { URL(string: $0) }
+        thumbURL = (try? c.decodeIfPresent(String.self, forKey: .thumbURL)).flatMap { URL(string: $0) }
         stillExists = try c.decodeIfPresent(Bool.self, forKey: .stillExists) ?? false
         targetInHome = try c.decodeIfPresent(Bool.self, forKey: .targetInHome) ?? false
         targetChatSuspended = try c.decodeIfPresent(Bool.self, forKey: .targetChatSuspended) ?? false

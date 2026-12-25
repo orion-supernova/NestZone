@@ -30,6 +30,15 @@ struct SceneFrame {
     /// What the card lays over the sky, in scene units: the sun and the moon
     /// keep their discs out of it. Nil where nothing is laid over the scene.
     var keepClear: SkyKeepClear?
+    /// Sky above the frame's own top, in scene units. Zero everywhere but the
+    /// window that runs under the status bar, and at zero nothing differs.
+    var headroom = 0.0
+    /// Floor under the 360 units, in scene units (`NestieFraming.footroom`).
+    var footroom: Double = 0
+    /// How far what hangs overhead (and the stars) comes down, in scene units,
+    /// when the camera is so close that the top of the frame is above the
+    /// window. Zero otherwise, and nothing differs.
+    var lift = 0.0
 
     static func dayness(_ hour: Double) -> Double {
         Ink.clamp((cos((hour - 13) / 24 * .pi * 2) + 0.4) / 1.1)
@@ -60,6 +69,19 @@ struct SkyKeepClear: Equatable, Sendable {
         leading = 170 / scale
         trailing = 130 / scale
         bottom = 56 / scale
+    }
+
+    private init(leading: Double, trailing: Double, bottom: Double) {
+        self.leading = leading
+        self.trailing = trailing
+        self.bottom = bottom
+    }
+
+    /// The card's chip and button, or, for a window under the bar, that bar.
+    static func of(scale: Double, headroom: Double, clearTop: Double?) -> SkyKeepClear {
+        let scale = max(scale, 0.001)
+        guard let clearTop else { return SkyKeepClear(scale: scale) }
+        return SkyKeepClear(leading: 170 / scale, trailing: 130 / scale, bottom: max(clearTop - headroom, 0) / scale)
     }
 
     /// Where the sun or moon rides in a card with a chip and a button over its
@@ -133,7 +155,9 @@ struct ScenePainter {
     // MARK: Sky
 
     func sky(_ context: GraphicsContext) {
-        let rect = CGRect(x: 0, y: 0, width: width, height: SceneSpace.height)
+        // Above the old top the gradients hold their first colour, so the
+        // picture inside it is the same to the pixel.
+        let rect = CGRect(x: 0, y: -frame.headroom, width: width, height: SceneSpace.height + frame.headroom + frame.footroom)
         // Day and night are two gradients, crossfaded by the clock.
         context.fill(Path(rect), with: .linearGradient(
             Gradient(colors: [SceneInk.nightSkyTop, SceneInk.nightSkyBottom]),
@@ -170,7 +194,7 @@ struct ScenePainter {
         var r = seed
         // (A rooftop's dusting of fixed stars is in its layer, not twinkled here.)
         for _ in 0..<22 {
-            let x = r.next() * width, y = 12 + r.next() * SceneSpace.height * 0.3
+            let x = r.next() * width, y = frame.lift + 12 + r.next() * SceneSpace.height * 0.3
             let size = r.between(0.6, 1.6), rate = r.between(0.6, 2), phase = r.next() * 6
             let a = (1 - day) * (0.35 + 0.65 * abs(sin(time * rate + phase)))
             if a > 0.02 { context.circle(x, y, size, .color(Color.white.opacity(a))) }
@@ -213,12 +237,16 @@ struct ScenePainter {
     func gloomWash(_ context: GraphicsContext) {
         let gloom = Ink.clamp((0.5 - frame.mood) / 0.5)
         guard gloom > 0 else { return }
-        context.fill(Path(CGRect(x: 0, y: 0, width: width, height: SceneSpace.height)), with: .color(Ink.color(0x201E30, gloom * 0.5)))
+        context.fill(Path(CGRect(x: 0, y: -frame.headroom, width: width, height: SceneSpace.height + frame.headroom + frame.footroom)),
+                     with: .color(Ink.color(0x201E30, gloom * 0.5)))
     }
 
     private var isDaytime: Bool { frame.hour >= 6 && frame.hour < 20 }
 
-    private var sunPosition: (Double, Double) {
+    private var sunPosition: (Double, Double) { Self.sunSpot(width: width, frame: frame) }
+
+    /// Where the sun or moon is, for the painting and for a finger on it.
+    static func sunSpot(width: Double, frame: SceneFrame) -> (Double, Double) {
         let f = SceneFrame.skyProgress(frame.hour)
         let x = width * (0.12 + 0.76 * f), y = 62 - sin(f * .pi) * 38
         // The holiday chip and the Water button lie over the top of the sky:
@@ -407,8 +435,10 @@ struct ScenePainter {
 
     // MARK: Above
 
-    func above(_ context: GraphicsContext) {
+    func above(_ original: GraphicsContext) {
         guard let raw = frame.layout.above, let decor = Decor(rawValue: raw) else { return }
+        var context = original
+        context.translateBy(x: 0, y: frame.lift)
         switch decor {
         case let .flags(holiday):
             garland(context, style: .flags, colors: (Holiday.with(holiday)?.colors ?? []).map { Ink.color($0) })
@@ -725,14 +755,11 @@ struct ScenePainter {
             d.translateBy(x: x + 7, y: y - 35); d.rotate(by: .radians(0.5)); d.ellipse(0, 0, 7, 4, .color(SceneInk.gold))
         case .wateringCan:
             shadow(22)
-            context.fill(Path(roundedRect: CGRect(x: x - 14, y: y - 24, width: 26, height: 24), cornerRadius: 5), with: .color(SceneInk.can))
-            var spout = Path()
-            spout.move(to: CGPoint(x: x + 10, y: y - 16)); spout.addLine(to: CGPoint(x: x + 26, y: y - 30))
-            context.stroke(spout, with: .color(SceneInk.can), style: StrokeStyle(lineWidth: 4, lineCap: .round))
-            var handle = Path()
-            handle.addArc(center: CGPoint(x: x - 1, y: y - 27), radius: 10, startAngle: .radians(.pi * 1.05), endAngle: .radians(.pi * 1.95), clockwise: false)
-            context.stroke(handle, with: .color(SceneInk.can), lineWidth: 3)
-            context.fill(Path(CGRect(x: x - 11, y: y - 20, width: 4, height: 14)), with: .color(Ink.color(0xA8D2DC)))
+            // The one that pours (`CareOverlay.can`), spout to the right.
+            var can = context
+            can.translateBy(x: x, y: y - 12)
+            can.scaleBy(x: -0.62, y: 0.62)
+            CareOverlay.canBody(can)
         case .candyBowl:
             shadow(24)
             let colors = [SceneInk.red, SceneInk.gold, SceneInk.blue, SceneInk.green, SceneInk.pink, Color.white]
@@ -855,9 +882,10 @@ struct ScenePainter {
         for i in 0..<46 {
             let x0 = r.next(), y0 = r.next(), speed = r.between(14, 34), size = r.between(1, 2.4), sway = r.between(4, 14), phase = r.next() * 6
             let fall: Double = item == .snowfall ? 1 : item == .confetti ? 1.3 : item == .colourPowder ? -0.4 : 0.6
-            let y = frame.reduceMotion ? y0 * SceneSpace.height
-                : ((y0 * SceneSpace.height + time * speed * fall).truncatingRemainder(dividingBy: SceneSpace.height + 10) + SceneSpace.height + 10)
-                    .truncatingRemainder(dividingBy: SceneSpace.height + 10) - 5
+            let span = SceneSpace.height + frame.headroom
+            let y = frame.reduceMotion ? y0 * span - frame.headroom
+                : ((y0 * span + time * speed * fall).truncatingRemainder(dividingBy: span + 10) + span + 10)
+                    .truncatingRemainder(dividingBy: span + 10) - 5 - frame.headroom
             let x = x0 * width + (frame.reduceMotion ? 0 : sin(time * 0.8 + phase) * sway * (item == .petals ? 1.5 : 1))
             var c = context
             c.translateBy(x: x, y: y)

@@ -1030,6 +1030,14 @@ struct BillComposerSheet: View {
 
                     categoryRow
                     remindersCard
+                    if !store.partlySaved {
+                        MoneyFilesCard(
+                            store: store.scope(state: \.documents, action: \.documents),
+                            hint: L10n.mfBillHint,
+                            onLocked: MoneyPlan.allows(.bills, pro: pro)
+                                ? nil : { paywall.request(MoneyPlan.feature(for: .bills)) }
+                        )
+                    }
 
                     // A yearly subscription and the rent are not comparable
                     // until both are said per month. This is the line that
@@ -1516,6 +1524,12 @@ struct FinanceDestinations: ViewModifier {
                 // chips and an amount field, which left the field itself
                 // scrolled half out of sight the moment the keyboard came up.
                 BudgetEditorSheet(store: store)
+            }
+            .fullScreenCover(item: $store.scope(
+                state: \.destination?.scan,
+                action: \.destination.scan
+            )) { store in
+                ScanView(store: store)
             }
     }
 }

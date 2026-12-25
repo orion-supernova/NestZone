@@ -14,6 +14,10 @@ public struct CompanionServed: Equatable, Sendable {
     public var activity: [Completion]
     /// Who added to the jar and who spent from it.
     public var jarFeed: [CompanionPayload.JarEntry]
+    /// The same rows as `activity`, care included, for the moments.
+    public var events: [HouseEvent] = []
+    /// Who drops by, and when.
+    public var visits: [NestieVisit] = []
     public var catalogVersion: String
     /// Whether the server has a row for this house at all: a house that never
     /// opened Nestie has none, and the card invites it in.
@@ -65,12 +69,23 @@ public struct CompanionServed: Equatable, Sendable {
             companion.readyAt = current.readyAt
             companion.isUndecided = current.undecided
             companion.colour = current.colour
+            companion.name = current.name
+            companion.acts = current.acts.map {
+                CareMark(act: $0.act, at: Date(timeIntervalSince1970: $0.at / 1000), userID: $0.userId)
+            }
             house.current = companion
             house.paidStage = current.paidStage
         }
         house.vote = payload.vote
         self.house = house
         activity = payload.recent.filter { $0.kind != .care }.map { Completion(at: $0.at, by: $0.userID) }
+        events = payload.recent.map { HouseEvent(kind: $0.kind, at: $0.at, by: $0.userID, acts: $0.acts) }
+        visits = payload.visits.map {
+            NestieVisit(
+                id: $0.id, from: Date(timeIntervalSince1970: $0.from / 1000), until: Date(timeIntervalSince1970: $0.until / 1000),
+                seed: UInt32(truncatingIfNeeded: Int64(exactly: $0.seed.rounded()) ?? 0)
+            )
+        }
         jarFeed = payload.jar
         catalogVersion = payload.catalogVersion
         hasHouse = payload.house != nil
@@ -96,6 +111,7 @@ extension Graduate {
             species: card.species, seed: card.seed, startedAt: card.startedAt, graduatedAt: card.graduatedAt,
             colour: card.colour
         )
+        name = card.name
     }
 }
 

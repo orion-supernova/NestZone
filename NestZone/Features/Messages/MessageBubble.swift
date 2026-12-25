@@ -38,6 +38,8 @@ struct MessageBubble: View, Equatable {
     /// Replying makes sense: not in a thread closed by a block.
     let canReply: Bool
     let isPinned: Bool
+    /// Others' bubbles are paper on the table rather than glass.
+    let isPaper: Bool
     let isBeingEdited: Bool
     let me: UserID?
     /// What the server says, with the person's own choice laid over it.
@@ -58,6 +60,7 @@ struct MessageBubble: View, Equatable {
             && lhs.isBeingEdited == rhs.isBeingEdited && lhs.me == rhs.me
             && lhs.reactions == rhs.reactions && lhs.quoteName == rhs.quoteName
             && lhs.mentionNames == rhs.mentionNames && lhs.highlight == rhs.highlight
+            && lhs.isPaper == rhs.isPaper
     }
 
     @Environment(\.theme) private var theme
@@ -72,26 +75,20 @@ struct MessageBubble: View, Equatable {
 
     /// How far the bubble is being pulled, in the direction that has room: your
     /// own towards the leading edge, everybody else's towards the trailing one.
-    @GestureState private var swipe: CGFloat = 0
+    @State private var swipe: CGFloat = 0
 
     /// Swipe to reply. Only a drag that is mostly sideways, in the right
     /// direction, counts, so scrolling the thread never pulls a bubble; a
     /// slightly diagonal one still does.
-    private var swipeGesture: some Gesture {
-        DragGesture(minimumDistance: 10)
-            .updating($swipe) { value, state, _ in
-                guard canHold, canReply, let pull = Self.pull(value.translation, mine: isMine) else {
-                    state = 0
-                    return
-                }
-                state = min(pull, Self.swipeThreshold * 1.4)
-            }
-            .onEnded { value in
-                guard canHold, canReply,
-                      let pull = Self.pull(value.translation, mine: isMine),
-                      pull >= Self.swipeThreshold else { return }
-                handlers.reply()
-            }
+    private var swipeGesture: SidewaysPan {
+        SidewaysPan(accepts: { heading, _ in canHold && canReply && (heading < 0) == isMine }, onChanged: { value in
+            swipe = min(Self.pull(value.translation, mine: isMine) ?? 0, Self.swipeThreshold * 1.4)
+        }, onEnded: { value in
+            swipe = 0
+            guard let value, let pull = Self.pull(value.translation, mine: isMine),
+                  pull >= Self.swipeThreshold else { return }
+            handlers.reply()
+        })
     }
 
     /// How far a drag has gone the way this bubble can be pulled, or `nil` when
@@ -230,7 +227,7 @@ struct MessageBubble: View, Equatable {
     /// The swipe, the glyph it reveals and the bubble's width cap.
     private func positioned(_ view: some View) -> some View {
         view
-            .simultaneousGesture(swipeGesture)
+            .gesture(swipeGesture)
             // Once, as the pull crosses the line past which letting go
             // replies — the felt "it will take".
             .sensoryFeedback(.impact(weight: .light), trigger: swipe >= Self.swipeThreshold) { _, now in now }
@@ -252,10 +249,13 @@ struct MessageBubble: View, Equatable {
                     // readable at a glance; everyone else's is glass.
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(theme.accentFill)
+                } else if isPaper {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(PlacePalette.paper)
                 }
             }
             .glassEffect(
-                isMine ? .identity : .regular,
+                isMine || isPaper ? .identity : .regular,
                 in: .rect(cornerRadius: 18, style: .continuous)
             )
     }
@@ -282,7 +282,7 @@ struct MessageBubble: View, Equatable {
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .frame(width: size.width, height: size.height, alignment: .leading)
-            .background(isMine ? AnyShapeStyle(theme.accentFill) : AnyShapeStyle(Palette.bubblePreview))
+            .background(isMine ? AnyShapeStyle(theme.accentFill) : AnyShapeStyle(isPaper ? PlacePalette.paper : Palette.bubblePreview))
             .environment(\.theme, theme)
             .environment(\.colorScheme, scheme)
         let renderer = ImageRenderer(content: flat)

@@ -16,6 +16,10 @@ DOCS = os.path.join(ROOT, "Docs")
 CATALOG = [
     ("Start here", [
         ("Docs/Design/readability.html", "Readability and themes", "Measured contrast per theme, the text roles, surfaces and component rules, and what is left to swap.", "current"),
+        ("Docs/Immersive/plan.html", "Immersive plan", "Nestie on half of Today and in every tab's dock, a room to care for it by hand, a colour and scene per place: the order of work, budgets and the owner's calls.", "current"),
+        ("Docs/Immersive/experience.md", "Immersive: experience", "Every place, state, gesture and line of copy.", "current"),
+        ("Docs/Immersive/architecture.md", "Immersive: iOS architecture", "Scene host, Today's header, the dock, budgets, commits in order.", "current"),
+        ("Docs/Immersive/care-loop.md", "Immersive: care loop and server", "Three acts per family, the server fields, moments, visitors, pushes, pace.", "current"),
         ("Docs/Navigation/plan.html", "Navigation plan", "Where everything lives: tabs, segments, the top bar rule, names, and opening things from elsewhere.", "current"),
         ("Docs/Money/audit.html", "Money and Problems audit", "Money and House problems against Splitwise and the home apps: bugs, gap table, NestZone-only perks, payment links, a three-wave roadmap.", "current"),
         ("Docs/Calendar/sharing.html", "Calendar sharing plan", "Your iCloud/Gmail calendars both ways through EventKit, and filtering the calendar by person.", "current"),

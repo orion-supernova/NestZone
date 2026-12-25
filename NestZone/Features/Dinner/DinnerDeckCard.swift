@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A dish on the swipe deck: its photograph or colour-and-emoji cover full
+/// A dish on the swipe deck: its photograph or its drawn plate full
 /// bleed, and under it the name, how long it takes, how hard it is and how many
 /// are home to eat it.
 struct DinnerDeckCard: View {
@@ -50,18 +50,25 @@ struct DinnerDeckCard: View {
 }
 
 /// The picture of a dish, with no words on it: a recipe's own cover, or for a
-/// cuisine or a typed answer a colour and a large emoji. Also what lands in
+/// cuisine or a typed answer its plate on a cloth. Also what lands in
 /// the middle of the match.
 struct DinnerDeckArt: View {
     let candidate: DinnerCandidate
     let recipe: Recipe?
     let size: CGSize
 
+    private var plate: PlateArt {
+        switch candidate.kind {
+        case .cuisine: PlateArt(dish: .of(Cuisine(rawValue: candidate.value)), seed: candidate.value)
+        case .recipe, .custom: PlateArt(name: candidate.displayTitle)
+        }
+    }
+
     var body: some View {
         if let recipe {
             RecipeArt(recipe: recipe, size: size)
         } else {
-            RecipeCover(emoji: candidate.glyph, tint: RecipeArt.Look.index(for: candidate.displayTitle), emojiSize: 112)
+            RecipeCover(plate: plate, tint: RecipeArt.Look.index(for: candidate.displayTitle), plateSize: min(size.width, size.height) * 0.8)
         }
     }
 }
@@ -94,14 +101,6 @@ extension DinnerCandidate {
         switch kind {
         case .cuisine: Cuisine(rawValue: value).map { String(localized: $0.title) } ?? label
         case .recipe, .custom: label
-        }
-    }
-
-    /// The big picture on a card with no photograph.
-    var glyph: String {
-        switch kind {
-        case .cuisine: Cuisine(rawValue: value)?.emoji ?? "🍽️"
-        case .recipe, .custom: "🍽️"
         }
     }
 }

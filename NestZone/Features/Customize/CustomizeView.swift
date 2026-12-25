@@ -20,6 +20,7 @@ public struct CustomizeView: View {
 
     public var body: some View {
         List {
+            if store.homeID != nil, CompanionFlag.isEnabled { nestieSection }
             if store.homeID != nil { dockSection }
             todaySection
             Section {
@@ -43,6 +44,35 @@ public struct CustomizeView: View {
                 Button { store.send(.doneTapped) } label: { Text(L10n.commonDone) }
                     .accessibilityIdentifier("CustomizeDone")
             }
+        }
+    }
+
+    /// Nestie's window on Today: big, small or none, per house on this phone.
+    private var nestieSection: some View {
+        Section {
+            Picker(selection: Binding(
+                get: { store.nestie },
+                set: {
+                    picks += 1
+                    store.send(.nestieSizePicked($0), animation: Motion.spring)
+                }
+            )) {
+                ForEach(NestieSize.allCases) { size in
+                    Text(size.title).tag(size)
+                }
+            } label: {
+                Label { Text(L10n.nestieSettingTitle) } icon: { Image(systemName: "leaf.fill") }
+            }
+            .pickerStyle(.menu)
+            .accessibilityIdentifier("Customize.nestie")
+
+            if store.nestie == .off {
+                Button { store.send(.visitTapped) } label: {
+                    Label { Text(L10n.nestieVisit) } icon: { Image(systemName: "door.left.hand.open") }
+                }
+            }
+        } footer: {
+            Text(L10n.nestieSettingFooter)
         }
     }
 

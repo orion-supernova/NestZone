@@ -56,6 +56,97 @@
   ],
   "entries": [
     {
+      "slug": "2.3.0-places",
+      "version": "2.3.0",
+      "kind": "feature",
+      "draft": false,
+      "title": "Your house came to life",
+      "body": "Every screen is now a little place of its own, and Nestie got a proper window on Today and a room you can visit.",
+      "highlights": [
+        "Touch the pictures. The washing swings, the egg flips, the lamp goes out, and drag the sun to change the sky",
+        "Tick off a chore and the washing comes off the line. Buy something and the bowl fills up",
+        "Nestie takes up half of Today, and has a whole room where you water, stroke and play by hand",
+        "Scan a receipt or a bill: take a photo, check it, done. It's read on your phone",
+        "Dinner on a plate, films in your hand, and lists on coloured paper",
+        "Recipes without a photo get a drawn plate, and you can pick which one",
+        "The Plus tag shows how much is Plus: full for a whole screen, half for a few extras. Hold a name to see what",
+        "The bar above the tabs shows what's on now. Swipe it for more",
+        "Too much? Turn off Places in colour in Settings, or make Nestie smaller in Edit Today"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Evin canlandı",
+          "body": "Artık her ekran ayrı bir köşe. Nestie'nin de Bugün'de kocaman bir penceresi ve gezebileceğin bir odası var.",
+          "highlights": [
+            "Resimlere dokun. Çamaşırlar sallanıyor, yumurta takla atıyor, lamba sönüyor, güneşi sürükleyince gökyüzü değişiyor",
+            "Bir işi bitir, çamaşır ipten insin. Bir şey al, kase dolsun",
+            "Nestie Bugün'ün yarısını kaplıyor. Kendi odasında elinle sula, sev, oyna",
+            "Fişi ya da faturayı tara: fotoğrafını çek, bir bak, tamam. Hepsi telefonunda okunuyor",
+            "Akşam yemeği tabakta, filmler elinde, listeler renkli kağıtta",
+            "Fotoğrafı olmayan tariflerin artık çizilmiş bir tabağı var, istediğini seçebiliyorsun",
+            "Plus etiketi artık ne kadarının Plus olduğunu gösteriyor: doluysa ekranın tamamı, yarımsa birkaç ekstra. Ayrıntısı için isme basılı tut",
+            "Sekmelerin üstündeki çubuk şu an ne varsa onu gösteriyor. Devamı için kaydır",
+            "Fazla mı geldi? Ayarlar'dan Renkli ekranlar'ı kapat ya da Bugün'ü düzenle'den Nestie'yi küçült"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Hemmet har fått liv",
+          "body": "Varje skärm är nu en egen liten plats, och Nestie har fått ett riktigt fönster på Idag och ett rum att hälsa på i.",
+          "highlights": [
+            "Rör vid bilderna. Tvätten gungar, ägget slår en volt, lampan släcks, och dra solen så ändras himlen",
+            "Bocka av en syssla så åker tvätten ner från linan. Köp något så fylls skålen",
+            "Nestie tar halva Idag, och har ett eget rum där du vattnar, klappar och leker för hand",
+            "Skanna ett kvitto eller en räkning: ta en bild, kolla, klart. Allt läses i din telefon",
+            "Middagen på en tallrik, filmerna i handen och listorna på färgat papper",
+            "Recept utan bild får en ritad tallrik, och du kan välja vilken",
+            "Plus-märket visar hur mycket som är Plus: fullt för hela skärmen, halvt för några extra. Håll på ett namn för att se vad",
+            "Raden ovanför flikarna visar vad som händer nu. Svep för mer",
+            "Blir det för mycket? Stäng av Färgglada platser i Inställningar, eller gör Nestie mindre i Redigera Idag"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "2.2.0-fixes",
+      "version": "2.3.0",
+      "kind": "improvement",
+      "draft": false,
+      "title": "Fixes and improvements",
+      "body": "Keep the invoice with the bill, and PDF receipts with the expense.",
+      "highlights": [
+        "Added documents on bills: snap, scan or pick the invoice or the contract, and it stays with the bill",
+        "Added PDFs on expenses: the receipt a shop emailed you goes next to the photos",
+        "Added sharing for any document, so the invoice can go straight to whoever needs it",
+        "Fixed recipe pages that could slide sideways when the photo was very wide"
+      ],
+      "translations": [
+        {
+          "language": "tr",
+          "title": "Düzeltmeler ve iyileştirmeler",
+          "body": "Fatura artık faturanın yanında duruyor, PDF fişler de harcamanın yanında.",
+          "highlights": [
+            "Faturalara belge eklendi: faturayı ya da sözleşmeyi çek, tara ya da dosyadan seç, faturayla birlikte dursun",
+            "Harcamalara PDF eklendi: mağazanın mail attığı fiş, fotoğrafların yanına geliyor",
+            "Belgeleri paylaşma eklendi, fatura kime lazımsa direkt ona gidiyor",
+            "Fotoğrafı çok geniş olan tariflerde sayfa yana kayıyordu, düzeldi"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "Fixar och förbättringar",
+          "body": "Spara fakturan ihop med räkningen, och PDF-kvitton ihop med utgiften.",
+          "highlights": [
+            "Nu kan du lägga dokument på räkningar: fota, skanna eller välj fakturan eller avtalet, så ligger det kvar där",
+            "Nu kan du lägga PDF:er på utgifter: kvittot som butiken mejlade hamnar bredvid bilderna",
+            "Nu kan du dela ett dokument, så fakturan går direkt till den som behöver den",
+            "Fixat att receptsidor kunde glida i sidled när bilden var väldigt bred"
+          ]
+        }
+      ]
+    },
+    {
       "slug": "2.1.0-live",
       "version": "2.1.0",
       "kind": "feature",

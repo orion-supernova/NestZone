@@ -141,7 +141,9 @@ The plan went through five versions, each driven by your answers:
   - The tree is drawn only when what it shows changes.
   - The wind is a shear of that picture about the root, so the pot never
     moves.
-  - The scene holds still while Today scrolls and under any sheet.
+  - The scene holds still under any sheet. While Today scrolls it keeps
+    moving at half its frame rate, and in Low Power Mode or on a hot phone it
+    runs at 20 fps (`EffectsBudget`, December 2026; it used to freeze).
   - Choose and the album draw portraits as single still canvases.
 - **One house jar** (Kumbara) with **two currencies**, and every item priced in
   exactly one of them — never "100 Leaves or 5 Sparkles" for the same thing

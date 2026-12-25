@@ -18,6 +18,7 @@ enum CookingAccent {
 
     static func set(for themeID: String) -> Set {
         switch themeID {
+        case "paper": paper
         case "cyberpunk": cyberpunk
         case "retroWave": retroWave
         case "neonNight": neonNight
@@ -28,6 +29,8 @@ enum CookingAccent {
 
     // Light, dark, and each under Increase Contrast: the same four faces as
     // `Palette.ink*` and `Palette.fill*`.
+    // The activity's button writes in white, so the fill stays aubergine.
+    private static let paper = Set(ink: face("4A1F55", "F3DFC1", "2A1730", "FFEFD8"), fill: face("5B2A66", "7A3D88", "45194F", "5B2A66"))
     private static let basic = Set(ink: face("7B38ED", "B792F5", "5913D0", "D4BFF9"), fill: face("7C3AED", "7C3AED", "681CEA", "681CEA"))
     private static let cyberpunk = Set(ink: face("C80060", "FF7CBB", "980049", "FFB9DB"), fill: face("E5006D", "E5006D", "AF0054", "AF0054"))
     private static let retroWave = Set(ink: face("CD004A", "FF8CB5", "9C0038", "FFC6DB"), fill: face("E80053", "E80053", "B10040", "B10040"))

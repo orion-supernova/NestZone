@@ -1,0 +1,132 @@
+{
+ "en": {
+  "01": {
+   "t": "Your home,|full of life",
+   "s": "Everything the house needs today, on one screen"
+  },
+  "02": {
+   "t": "Water her.|Watch her grow",
+   "s": "Nestie grows as you get things done together"
+  },
+  "03": {
+   "t": "Finish a chore,|clear the line",
+   "s": "Everyone sees who's doing what"
+  },
+  "04": {
+   "t": "Dinner's decided",
+   "s": "Plan it, vote on it, cook it step by step"
+  },
+  "05": {
+   "t": "Swipe till it's|a match",
+   "s": "One film everyone actually wants to watch"
+  },
+  "06": {
+   "t": "Who owes who?|Sorted",
+   "s": "Snap the receipt, split it, settle up|With NestZone Plus"
+  },
+  "07": {
+   "t": "Stick it where|everyone looks",
+   "s": "The Wi-Fi, the bins, the landlord's number"
+  },
+  "08": {
+   "t": "One list, however|many shoppers",
+   "s": "Add it at home, tick it off in the shop"
+  },
+  "09": {
+   "t": "Plans everyone|knows about",
+   "s": "A shared calendar, free for the whole house"
+  },
+  "10": {
+   "t": "Something broke?|It's handled",
+   "s": "Who's on it, which parts, what it cost|With NestZone Plus"
+  }
+ },
+ "tr": {
+  "01": {
+   "t": "Evin canlandı",
+   "s": "Bugün evde ne varsa tek ekranda"
+  },
+  "02": {
+   "t": "Sula, sev,|büyüsün",
+   "s": "Siz işleri bitirdikçe Nestie büyüyor"
+  },
+  "03": {
+   "t": "İşi bitir,|ip boşalsın",
+   "s": "Kim ne yapıyor, herkes görüyor"
+  },
+  "04": {
+   "t": "Akşam yemeği|tamam",
+   "s": "Planla, oyla, adım adım pişir"
+  },
+  "05": {
+   "t": "Kaydır,|eşleşme çıksın",
+   "s": "Herkesin izlemek istediği o film"
+  },
+  "06": {
+   "t": "Kim kime borçlu?|Hallettik",
+   "s": "Fişi çek, bölüş, hesaplaş|NestZone Plus'ta"
+  },
+  "07": {
+   "t": "Yapıştır,|herkes görsün",
+   "s": "Wi-Fi şifresi, çöp günü, ev sahibinin numarası"
+  },
+  "08": {
+   "t": "Tek liste,|bütün ev",
+   "s": "Evden ekle, markette tikle"
+  },
+  "09": {
+   "t": "Planlardan|herkesin haberi var",
+   "s": "Ortak takvim, bütün eve bedava",
+   "size": 120
+  },
+  "10": {
+   "t": "Bir şey mi bozuldu?|Hallolur",
+   "s": "Kim ilgileniyor, hangi parça, kaça patladı|NestZone Plus'ta",
+   "size": 124
+  }
+ },
+ "sv": {
+  "01": {
+   "t": "Ett hem|fullt av liv",
+   "s": "Allt hemmet behöver idag, på en skärm"
+  },
+  "02": {
+   "t": "Vattna henne.|Se henne växa",
+   "s": "Nestie växer när ni får saker gjorda"
+  },
+  "03": {
+   "t": "Klart med sysslan?|Töm linan",
+   "s": "Alla ser vem som gör vad",
+   "size": 122
+  },
+  "04": {
+   "t": "Middagen|är bestämd",
+   "s": "Planera, rösta och laga steg för steg"
+  },
+  "05": {
+   "t": "Svep tills det|blir en match",
+   "s": "En film som alla faktiskt vill se"
+  },
+  "06": {
+   "t": "Vem är skyldig|vem? Löst",
+   "s": "Fota kvittot, dela upp det, gör upp|Med NestZone Plus"
+  },
+  "07": {
+   "t": "Sätt den där|alla ser den",
+   "s": "Wifi, sophämtning och hyresvärdens nummer"
+  },
+  "08": {
+   "t": "En lista|för hela hemmet",
+   "s": "Lägg till hemma, bocka av i affären"
+  },
+  "09": {
+   "t": "Planer som|alla vet om",
+   "s": "En delad kalender, gratis för hela hemmet"
+  },
+  "10": {
+   "t": "Något gick sönder?|Det löser sig",
+   "s": "Vem fixar, vilka delar, vad det kostade|Med NestZone Plus",
+   "size": 124
+  }
+ }
+}

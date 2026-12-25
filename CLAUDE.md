@@ -21,7 +21,8 @@ NestZone/                 the app target — one module, four layers
     Customize/            Today's sections: Automatic, Always or Off, and their order
     Now/                  the dock over the tab bar, and tonight's dinner
     Capture/              Add anything: one field that files a line in the right module
-    Companion/            Nestie: the house's plant or pet on Today (Debug builds only, for now)
+    Scan/                 a receipt or bill photographed, read on the phone, filed in Money
+    Companion/            Nestie: the house's plant or pet, half of Today, and its room
   Resources/              Localizable.xcstrings, bundled sample recipes
 backend/convex/           Convex functions (queries, mutations, actions)
 backend/changelog.json    the app's release notes — see "Shipping a change"
@@ -148,7 +149,8 @@ continuous animation, follows the same rules. Measure a switch with
 `-frameMeter 1 -openTab lists -segmentCycle 4` (Debug): it opens on that tab
 and, after five seconds, walks its segments every four, so each switch lands in
 a log window of its own (`-segmentCycle 1` walks every 1.5 s, straight from
-launch). `-frameMeter 2` also logs every late frame with its time, to see how a
+launch). `-autoScroll 1` scrolls the page on show up and down and logs where it is, and any
+measuring run keeps the phone awake. `-frameMeter 2` also logs every late frame with its time, to see how a
 switch splits across frames; `-appTabSegments "calendar,tasks,finance"` opens
 each tab on the segment you name, to measure a first build of any of them.
 
@@ -261,10 +263,13 @@ each tab on the segment you name, to measure a first build of any of them.
   turns it into a `Target`, and `MainFeature.open` decides. A new cross-link is
   a new `Target` case, not a push from inside a feature.
 - **The dock** (`NowFeature`, drawn by `NowDock` as the tab bar's bottom
-  accessory) shows the one live thing — an event under way or within three
-  hours, tonight's dinner after 16:00, an open movie round — and always a `+`
-  for Add anything. It lives for the whole tab bar, so its subscriptions do
-  too. `tabViewBottomAccessory(isEnabled:)` is 26.1, behind `#available`: the
+  accessory) pages sideways through the live things, most urgent first: an
+  event under way or within three hours, tonight's dinner after 16:00, an open
+  movie round. Each has a paper emblem that moves for a few seconds when it
+  arrives and then rests, and its own button (Join, Cook, Vote). The `+` is
+  always there; held, it picks a kind for Add anything. Nestie is not in the
+  dock (owner, 2026-12-25): Today has her. It lives for the whole tab bar, so
+  its subscriptions do too. `tabViewBottomAccessory(isEnabled:)` is 26.1, behind `#available`: the
   app's floor stays 26.0.
 - **Invites are links and QR codes; the typed code still works**
   (`Features/Invite/`, `InviteClient`, backend `invites.ts`). Settings →
@@ -309,17 +314,35 @@ each tab on the segment you name, to measure a first build of any of them.
 
 ## Nestie (the companion)
 
-A plant or pet the house grows from what it already does, on Today. The plan,
+A plant or pet the house grows from what it already does, at the top of
+Today. The plan,
 the decisions and what's next are in `Docs/Companion/HANDOFF.md` — read it
 before changing anything here.
 
+- **A window and a room (2.3.0).** Today opens on `NestieStage`, the live
+  scene full bleed under the status bar (`NestieSize`: Big, Small or Off per
+  phone and house, `appNestieSizes`, set in Customize Today; Big is 55% of the
+  screen, Small 34%), with one care button; its height never moves per frame.
+  Every touch on the picture is answered (`ScenePlay`), and a sideways rub
+  strokes her while the page keeps its own scroll. Her name opens
+  `NestieRoom`, a full-screen cover that is one scroll (the picture collapses,
+  it never pins a small list under itself), with the hand care, growth, what the house
+  did, Decorate, Album, Holidays and the jar. There is exactly one live scene:
+  the stage holds still under the room, under covering sheets and off stage
+  (`rootOnStage`), and draws nothing then. Everything Nestie presents is in
+  `CompanionPresentations`, attached to the tab bar and to the room, and only
+  the top one presents. Care has three acts (`CareAct`); one write per act,
+  and every hand gesture has a one-tap twin. Housemates' doings become moments
+  through `HouseEventLog` (baseline first, others only, under three minutes,
+  one line per burst, one per ten seconds); only this person's own completions
+  and the log move the drop, so nothing plays twice.
 - **Ships from 1.12.0, free** (`CompanionFlag` is on in every build). The Lab,
   the bench and every launch-argument hook stay Debug-only, reached from
   Settings → Developer. A release build offers only what is drawn
   (`Species.onShelf`, `DecorItem.onShelf`), never the emoji stand-ins. At the
   release set the backend env: `APPLE_APP_ID=6749852085`,
-  `JAR_ENVIRONMENTS=Production,Sandbox` while the build is in review and then
-  `Production`, and `COMPANION_NOTIFY=on`.
+  `JAR_ENVIRONMENTS=Production,Sandbox` (Sandbox stays on: the owner tests from
+  TestFlight, 2026-12-25), and `COMPANION_NOTIFY=on`.
 - **The Lab (Debug only, `Features/Companion/Lab/`) has a master switch,
   "Pretend house", off by default.** Off, the card is the real house and the
   Lab only changes how it looks (`LabLook`: mood, hour and day, birthday,
@@ -352,6 +375,20 @@ before changing anything here.
   part. The MVP's one-phone file is offered once per person and home to
   `importLocal` and kept. `-nestieBench 1` runs it signed out against a
   stand-in server (`-nestieOrder pushFirst|answerFirst`).
+- **Three acts, one care.** `companion:care` takes an optional `act`
+  (`nourish`, `delight`, `cuddle`; absent is what the old button drew,
+  `defaultAct`). An act is only a record (`acts` on the day's care row,
+  `care_acts` on the companion, ten minutes apart): growth, `counted` and the
+  ledger keys never read it. A companion's `name` (`companion:rename`, 24
+  characters as a person counts them) goes with it to the album and never into
+  a push.
+- **Visitors are computed, never stored** (`visitsFor`, lib/visitors.ts): the
+  house's id and day alone, six a fortnight, no reward. Its table is in dated
+  editions: add one, never edit one.
+- **Nestie's ordinary pushes are capped** (`mayNudge`, `notes_sent`): one a
+  house day, two in seven days, giving way to ready, vote and arrived. A care
+  is pushed only when it woke Nestie up. `node backend/scripts/test-companion.mjs`
+  runs the real handlers in memory, without the deployment.
 - **A graduation is never lost.** When `start` graduates a ready companion in
   the same write (`graduated`), the moment is held in `State.moment` (memory
   only: after a relaunch the album card is the record) and plays once, 450 ms
@@ -374,8 +411,13 @@ before changing anything here.
   `front`) render asynchronously (`Canvas(rendersAsynchronously: true)`): drawn
   into the parent layer, every scene frame re-encoded the whole screen on the
   main thread, and a full set of decorations dropped a frame every few seconds
-  (RULES.md §16). The scene also holds still while Today scrolls
-  (`isScrolling`) and when a sheet covers it (`paused`; not at half height), and a grid of portraits uses
+  (RULES.md §16). While Today scrolls the scene keeps moving at half its
+  frame rate, never below 15 fps (`isScrolling` feeds `frameInterval`; every
+  frame is drawn from the clock, so it is fewer frames, not slower motion). In
+  Low Power Mode or on a hot phone it runs at 20 (`EffectsBudget.saver`), and
+  every rate divides 60 with the interval a touch under the beat
+  (`EffectsBudget.interval`), so frames never slip to the next vsync; it
+  holds still when it is scrolled offscreen (`isVisible`) and when a sheet covers it (`paused`; not at half height), and a grid of portraits uses
   `ScenePortrait` — one still canvas each, never a live `CompanionScene`. The
   tree is keyed on seed *and* species: a new companion keeps the old seed until
   something graduates. Measure before and after any change to the scene:
@@ -445,7 +487,7 @@ before changing anything here.
   `@AppStorage` as a string). `StoreDemoLaunch` opens screens ~3 s after
   launch, waiting for their data: `-openConversation first` (first group chat,
   else first chat), `-openMovieNight 1`, `-openRecipe first`, `-openIssue first`
-  (first open problem), `-calendarMode agenda|week|month`. `-switchHome "Our Place"` opens a house by name (remembered on the device; it is how a recording gets into a screenshot house), and `-todayGlide 1` drifts Today to its foot once over five seconds, for App Store preview video (`Docs/Launch/marketing.html`).
+  (first open problem), `-calendarMode agenda|week|month`. `-switchHome "Our Place"` opens a house by name (remembered on the device; it is how a recording gets into a screenshot house), and `-todayGlide 1` drifts Today to its foot once over five seconds, for App Store preview video (`Docs/Launch/marketing.html`). `-nestieLookGrowth 0.86` and `-nestieLookDate 2026-12-16T10:30` (Debug) draw Nestie more grown, or on another day, and write nothing. The 2.3 store pictures are `Docs/Launch/screenshots/places/` (`capture.sh`, then `compose3.py`).
 - **The shop is an ordinary NestZone screen that happens to sell things.**
   Glass cards on the Backdrop, the theme's accent, the app's type, SF Symbols.
   Money is `Amount` (`leaf.fill` and `sparkle`, colour on the glyph only via
@@ -473,7 +515,7 @@ before changing anything here.
 embedded in the app, same team and automatic signing). `NestZoneShared/` is
 compiled into **both** targets and must stay free of TCA and of anything from
 the app's design system: the activity's attributes, its intents, the channel
-the buttons use, `CookingAccent` (the five themes' accent by value, copied from
+the buttons use, `CookingAccent` (the six themes' accent by value, copied from
 `Palette`; change both together) and `CookingActivity.xcstrings`. The extension
 cannot see `L10n`, so its words are `CookingActivityText` over that catalog
 (same rules: no literals, Turkish written as Turkish), each built for the
@@ -792,6 +834,60 @@ makes fixing a typo in an old note free.
   lookups; those are listed in Up next.)
 - **Colours** are `static let` constants in `Palette`. Never build a `Color` or
   gradient inside a `body`.
+- **The theme colours what you touch; the place colours where you are**
+  (2.3.0, `Design/Place/`). Each module is a `HousePlace` with a field (behind
+  the bar and the segment names) and a flat ground; `\.place` is set by
+  `SegmentedRoot`, `PlaceField` and Today, and is `nil` when "Places in colour"
+  (`appPlacesInColour`) is off, which is the plain look: wash and glass cards.
+  Read it through `@LivePlace`, which is also `nil` in anything presented. In a
+  place, cards are paper (`GlassCardSurface` switches by itself), headings are
+  Young Serif (`displayFont`, headings only, never body text or numbers), the
+  bar's add uses `barAddInk()` and loading blocks are `SkeletonBlock`. Groups are
+  coloured sheets, not white pills: `PaperTone.turn(index)` with `.paperTone`
+  outside a card, or `.paperRow` for `List` rows that share one sheet.
+- **Scenery is a pure painter** (`SceneryPainter`, `Design/Place/Scenery/`):
+  model, previous model and time in, shapes out, no state and no store. It is
+  the exception to "nothing runs continuously at rest", because
+  `PlaceScenery` stops it when the segment, tab, a sheet, scrolling, the
+  background or Reduce Motion hides it, and runs at 15 fps on a phone saving
+  power. What changes while unseen plays when it is seen.
+  A painter names its `spots`, so every object answers a finger (`wobble`,
+  `played`, `isOn`, `finger`); the host owns the haptic, the hit sizes and the
+  horizontal sweep. Anything new that
+  covers the tab bar goes into `MainFeature.State.isInFront`, or the scenery
+  and Nestie keep moving under it. The scenery says nothing the list does not,
+  so it is hidden from VoiceOver.
+- **No `DragGesture` on anything that lives in a scrolling page.** Even as a
+  `simultaneousGesture` it takes the finger whichever way it goes, and the page
+  under it does not scroll (recipe cards and the scenes moved the page by 0 pt).
+  A sideways drag is `SidewaysPan`, a press that must start at once is
+  `TouchHold` (both `Design/SidewaysPan.swift`, UIKit recognisers): each always
+  says when it ended, taken away or not. `SidewaysPan`
+  measures from where the finger landed: the pan's own translation is still zero
+  when UIKit asks whether it should begin, which once refused every swipe to
+  delete and to reply. A moment keyed on a counter remembers
+  the last one it played, or it plays again each time the screen returns.
+- **Plus marks say how much is Plus.** `PlusTag` full: the whole screen is Plus.
+  `PlusExtrasMark` half full: free, with Plus extras. A lock: this house has no
+  Plus. On a coloured bar they are solid in `\.fieldInk` with the word cut out
+  in `\.fieldTone` (tints there could not be told apart). Tapping the chosen
+  name again, or holding any name, opens `PlusExtrasSheet`, which carries the
+  key. A new Plus area is a case in `PlusArea`.
+- **A dish without a photo is drawn, never an emoji**: `PlateArt(recipe:)`, on a
+  cloth where it fills a picture (`RecipeCover`). `recipe.icon` on the server
+  stays one emoji, because older builds draw it; `Dish.of(icon:)` maps it to a
+  plate and the picker stores `Dish.icon`. `-plainCovers 1` hides every photo.
+- **Sticky notes are post-its**: cut square, strong colours, a curled foot, on
+  every ground. Not pastel and not rounded (owner, 2026-12-25).
+- **Nestie's water comes out of one can**: the one on the sill, picked up
+  (`SceneLayout.lifting`, `CareOverlay.can`), never a second can or drops from
+  the sky.
+- **A scan is read on the phone** (Vision, `ScanParser`, plain rules with tests)
+  and nothing is filed or ticked before the person has seen it. Shopping ticks
+  need the whole word, and a bare "$" or "kr" is the house's own currency.
+- **On an accent fill write `theme.onAccent`, never white.** Paper, the default
+  theme, has a cream fill in the dark. A prominent glass button needs both
+  `.tint(theme.accentFill)` and `.foregroundStyle(.onAccent)`.
 - **Glass goes on things that float** — cards, controls, bars. Never on a
   full-screen background. Sibling glass belongs in a `GlassGroup`.
 - **Shared settings** are `@Shared` app-storage keys in `Design/AppSettings.swift`.
@@ -879,9 +975,10 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
 #   npx convex env set APPLE_APP_ID <digits>
 # Which environments may credit a jar. Production is always in. Sandbox is
 # free to the buyer, so on this one deployment it mints Sparkles for anyone
-# with a sandbox account: on for a TestFlight round, off after. **While a
+# with a sandbox account. **While a
 # build is in App Review, JAR_ENVIRONMENTS must include Sandbox, or the
-# reviewer's purchase won't deliver; remove it after.** "Xcode" (the
+# reviewer's purchase won't deliver.** It stays on after too (owner, 2026-12-25:
+# they test from TestFlight). "Xcode" (the
 # StoreKit configuration file, signed by your own Mac, unverifiable) is
 # accepted only for the admins and JAR_TEST_USER_IDS, and is for development.
 #   npx convex env set JAR_ENVIRONMENTS "Production"
@@ -916,7 +1013,8 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
 #                          notifications for a house without Pro. Unset: every gate is a no-op. Turn it
 #                          on only per DEPRECATIONS.md ("Switches that narrow").
 #   PRO_SANDBOX=on         sandbox purchases count (TestFlight, App Review);
-#                          off after, like JAR_ENVIRONMENTS.
+#                          stays on, like Sandbox in JAR_ENVIRONMENTS, by
+#                          the owner's decision (2026-12-25).
 #   PRO_COMP_USER_IDS      comma-separated user ids that are always Pro (the
 #                          owner's testing; never a sales channel).
 #   npx convex env set REVENUECAT_SECRET_KEY sk_...
@@ -1049,6 +1147,24 @@ cd backend && npx convex run inbox:syncChangelog "$(cat changelog.json)"
   (`moderation:sweepReports`, daily 03:30, holds released first; open
   reports never), and `moderation:sweepHidden` (weekly) drops hides whose
   message or file is gone.
+- **Documents on money are rows, not arrays** (2.2.0, `moneyFiles.ts`,
+  lib/moneyFiles.ts; client `MoneyFilesFeature`, `MoneyFilesStrip`). The
+  invoice on a bill and a PDF receipt on an expense are `money_files` rows
+  (`parent` "bill" or "expense", `parent_id`, the file, a small copy, `image`
+  or `pdf`), six at most per parent. An expense's receipt *photos* stay in
+  `expenses.receipts`: builds before 2.2.0 draw that array as pictures, and a
+  PDF in it would be a broken image there. What a file is comes from the
+  content type storage recorded (pictures and PDFs only, 20 MB a PDF), never
+  from the phone. Attaching to a bill is a Plus write like every bill write;
+  to an expense it is free like a receipt photo; `remove` and `forParent`
+  never refuse. Rows go only through `detachMoneyFile` / `discardMoneyFiles`
+  (bill and expense deletes, the house purge, a moderator's delete), which
+  free the files through `discardFile`. One report kind, `moneyFile`, keyed on
+  the file's storage id and hidden as `issuePhoto` like the other photos.
+  `listBills` adds `file_count` for the row's paperclip. Budgets carry none on
+  purpose: a budget is a number, deleted without asking. A third parent is a
+  literal in `parent`, a case in `loadParent`, and its delete calling
+  `discardMoneyFiles`.
 - `convex/crons.ts` runs `finance:sweepReminders` daily at 08:00 UTC. It is
   idempotent by design — every nudge is recorded against
   `<due_date>:<daysBefore>` before it is sent, because a duplicate reminder is

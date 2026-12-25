@@ -30,6 +30,7 @@ import { requireUser, requireHomeMember, requireDocHome } from "./lib/auth";
 import { requireMembers, requireRef, requireSameHome } from "./lib/relations";
 import { proAllows, requirePro } from "./lib/pro";
 import { claimNewFile } from "./lib/files";
+import { discardMoneyFiles, moneyFileSummary, moneyFilesOf } from "./lib/moneyFiles";
 import { discardFile } from "./lib/moderation";
 import { awayInRange } from "./lib/away";
 import { emailFor } from "./lib/users";
@@ -501,6 +502,8 @@ export async function detachReceipt(
  */
 export async function cascadeExpense(ctx: MutationCtx, expense: Doc<"expenses">): Promise<void> {
   await discardReceipts(ctx, expense);
+  // Its documents (2.2.0): PDFs and anything else in `money_files`.
+  await discardMoneyFiles(ctx, expense._id);
   // In batches until none are left: links are capped at MAX_TRIP_ITEMS per
   // expense and comments are few, so this is a pass or two.
   for (;;) {
@@ -608,10 +611,25 @@ async function withLinkTitles(
   }
 
   // The first receipt's small copy, for the row's thumbnail (2.1.0). One
-  // signed URL per row that has a receipt; most rows have none.
+  // signed URL per row that has a receipt; most rows have none. An expense
+  // with only documents (a PDF receipt, 2.2.0) shows the first one's small
+  // copy instead; that read is skipped when every row has a photo or there
+  // are no rows.
+  const bare = rows.filter((e) => !(e.receipt_thumbs?.[0] ?? e.receipts?.[0]));
+  const documents = new Map<string, { count: number; thumb: Id<"_storage"> | undefined }>();
+  if (bare.length > 3) {
+    for (const [id, summary] of await moneyFileSummary(ctx, homeId, "expense")) documents.set(id, summary);
+  } else {
+    // One expense's page, or a short list: its own rows, so the read does not
+    // depend on every other expense's documents.
+    for (const e of bare) {
+      const files = await moneyFilesOf(ctx, e._id);
+      documents.set(e._id, { count: files.length, thumb: files.find((f) => f.thumb)?.thumb });
+    }
+  }
   const thumbUrls = await Promise.all(
     rows.map((e) => {
-      const thumb = e.receipt_thumbs?.[0] ?? e.receipts?.[0];
+      const thumb = e.receipt_thumbs?.[0] ?? e.receipts?.[0] ?? documents.get(e._id)?.thumb;
       return thumb ? ctx.storage.getUrl(thumb) : Promise.resolve(null);
     }),
   );
@@ -621,6 +639,9 @@ async function withLinkTitles(
     event_title: e.event_id ? (titles.get(e.event_id) ?? null) : null,
     issue_title: e.issue_id ? (repairs.get(e.issue_id) ?? null) : null,
     receipt_thumb_url: thumbUrls[i],
+    // Documents on an expense with no receipt photo (2.2.0): the row's
+    // paperclip when none of them has a small copy to show.
+    file_count: documents.get(e._id)?.count ?? 0,
   }));
 }
 
@@ -716,9 +737,14 @@ export const listBills = query({
       .query("bills")
       .withIndex("by_home", (q) => q.eq("home_id", homeId))
       .collect();
+    // How many documents each carries (2.2.0), for the paperclip on its row.
+    const documents = bills.length > 0
+      ? await moneyFileSummary(ctx, homeId, "bill")
+      : new Map<string, { count: number }>();
     return bills
       .filter((b) => (includeArchived ? true : !b.is_archived))
-      .sort((a, b) => a.due_date - b.due_date);
+      .sort((a, b) => a.due_date - b.due_date)
+      .map((b) => ({ ...b, file_count: documents.get(b._id)?.count ?? 0 }));
   },
 });
 
@@ -2338,6 +2364,8 @@ export const removeBill = mutation({
     if (!bill) return { ok: true };
     await requireDocHome(ctx, bill, "Bill");
     // The expenses it produced keep their `bill_id`; they are history and stay.
+    // Its own documents go with it (2.2.0).
+    await discardMoneyFiles(ctx, id);
     await ctx.db.delete(id);
     return { ok: true };
   },

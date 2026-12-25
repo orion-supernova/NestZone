@@ -1219,6 +1219,34 @@ export default defineSchema({
     .index("by_home", ["home_id"])
     .index("by_home_category", ["home_id", "category"]),
 
+  // Documents on money (2.2.0, moneyFiles.ts): the invoice or contract on a
+  // bill, a PDF receipt on an expense. One row per file. An expense's receipt
+  // photos are not here: they stay in `expenses.receipts`, which builds before
+  // 2.2.0 draw as pictures. Rows are deleted only through lib/moneyFiles.ts,
+  // which frees the file with them.
+  money_files: defineTable({
+    home_id: v.id("homes"),
+    parent: v.union(v.literal("expense"), v.literal("bill")),
+    /** The bill's or expense's id. A string, so one index serves both. */
+    parent_id: v.string(),
+    file: v.id("_storage"),
+    /** A small picture of it: the photo at 320 px, or a PDF's first page. */
+    thumb: v.optional(v.id("_storage")),
+    /** Decided by the server from the uploaded content type. */
+    type: v.union(v.literal("image"), v.literal("pdf")),
+    /** The file's own name, when it had one ("Lease 2026.pdf"). */
+    name: v.optional(v.string()),
+    /** Bytes, as storage counted them. */
+    size: v.number(),
+    /** A PDF's page count, as the phone read it. */
+    pages: v.optional(v.number()),
+    uploaded_by: v.id("users"),
+    created: v.number(),
+  })
+    .index("by_parent", ["parent_id", "created"])
+    .index("by_home_parent", ["home_id", "parent"])
+    .index("by_file", ["file"]),
+
   // --- Calendar & Events -----------------------------------------------------
   //
   // One row is a *series*, not an appointment. A one-off event is a series of
@@ -1849,6 +1877,12 @@ export default defineSchema({
      * hemisphere can't be flipped to bring a season's species round early.
      */
     region_set_at: v.optional(v.number()),
+    /**
+     * Nestie's pushes in the last 7 house days, one row each: what the cap
+     * reads (`mayNudge`, lib/companionVote.ts). Written with the push, and
+     * pruned to the week on every write.
+     */
+    notes_sent: v.optional(v.array(v.object({ day: v.string(), key: v.string() }))),
     created: v.number(),
     updated: v.number(),
   }).index("by_home", ["home_id"]),
@@ -1926,6 +1960,21 @@ export default defineSchema({
      * existed, which nobody is shown late.
      */
     uncelebrated: v.optional(v.array(v.id("users"))),
+    /**
+     * The last time each of the three acts was done, and by whom: how fresh a
+     * wish looks. At most one entry per act. Never read by growth.
+     */
+    care_acts: v.optional(
+      v.array(
+        v.object({
+          act: v.union(v.literal("nourish"), v.literal("delight"), v.literal("cuddle")),
+          at: v.number(),
+          user_id: v.id("users"),
+        }),
+      ),
+    ),
+    /** What the house calls this one (`companion:rename`), kept on its album card. Absent: no name. */
+    name: v.optional(v.string()),
   })
     // The album: `eq(status, "graduated")`, newest first.
     .index("by_home_status_graduated", ["home_id", "status", "graduated_at"])
@@ -2013,6 +2062,8 @@ export default defineSchema({
     weight: v.number(),
     /** For chores: the title, normalised, to spot the same chore twice in a day. */
     title_key: v.optional(v.string()),
+    /** Care rows only: which acts this person did that day, each once. Growth never reads it. */
+    acts: v.optional(v.array(v.union(v.literal("nourish"), v.literal("delight"), v.literal("cuddle")))),
   })
     .index("by_companion_key", ["companion_id", "key"])
     // Recounting one day.
@@ -2156,6 +2207,8 @@ export default defineSchema({
       v.literal("expenseComment"),
       // A photo of something the house owns (assets.ts, 2.1.0), by storage id.
       v.literal("assetPhoto"),
+      // A document on a bill or an expense (moneyFiles.ts, 2.2.0), by storage id.
+      v.literal("moneyFile"),
     ),
     /**
      * What the report is about: the message id, or the storage id of the

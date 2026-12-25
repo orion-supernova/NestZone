@@ -6,6 +6,7 @@ public struct NotesView: View {
     @Bindable var store: StoreOf<NotesFeature>
 
     @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The notes already on the board when it loaded. They are not news, so
     /// they never slap down — not on the first frame, and not when they scroll
@@ -29,27 +30,31 @@ public struct NotesView: View {
 
     public var body: some View {
         ScrollView {
-            if store.isLoading {
-                grid { SkeletonList(rows: 6, height: 120) }
-            } else if store.visibleNotes.isEmpty {
-                if store.searchText.isEmpty {
-                    EmptyStateView(
-                        title: L10n.notesEmptyStateTitle,
-                        message: L10n.notesEmptyStateSubtitle,
-                        symbol: "note.text",
-                        action: .init(title: L10n.notesAddFirst) { store.send(.composeTapped) }
-                    )
-                    .padding(.top, 60)
+            VStack(spacing: 0) {
+                NotesSceneryRow(store: store)
+
+                if store.isLoading {
+                    grid { SkeletonList(rows: 6, height: 120) }
+                } else if store.visibleNotes.isEmpty {
+                    if store.searchText.isEmpty {
+                        EmptyStateView(
+                            title: L10n.notesEmptyStateTitle,
+                            message: L10n.notesEmptyStateSubtitle,
+                            symbol: "note.text",
+                            action: .init(title: L10n.notesAddFirst) { store.send(.composeTapped) }
+                        )
+                        .padding(.top, 60)
+                    } else {
+                        EmptyStateView(
+                            title: L10n.notesSearchEmptyTitle,
+                            message: L10n.notesSearchEmptyMessage,
+                            symbol: "magnifyingglass"
+                        )
+                        .padding(.top, 60)
+                    }
                 } else {
-                    EmptyStateView(
-                        title: L10n.notesSearchEmptyTitle,
-                        message: L10n.notesSearchEmptyMessage,
-                        symbol: "magnifyingglass"
-                    )
-                    .padding(.top, 60)
+                    notesGrid
                 }
-            } else {
-                notesGrid
             }
         }
         .background(Backdrop(tint: theme.accent))
@@ -59,7 +64,7 @@ public struct NotesView: View {
             ToolbarItem(placement: .topBarLeading) { HouseStatsButton() }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { store.send(.composeTapped) } label: {
-                    Image(systemName: "square.and.pencil")
+                    Image(systemName: "square.and.pencil").barAddInk()
                 }
                 .accessibilityLabel(Text(L10n.notesComposeTitle))
             }
@@ -124,12 +129,57 @@ public struct NotesView: View {
                     // lazy, so a note scrolled to later would otherwise fade in
                     // behind up to a third of a second of delay.
                     .appear(index < 8 ? index : 0)
+                    // A note taken down peels off from a corner. A note that a
+                    // search hides only fades: it is still on the board.
+                    .transition(.asymmetric(
+                        insertion: .identity,
+                        removal: reduceMotion || !store.searchText.isEmpty ? .opacity : AnyTransition(Peel())
+                    ))
                 }
             }
             .padding(.horizontal, Metrics.screenPadding)
             .padding(.bottom, Metrics.scrollBottomInset)
         }
         .animation(Motion.spring, value: store.visibleNotes)
+    }
+}
+
+/// Paper coming off a board: it lifts from the top corner, curls away and
+/// drops.
+private struct Peel: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        let off = phase == .didDisappear
+        content
+            .rotation3DEffect(.degrees(off ? -65 : 0), axis: (x: 1, y: -1, z: 0), anchor: .topLeading, perspective: 0.6)
+            .rotationEffect(.degrees(off ? 12 : 0), anchor: .topLeading)
+            .offset(y: off ? 70 : 0)
+            .opacity(off ? 0 : 1)
+    }
+}
+
+/// The corkboard, with what the house has pinned.
+private struct NotesSceneryRow: View {
+    let store: StoreOf<NotesFeature>
+    @LivePlace private var place
+
+    var body: some View {
+        // Nothing at all in the plain look, not an empty row.
+        if place != nil {
+            PlaceScenery(CorkScenery.self, model: model)
+                .padding(.bottom, Metrics.stackSpacing)
+        }
+    }
+
+    private var model: CorkScenery.Model {
+        let pinned = store.notes
+            .filter(\.isPinned)
+            .sorted { Timestamp.newestFirst($0.created, $1.created) }
+        return CorkScenery.Model(
+            slips: pinned.prefix(CorkScenery.Model.capacity).map {
+                .init(seed: HomePaper.seed($0.id.rawValue), colour: StickyColor.parse($0.color).rawValue)
+            },
+            isLoaded: !store.isLoading
+        )
     }
 }
 
@@ -141,6 +191,11 @@ private struct NoteCard: View {
     let onPin: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
+
+    @LivePlace private var place
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Times the pin has been pushed in while this card was watching.
+    @State private var punches = 0
 
     var body: some View {
         StickyNote(
@@ -164,16 +219,34 @@ private struct NoteCard: View {
             }
         }
         // A pin, small, where a real one would go.
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: place == nil ? .topTrailing : .top) {
             if note.isPinned {
-                Image(systemName: "pin.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Palette.paperInkSecondary)
-                    .rotationEffect(.degrees(35))
-                    .padding(8)
-                    .accessibilityHidden(true)
-                    .transition(.scale.combined(with: .opacity))
+                Group {
+                    if place == nil {
+                        Image(systemName: "pin.fill")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Palette.paperInkSecondary)
+                            .rotationEffect(.degrees(35))
+                            .padding(8)
+                    } else {
+                        PaperPin(punches: punches).offset(y: -5)
+                    }
+                }
+                .accessibilityHidden(true)
+                .transition(.scale.combined(with: .opacity))
             }
+        }
+        // The sheet gives under the pin as it goes in.
+        .keyframeAnimator(initialValue: 0.0, trigger: reduceMotion || place == nil ? 0 : punches) { content, angle in
+            content.rotationEffect(.degrees(angle), anchor: .top)
+        } keyframes: { _ in
+            LinearKeyframe(0, duration: 0.18)
+            CubicKeyframe(3.5, duration: 0.09)
+            CubicKeyframe(-2.5, duration: 0.12)
+            SpringKeyframe(0, duration: 0.25)
+        }
+        .onChange(of: note.isPinned) { _, pinned in
+            if pinned { punches += 1 }
         }
         .contextMenu {
             Button { onPin() } label: {

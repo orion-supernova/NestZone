@@ -90,7 +90,7 @@ public struct IssueDetailView: View {
         }
         .safeAreaInset(edge: .bottom) { if pro.isPro { composer } }
         // The problem is fixed. The one thing on this screen worth celebrating.
-        .overlay { ConfettiBurst(trigger: store.fixedCelebration) }
+        .overlay { RepairMoment(trigger: store.fixedCelebration) }
         // Bumped only when this person's own move lands on Fixed (see
         // `commitStatus`), never by a push — so the haptic is theirs too.
         .sensoryFeedback(.success, trigger: store.fixedCelebration)

@@ -1,321 +1,9 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// The companion on Today.
-///
-/// On a normal day it is a card: the scene, its name and how it is doing, a
-/// little bar to the next stage, and the ways into decorating, the album and
-/// the house's holidays. When something in the house is wrong, Today puts that
-/// first and the companion shrinks to one line — it is the thing that fills a
-/// quiet day, not the thing that competes with a leak.
-struct CompanionCard: View {
-    @Bindable var store: StoreOf<CompanionFeature>
-    var compact = false
-
-    @Environment(\.theme) private var theme
-    @Environment(\.dynamicTypeSize) private var typeSize
-    #if DEBUG
-    /// `-labLarge 1` opens the Lab pulled all the way up, to photograph it.
-    @State private var detent = UserDefaults.standard.bool(forKey: "labLarge") ? PresentationDetent.large : .medium
-    #else
-    @State private var detent = PresentationDetent.medium
-    #endif
-    /// Icons differ in height, and the labels under them have to share a
-    /// line: "Holidays" sat higher than the rest under its shorter calendar.
-    @ScaledMetric(relativeTo: .body) private var actionIcon = 24.0
-
-    var body: some View {
-        Group {
-            // Not before the house has answered: a house that has a companion
-            // must never be offered a new one while its own is on its way.
-            if store.isLoaded {
-                if store.isUnreadable {
-                    unreadable
-                } else if store.hasCompanion {
-                    if compact { strip() } else { card() }
-                } else {
-                    invitation
-                }
-            }
-        }
-        .transition(.opacity)
-        .animation(Motion.fade, value: store.isLoaded)
-        .alert($store.scope(state: \.alert, action: \.alert))
-        .sheet(item: Binding(
-            get: { store.sheet?.isMoment == true ? nil : store.sheet },
-            set: { if $0 == nil { store.send(.sheetDismissed) } }
-        )) { sheet in
-            // A plain sheet: a zoom out of the jar could be pulled closed from
-            // anywhere, and a shop full of scrolling closed under the finger.
-            CompanionSheet(store: store, sheet: sheet, detent: $detent)
-        }
-        .onChange(of: store.sheet == nil) { _, closed in if closed { detent = .medium } }
-        // The finale's stills are drawn while it is on its way, one at a time
-        // between frames, so its cover opens on bitmaps that are already there.
-        .task(id: FinaleWarm(album: store.finaleAlbum, big: typeSize.isAccessibilitySize)) {
-            guard !store.finaleAlbum.isEmpty else { return }
-            await FinaleView.warm(store.finaleAlbum, home: store.homeID, big: typeSize.isAccessibilitySize)
-        }
-        .fullScreenCover(isPresented: Binding(
-            get: { store.sheet?.isMoment == true },
-            set: { if !$0 { store.send(.sheetDismissed) } }
-        )) {
-            if store.sheet == .welcome {
-                WelcomeGiftView(store: store)
-            } else {
-                CeremonyView(store: store)
-            }
-        }
-        #if DEBUG || MEASURE
-        .task { await demo() }
-        #endif
-    }
-
-    #if DEBUG || MEASURE
-    /// Development builds can be driven from the command line, for
-    /// screenshots of states that otherwise need a finger:
-    /// `simctl launch … -companionDemo care` (or decorate, album, holidays,
-    /// lab, choose, pick, celebrate, dress, shop, store, buy, makeup, short,
-    /// topup, pay, info). The ones that need a jar or growth of their own
-    /// (`grow`, `labgrow`, `pick`, `buy`, `makeup`, `short`, `topup`) set the
-    /// pretend house up first, so they only do anything on the bench or with
-    /// the Lab's pretend house on.
-    private func demo() async {
-        guard !compact, let demo = UserDefaults.standard.string(forKey: "companionDemo") else { return }
-        try? await Task.sleep(for: .seconds(2.5))
-        switch demo {
-        case "care": store.send(.careTapped)
-        case "waterspam":
-            // Water tapped over and over, the way a person does when it's fun.
-            for _ in 0..<12 {
-                store.send(.careTapped)
-                try? await Task.sleep(for: .milliseconds(120))
-            }
-        case "decorate":
-            store.send(.decorateTapped)
-            if let spot = UserDefaults.standard.string(forKey: "companionSpot").flatMap(Spot.init(rawValue:)) {
-                store.send(.spotPicked(spot))
-            }
-        case "album": store.send(.albumTapped)
-        case "holidays": store.send(.holidaysTapped)
-        #if DEBUG
-        case "lab": store.send(.labTapped)
-        case "grow": store.send(.lab(.command(.addPoints(12))))
-        case "labgrow":
-            // With the lab open at half height, the card must still play it.
-            store.send(.labTapped)
-            try? await Task.sleep(for: .seconds(1.5))
-            store.send(.lab(.command(.addPoints(12))))
-        #endif
-        case "choose": store.send(.chooseTapped)
-        #if DEBUG
-        case "pick":
-            // Choose again and grow it: with the old seed kept, this once left
-            // the previous species' tree on screen.
-            store.send(.chose(.magnolia))
-            store.send(.lab(.command(.addPoints(60))))
-        #endif
-        case "celebrate": store.send(.celebrateTapped)
-        case "shop": store.send(.shopTapped)
-        case "store":
-            store.send(.shopTapped)
-            try? await Task.sleep(for: .seconds(1))
-            store.send(.storeTapped)
-        case "buy", "makeup", "short", "topup":
-            // The card before buying the kilim (250 Leaves): with the jar as
-            // it is, with 60 Leaves and Sparkles to make up the rest, or with
-            // 60 Leaves and none — and then off to the store and back.
-            store.send(.decorateTapped)
-            store.send(.spotPicked(.ground))
-            #if DEBUG
-            if demo != "buy" {
-                store.send(.lab(.command(.setLeaves(60))))
-                store.send(.lab(.command(.setSparkles(demo == "makeup" ? 300 : 0))))
-            }
-            #endif
-            try? await Task.sleep(for: .seconds(1))
-            store.send(.itemTapped(.decor(.kilim)), animation: ShopMotion.cardIn)
-            guard demo == "topup" else { return }
-            try? await Task.sleep(for: .seconds(2.5))
-            store.send(.cardStoreTapped)
-            try? await Task.sleep(for: .seconds(2.5))
-            if let pack = store.packs.first { store.send(.packTapped(pack)) }
-        case "pay":
-            // Bought: the coins fly from the jar, the card says it's in.
-            store.send(.shopTapped)
-            try? await Task.sleep(for: .seconds(1.2))
-            store.send(.itemTapped(.decor(.bow)), animation: ShopMotion.cardIn)
-            try? await Task.sleep(for: .seconds(1.5))
-            store.send(.cardBuyTapped, animation: Motion.spring)
-        case "info":
-            store.send(.shopTapped)
-            try? await Task.sleep(for: .seconds(1.2))
-            store.send(.itemTapped(.species(.hedgehog)), animation: ShopMotion.cardIn)
-        default: break
-        }
-    }
-    #endif
-
-    // MARK: - The card
-    //
-    // The card is drawn from small views that each read only what they draw
-    // (`jar`, `look`, `progress`…), so a delivery that moves the points does
-    // not redraw the jar and one that moves the jar does not redraw the scene.
-    // This body reads only whether there is a companion, and the sheet.
-
-    private func card() -> some View {
-        // At the accessibility sizes nothing sits over the scene and nothing
-        // shares a row: the chip and the Water button go under it, the title
-        // and the jar stack, and the ways in become a list.
-        let stacked = typeSize.isAccessibilitySize
-        return VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .top) {
-                CardScene(store: store, compact: false, covered: isCovered)
-                    .frame(height: 236)
-                if !stacked {
-                    HStack(alignment: .top) {
-                        HolidayChip(store: store)
-                        Spacer(minLength: 8)
-                        CareButton(store: store, small: false)
-                    }
-                    .padding(10)
-                }
-            }
-            .clipShape(.rect(topLeadingRadius: Metrics.cardRadius, topTrailingRadius: Metrics.cardRadius, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 14) {
-                if stacked {
-                    HolidayChip(store: store)
-                    CareButton(store: store, small: false)
-                }
-                (stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))) {
-                    CardTitle(store: store, font: .system(.title3, design: .rounded, weight: .semibold), detail: .footnote, showsStage: false)
-                    if !stacked { Spacer(minLength: 0) }
-                    CardJar(store: store, covered: isCovered)
-                }
-                CardFooter(store: store)
-                actions
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 12)
-        }
-        .glassCard()
-        .accessibilityIdentifier("Companion")
-    }
-
-    /// Whether a sheet hides the card. Half up — the lab's usual height — it
-    /// does not, and the card has to keep playing what the sheet changes:
-    /// held still under every sheet, points added in the lab grew the tree
-    /// with nobody watching and it jumped when the sheet closed.
-    private var isCovered: Bool {
-        guard let sheet = store.sheet else { return false }
-        return sheet == .decorate || sheet == .shop || sheet.isMoment || detent == .large
-    }
-
-    /// Three equal tiles on one line: the icon in the accent over a one-line
-    /// label, so a long word in one language ("Özel günler") never wraps or
-    /// pushes the others aside. The tiles are quiet insets, not glass — the
-    /// card around them already is.
-    private var actions: some View {
-        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))) {
-            action(L10n.companionDecorate, "paintbrush.pointed.fill") { store.send(.decorateTapped) }
-            action(L10n.companionAlbum, "book.closed.fill") { store.send(.albumTapped) }
-            action(L10n.companionHolidays, "calendar") { store.send(.holidaysTapped) }
-        }
-    }
-
-    private func action(_ title: LocalizedStringResource, _ symbol: String, _ perform: @escaping () -> Void) -> some View {
-        let listed = typeSize.isAccessibilitySize
-        return Button(action: perform) {
-            (listed ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 4))) {
-                Image(systemName: symbol)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.accentText)
-                    .frame(width: listed ? actionIcon : nil, height: actionIcon)
-                Text(title)
-                    .font(listed ? .body.weight(.semibold) : .caption.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .oneLineUnlessAccessibility()
-                if listed { Spacer(minLength: 0) }
-            }
-            .padding(.horizontal, listed ? 14 : 4)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: listed ? .leading : .center)
-            .background(Palette.inset, in: .rect(cornerRadius: 16, style: .continuous))
-            .contentShape(.rect(cornerRadius: 16, style: .continuous))
-        }
-        .buttonStyle(.pressable)
-    }
-
-    // MARK: - A busy day
-
-    private func strip() -> some View {
-        // The title and its button do not fit beside the picture once the
-        // text is large: the button goes on its own line under them.
-        (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))) {
-            CardScene(store: store, compact: true, covered: isCovered)
-                .frame(width: 56, height: 56)
-                .clipShape(.rect(cornerRadius: 16, style: .continuous))
-            CardTitle(store: store, font: .subheadline.weight(.semibold), detail: .caption)
-            if typeSize.isAccessibilitySize == false { Spacer(minLength: 0) }
-            StripAction(store: store)
-        }
-        .padding(8)
-        .glassCard()
-    }
-
-    // MARK: - Nothing growing yet
-
-    private var invitation: some View {
-        let first = store.house.albumCount == 0
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Text(verbatim: first ? "🌱" : "🌼")
-                    .font(.largeTitle)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(first ? L10n.companionMeetTitle(String(localized: L10n.companionBrand)) : L10n.companionNextTitle)
-                        .font(.headline)
-                        .oneLineUnlessAccessibility()
-                    Text(first ? L10n.companionMeetBody : L10n.companionNextBody)
-                        .font(.footnote)
-                        .foregroundStyle(.secondaryText)
-                        .oneLineUnlessAccessibility()
-                }
-            }
-            Button { store.send(.chooseTapped) } label: {
-                Text(L10n.companionChoose)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.onAccent)
-                    .oneLineUnlessAccessibility()
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glassProminent)
-            .tint(theme.accentFill)
-            .accessibilityIdentifier("CompanionChoose")
-        }
-        .padding(Metrics.cardPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
-    }
-
-    /// The last delivery could not be read, so there is no honest card to
-    /// draw: a house that has a companion must not be offered a new one.
-    private var unreadable: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle")
-                .foregroundStyle(.secondaryText)
-            Text(L10n.companionUnreadable)
-                .font(.footnote)
-                .foregroundStyle(.secondaryText)
-                .oneLineUnlessAccessibility()
-        }
-        .padding(Metrics.cardPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
-        .accessibilityIdentifier("CompanionUnreadable")
-    }
-}
+// The pieces Nestie's window on Today and its room are built from: the live
+// scene, the name, the growth bar, the jar, the holiday chip and the one care
+// button. Each reads only what it draws.
 
 // MARK: - The card's parts
 
@@ -323,16 +11,32 @@ struct CompanionCard: View {
 /// draws and nothing else.
 struct CardScene: View {
     let store: StoreOf<CompanionFeature>
-    let compact: Bool
+    var compact = false
     let covered: Bool
+    var headroom: CGFloat = 0
+    var footroom: CGFloat = 0
+    var clearTop: CGFloat?
+    var hand: HandLean?
+    /// The watering can is in somebody's hand, so it is not on the sill.
+    var isCanLifted = false
+    /// Every touch is answered (`ScenePlay`).
+    var playful = false
+    var onVisitor: (() -> Void)?
+
+    /// False while this tab is not in front of a person: the scene then holds
+    /// still and draws nothing.
+    @Environment(\.rootOnStage) private var rootOnStage
 
     var body: some View {
         if let look = store.look {
             CompanionScene(
                 companion: look, progress: store.progress, mood: store.mood, stage: store.stage,
-                layout: store.visibleLayout, southern: store.southern, now: store.clock,
-                choreTick: store.choreTick, careTick: store.careTick, compact: compact, paused: covered,
-                colourway: look.colour ?? 0
+                layout: store.visibleLayout.lifting(isCanLifted), southern: store.southern, now: store.clock,
+                choreTick: store.choreTick, careTick: store.careTick, compact: compact,
+                paused: covered || !rootOnStage,
+                colourway: look.colour ?? 0, headroom: headroom, footroom: footroom, clearTop: clearTop,
+                reaction: store.reaction, visits: store.visits, hand: hand,
+                playful: playful, onVisitor: onVisitor
             )
             .accessibilityElement()
             .accessibilityLabel(store.isUndecided ? Text(L10n.voteSeedTitle) : Text(L10n.companionSceneLabel(
@@ -341,8 +45,8 @@ struct CardScene: View {
                 Int((store.progress * 100).rounded()),
                 String(localized: store.mood.title(isPet: store.isPet))
             )))
-            // No hint: tapping the picture is only a wiggle. The care that
-            // counts is the Water / Pet button, which VoiceOver finds itself.
+            // No hint: tapping the picture is only play. The care that counts
+            // is the Water / Pet button, which VoiceOver finds itself.
         }
     }
 
@@ -354,42 +58,28 @@ struct CardScene: View {
 /// "Magnolia", and under it how it is: "content · day 29". On the strip the
 /// stage stays in the line ("Sapling · content · day 4"), because the strip
 /// has no track to say it.
-private struct CardTitle: View {
+struct CardTitle: View {
     let store: StoreOf<CompanionFeature>
     let font: Font
     let detail: Font
     var showsStage = true
+    /// False where the caller writes its own second line under the name.
+    var showsDetail = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let species = store.species {
-                (store.colour.map { Text(L10n.companionColoured(String(localized: species.title), String(localized: species.colourName($0)))) } ?? Text(species.title))
-                    .font(font)
-                    .oneLineUnlessAccessibility()
-            } else if store.isUndecided {
-                // The house has not chosen: it is a seed, whatever the vote
-                // lists first.
-                Text(L10n.voteSeedTitle)
-                    .font(font)
-                    .oneLineUnlessAccessibility()
-            }
-            if showsStage || store.isUndecided {
-                Text(subtitle)
-                    .font(detail)
-                    .foregroundStyle(.secondaryText)
-                    .contentTransition(.numericText())
-                    .oneLineUnlessAccessibility()
-            } else {
-                HStack(spacing: 5) {
-                    Image(systemName: Self.symbol(store.mood))
-                        .foregroundStyle(.accentText)
-                        .accessibilityHidden(true)
-                    Text(verbatim: "\(String(localized: store.mood.title(isPet: store.isPet))) · \(String(localized: L10n.companionDay(store.day)))")
+            CardName(store: store)
+                .font(font)
+            if showsDetail {
+                if showsStage || store.isUndecided {
+                    Text(subtitle)
+                        .font(detail)
                         .foregroundStyle(.secondaryText)
                         .contentTransition(.numericText())
+                        .oneLineUnlessAccessibility()
+                } else {
+                    CardMoodLine(store: store, font: detail)
                 }
-                .font(detail)
-                .oneLineUnlessAccessibility()
             }
         }
     }
@@ -416,8 +106,48 @@ private struct CardTitle: View {
     }
 }
 
+/// What it is called: the house's name for it, else what it is, else a seed
+/// while the house has not chosen. The caller sets the face.
+struct CardName: View {
+    let store: StoreOf<CompanionFeature>
+
+    var body: some View {
+        if let name = store.name {
+            Text(verbatim: name)
+                .oneLineUnlessAccessibility()
+        } else if let species = store.species {
+            (store.colour.map { Text(L10n.companionColoured(String(localized: species.title), String(localized: species.colourName($0)))) } ?? Text(species.title))
+                .oneLineUnlessAccessibility()
+        } else if store.isUndecided {
+            // The house has not chosen: it is a seed, whatever the vote
+            // lists first.
+            Text(L10n.voteSeedTitle)
+                .oneLineUnlessAccessibility()
+        }
+    }
+}
+
+/// "thirsty · day 34", with a glyph for the mood.
+struct CardMoodLine: View {
+    let store: StoreOf<CompanionFeature>
+    let font: Font
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: CardTitle.symbol(store.mood))
+                .foregroundStyle(.accentText)
+                .accessibilityHidden(true)
+            Text(verbatim: "\(String(localized: store.mood.title(isPet: store.isPet))) · \(String(localized: L10n.companionDay(store.day)))")
+                .foregroundStyle(.secondaryText)
+                .contentTransition(.numericText())
+        }
+        .font(font)
+        .oneLineUnlessAccessibility()
+    }
+}
+
 /// The growth bar, or — while the house has not chosen what this is — its vote.
-private struct CardFooter: View {
+struct CardFooter: View {
     let store: StoreOf<CompanionFeature>
 
     var body: some View {
@@ -430,7 +160,7 @@ private struct CardFooter: View {
 }
 
 /// The stage track, or the way to the ceremony once it is ready.
-private struct CardProgress: View {
+struct CardProgress: View {
     let store: StoreOf<CompanionFeature>
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -530,7 +260,7 @@ private struct StageSegment: View {
 
 /// The house jar — Leaves and Sparkles side by side — with a "+10" that
 /// drops into it when it is paid. It opens the shop.
-private struct CardJar: View {
+struct CardJar: View {
     let store: StoreOf<CompanionFeature>
     let covered: Bool
 
@@ -550,7 +280,8 @@ private struct CardJar: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .background(Palette.inset, in: .capsule)
+            // Glass: it lies on the sky, night or noon.
+            .glassControl()
             .frame(minHeight: Metrics.minTapTarget)
             .contentShape(.rect)
         }
@@ -603,7 +334,7 @@ private struct CardJar: View {
 
 /// Today's holiday: an offer to put its things out, or just its name once
 /// they are.
-private struct HolidayChip: View {
+struct HolidayChip: View {
     let store: StoreOf<CompanionFeature>
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -651,9 +382,9 @@ private struct HolidayChip: View {
 /// of the button, and the tap is felt a touch harder the more of them come
 /// in a row. Today's care, once given, is a small check drawn on the
 /// glyph — the glyph itself stays, so the button keeps answering.
-private struct CareButton: View {
+struct CareButton: View {
     let store: StoreOf<CompanionFeature>
-    let small: Bool
+    var small = false
 
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -662,8 +393,8 @@ private struct CareButton: View {
     @State private var lastCare = Date.distantPast
 
     var body: some View {
-        let isPet = store.isPet
-        let symbol = isPet ? "heart.fill" : "drop.fill"
+        let family = store.careFamily
+        let symbol = family.symbol(.nourish)
         let cared = store.caredToday
         Button {
             let now = Date()
@@ -672,7 +403,7 @@ private struct CareButton: View {
             store.send(.careTapped)
         } label: {
             Label {
-                Text(isPet ? L10n.companionPet : L10n.companionWater)
+                Text(family.title(.nourish))
                     .fixedSize()
             } icon: {
                 Image(systemName: symbol)
@@ -707,52 +438,6 @@ private struct CareButton: View {
     }
 }
 
-/// The strip's one button: Water, or the ceremony once it is ready.
-private struct StripAction: View {
-    let store: StoreOf<CompanionFeature>
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        if store.isUndecided {
-            // The one line has room for one button: the vote, while there is
-            // one to answer, and the pick when there is not.
-            let voting = store.vote?.isOpen == true
-            if store.isOpeningVote {
-                // The vote is on its way; nothing to offer yet.
-                Image(systemName: "hourglass")
-                    .padding(8)
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityLabel(Text(L10n.voteOpening))
-            } else if voting || store.vote?.winner == nil {
-              Button { store.send(voting ? .voteTapped : .chooseTapped) } label: {
-                Image(systemName: voting ? "hand.raised.fill" : "sparkles")
-                    .padding(8)
-                    .glassControl(tinted: theme.accent.opacity(0.35))
-                    .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(voting ? L10n.voteVote : L10n.companionChoose))
-            } else {
-                // Chosen, the push on its way: water is all it asks.
-                CareButton(store: store, small: true)
-            }
-        } else if store.isReady {
-            Button { store.send(.celebrateTapped) } label: {
-                Image(systemName: "party.popper.fill")
-                    .padding(8)
-                    .glassControl(tinted: theme.accent.opacity(0.35))
-                    .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(L10n.companionCelebrate))
-        } else {
-            CareButton(store: store, small: true)
-        }
-    }
-}
-
 /// A little drop (or heart) rising out of the Water button with each tap and
 /// fading as it goes. One per tap; never under Reduce Motion.
 private struct CareRise: View {
@@ -777,10 +462,4 @@ private struct CareRise: View {
                 .accessibilityHidden(true)
         }
     }
-}
-
-/// What the finale's pictures are drawn for: the album and the size.
-private struct FinaleWarm: Equatable {
-    let album: [Species]
-    let big: Bool
 }

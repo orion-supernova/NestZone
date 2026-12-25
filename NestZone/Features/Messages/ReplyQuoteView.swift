@@ -15,7 +15,7 @@ struct ReplyQuoteView: View {
     var body: some View {
         HStack(spacing: 6) {
             RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                .fill(isMine ? Color.white : theme.accent)
+                .fill(isMine ? theme.onAccent : theme.accent)
                 .frame(width: 3)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name)

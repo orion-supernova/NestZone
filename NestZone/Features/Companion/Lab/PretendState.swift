@@ -50,6 +50,10 @@ struct PretendState: Codable, Equatable, Sendable {
         /// A seed the house has not named: `species` is the vote's first option.
         var undecided = false
         var colour: Int?
+        /// What the house calls it.
+        var name: String?
+        /// Each act's last time. Optional, so a kept pretend house still loads.
+        var acts: [String: Date]?
     }
 
     struct Recent: Codable, Equatable, Sendable {
@@ -199,6 +203,8 @@ extension PretendState {
                 "paidStage": c.paidStage,
                 "lastCareAt": c.lastCare.map(ms) as Any? ?? NSNull(), "myCareDays": c.careDays,
                 "undecided": c.undecided, "colour": c.colour as Any? ?? NSNull(),
+                "name": c.name as Any? ?? NSNull(),
+                "acts": (c.acts ?? [:]).map { ["act": $0.key, "at": ms($0.value), "userId": "u1"] as [String: Any] },
             ] as [String: Any]
         } ?? NSNull()
         json["vote"] = vote.map { v in
@@ -216,9 +222,18 @@ extension PretendState {
             ] as [String: Any]
         } ?? NSNull()
         // swiftlint:disable:next force_try
-        let data = try! JSONSerialization.data(withJSONObject: json)
+        let data = try! JSONSerialization.data(withJSONObject: withVisit(json, now: now))
         // swiftlint:disable:next force_try
         return try! JSONDecoder().decode(CompanionPayload.self, from: data)
+    }
+
+    /// `-nestieVisitor robin` has that visitor in the pretend house all day.
+    private func withVisit(_ json: [String: Any], now: Date) -> [String: Any] {
+        guard let id = UserDefaults.standard.string(forKey: "nestieVisitor") else { return json }
+        var json = json
+        json["visits"] = [["id": id, "from": (now.timeIntervalSince1970 - 3_600) * 1000,
+                           "until": (now.timeIntervalSince1970 + 86_400) * 1000, "seed": 7] as [String: Any]]
+        return json
     }
 
     private func layoutJSON() -> [String: Any] {

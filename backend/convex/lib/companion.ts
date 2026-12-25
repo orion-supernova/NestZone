@@ -13,7 +13,7 @@
 // things a house does in a day count most, so nobody buys speed with volume —
 // plus a small, capped day of care.
 
-import { v, Infer } from "convex/values";
+import { v, Infer, ConvexError } from "convex/values";
 import { Doc, Id } from "../_generated/dataModel";
 import { MutationCtx, QueryCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
@@ -635,6 +635,95 @@ export function stageFor(points: number, isPet: boolean): number {
 
 export function isPetSpecies(id: string): boolean {
   return SPECIES.get(id)?.isPet ?? false;
+}
+
+// MARK: - The three acts
+//
+// Nourish, delight, cuddle: three things to do with your hands, all of them
+// the same one care a person gives in a day. They change what the scene shows
+// and who is thanked. Nothing in the growth half above reads them.
+
+export const careAct = v.union(v.literal("nourish"), v.literal("delight"), v.literal("cuddle"));
+export type CareAct = Infer<typeof careAct>;
+export type CareActs = NonNullable<Doc<"companions">["care_acts"]>;
+
+/** An act done again sooner than this is the same visit, and writes nothing. */
+export const ACT_FRESH_MS = 10 * MINUTE_MS;
+
+/**
+ * What a care with no `act` was. Builds before the acts have one button, which
+ * pats a pet and waters everything else, a seed still waiting on its vote
+ * included (its species is only the vote's first option).
+ */
+export function defaultAct(species: string, undecided: boolean): CareAct {
+  return !undecided && isPetSpecies(species) ? "cuddle" : "nourish";
+}
+
+/**
+ * The companion's acts after this one, or null when there is nothing to write:
+ * this person already did it today and it was last done under ten minutes ago.
+ */
+export function freshenActs(
+  acts: CareActs | undefined,
+  done: CareActs[number],
+  newToday: boolean,
+): CareActs | null {
+  const last = acts?.find((a) => a.act === done.act);
+  if (last && !newToday && done.at - last.at <= ACT_FRESH_MS) return null;
+  return [...(acts ?? []).filter((a) => a.act !== done.act), done];
+}
+
+// MARK: - Its name
+
+export const NAME_MAX = 24;
+/** Far above any real 24 characters (the longest emoji run to 14 units), and a stop for stacked accents. */
+const NAME_UNITS_MAX = NAME_MAX * 16;
+/**
+ * Control characters, line and paragraph separators, and the marks that force
+ * text to run the other way, which would turn the words round it on the card.
+ * The joiners inside emoji and Persian words are not among them.
+ */
+const NAME_REFUSED = /[\p{Cc}\p{Zl}\p{Zp}\u202A-\u202E\u2066-\u2069]/u;
+/** Something to see: not only spaces, joiners, blanks and accents with nothing under them. */
+const NAME_VISIBLE = /[^\p{Cc}\p{Cf}\p{Cs}\p{Z}\p{M}\u115F\u1160\u2800\u3164\uFFA0]/u;
+/** Accents piled on one letter, which draw over the rows around it. */
+const NAME_STACKED = /\p{M}{5,}/u;
+
+/** Characters as a person counts them: a flag, a family or an accented letter is one. */
+export function characters(text: string): number {
+  try {
+    return [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text)].length;
+  } catch {
+    // A runtime without the segmenter or its data: close enough for a limit.
+    return charactersByHand(text);
+  }
+}
+
+/** The same count from the rules that matter for names: accents, skin tones, joined emoji and flags. */
+export function charactersByHand(text: string): number {
+  let count = 0;
+  let joined = false;
+  let openFlag = false;
+  for (const char of text) {
+    const isFlagLetter = /\p{Regional_Indicator}/u.test(char);
+    const extendsLast = /[\p{M}\p{Emoji_Modifier}\u200C\u200D\u{E0020}-\u{E007F}]/u.test(char);
+    if (count === 0 || !(extendsLast || joined || (isFlagLetter && openFlag))) count++;
+    openFlag = isFlagLetter && !openFlag;
+    joined = char === "\u200D";
+  }
+  return count;
+}
+
+/** A companion's name as it is stored, `undefined` for an empty one, which clears it. Throws on one it can't keep. */
+export function cleanName(raw: string): string | undefined {
+  const name = raw.trim().normalize("NFC");
+  if (!name) return undefined;
+  const refuse = (message: string) => new ConvexError({ code: "INVALID", message });
+  if (name.length > NAME_UNITS_MAX || characters(name) > NAME_MAX) {
+    throw refuse(`A name is at most ${NAME_MAX} characters`);
+  }
+  if (NAME_REFUSED.test(name) || NAME_STACKED.test(name) || !NAME_VISIBLE.test(name)) throw refuse("That name can't be used");
+  return name;
 }
 
 /** A chore's title, for spotting the same chore twice in a day. */

@@ -412,6 +412,8 @@ public struct SpendBars: View {
 
     @Environment(\.theme) private var theme
     @State private var grown = false
+    /// In a place the months are strips of paper, the one on screen in ink.
+    @LivePlace private var place
 
     public init(
         points: [SpendPoint],
@@ -431,6 +433,17 @@ public struct SpendBars: View {
     /// than dividing by zero.
     private var tallest: Int { max(points.map(\.total).max() ?? 0, 1) }
 
+    private func order(of point: SpendPoint) -> Int {
+        points.firstIndex { $0.id == point.id } ?? 0
+    }
+
+    private func barFill(isSelected: Bool) -> AnyShapeStyle {
+        if place != nil {
+            return AnyShapeStyle(isSelected ? Palette.fillAubergine : MoneyInk.strip)
+        }
+        return isSelected ? AnyShapeStyle(theme.gradient) : AnyShapeStyle(theme.accent.opacity(0.28))
+    }
+
     public var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
             ForEach(points) { point in
@@ -441,10 +454,12 @@ public struct SpendBars: View {
         // A quiet rule under the bars. An empty stretch then reads as nothing
         // standing on the axis rather than as a chart that failed to draw.
         .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(.quaternary)
-                .frame(height: 1)
-                .padding(.bottom, 18)
+            if place == nil {
+                Rectangle()
+                    .fill(.quaternary)
+                    .frame(height: 1)
+                    .padding(.bottom, 18)
+            }
         }
         .animation(Motion.spring, value: points)
         // Grown to the month's total and no further: a bar that springs past
@@ -466,22 +481,25 @@ public struct SpendBars: View {
                 Text(Money.compactText(point.total, currency: currency))
                     .font(.system(size: 10, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(theme.accent)
-                    .opacity(isSelected ? 1 : 0)
+                    .foregroundStyle(place == nil ? AnyShapeStyle(theme.accent) : AnyShapeStyle(.primary))
+                    // In a place every strip says its figure.
+                    .opacity(isSelected || place != nil ? 1 : 0)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
 
                 Spacer(minLength: 0)
 
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(isSelected ? AnyShapeStyle(theme.gradient) : AnyShapeStyle(theme.accent.opacity(0.28)))
+                RoundedRectangle(cornerRadius: place == nil ? 6 : 8, style: .continuous)
+                    .fill(barFill(isSelected: isSelected))
                     // A month with no spend still gets a sliver, so the column
                     // reads as "nothing here" rather than as a missing bar.
                     .frame(height: max(3, height * (grown ? fraction : 0)))
                     .shadow(
-                        color: isSelected ? theme.accent.opacity(0.4) : .clear,
+                        color: isSelected && place == nil ? theme.accent.opacity(0.4) : .clear,
                         radius: 6, y: 3
                     )
+                    // Strips are laid down one after the other.
+                    .animation(Motion.dataDraw.delay(place == nil ? 0 : Double(order(of: point)) * 0.06), value: grown)
 
                 Text(point.date, format: .dateTime.month(.narrow))
                     .font(.caption2)

@@ -44,6 +44,10 @@ struct ReactionChips: View {
                         }
                     }
                     .contentShape(Capsule().inset(by: -4))
+                    // Jumps when somebody joins or leaves it.
+                    .phaseAnimator([0, 1], trigger: tally.count) { chip, phase in
+                        chip.scaleEffect(phase == 1 && !reduceMotion ? 1.3 : 1)
+                    } animation: { _ in Motion.pop }
                 }
                 .buttonStyle(.pressableQuiet)
                 .accessibilityElement(children: .ignore)

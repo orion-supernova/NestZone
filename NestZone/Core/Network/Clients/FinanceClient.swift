@@ -46,6 +46,9 @@ public struct FinanceClient: Sendable {
     public var removeExpense: @Sendable (ExpenseID) async throws -> Void
 
     public var createBill: @Sendable (NewBill) async throws -> Void
+    /// The same write, answering with the new bill's id: for a bill that
+    /// brings documents, which are attached to it afterwards.
+    public var createBillWithID: @Sendable (NewBill) async throws -> BillID
     public var updateBill: @Sendable (BillID, NewBill) async throws -> Void
     /// Writes the expense the bill just became and rolls its schedule forward,
     /// in one mutation. `amount` overrides the bill's own for a variable bill —
@@ -152,6 +155,13 @@ extension FinanceClient: DependencyKey {
             var args = try billArgs(new, editing: false)
             args["homeId"] = new.homeID
             try await ConvexConnection.shared.mutate("finance:createBill", args: args)
+        },
+        createBillWithID: { new in
+            var args = try billArgs(new, editing: false)
+            args["homeId"] = new.homeID
+            return try await ConvexConnection.shared.mutate(
+                "finance:createBill", args: args, as: BillID.self
+            )
         },
         updateBill: { id, new in
             var args = try billArgs(new, editing: true)

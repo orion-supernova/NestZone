@@ -6,6 +6,7 @@ public struct ShoppingView: View {
 
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @LivePlace private var place
     @FocusState private var isComposerFocused: Bool
     /// Aisles are Plus: a house without it gets the flat list with the
     /// Categories option locked, and no picker. The server writes the plain
@@ -23,6 +24,23 @@ public struct ShoppingView: View {
     /// The spinner waits a beat before it takes the arrow's place. A quick
     /// server never shows it, and the hop is what answers the tap.
     @State private var showsAddSpinner = false
+    /// Lists this person finished with their own tick, for the bag.
+    @State private var finished = 0
+    /// Items just ticked here, as they were before the tick. The write has
+    /// already gone; only the picture lags while the row leaves its group.
+    @State private var leaving: [ShoppingItemID: Leaving] = [:]
+    @Environment(\.glassListStyle) private var listStyle
+
+    private struct Leaving {
+        let before: ShoppingItem
+        let tap: Int
+    }
+
+    private var held: [ShoppingItemID: ShoppingItem] { leaving.mapValues(\.before) }
+
+    private func isLeaving(_ id: ShoppingItemID) -> Bool {
+        leaving[id] != nil && store.items[id: id]?.isPurchased == true
+    }
 
     /// Everything the list shows, kept out of `body` — inline, the whole
     /// screen was one expression and the compiler gave up type-checking it.
@@ -42,16 +60,22 @@ public struct ShoppingView: View {
         } else {
             header
             tripRow
-            eventSections
-            partSections
-            mealSections
+            // Each group is a sheet, and they take turns through the tones in
+            // the order they are read.
+            let events = store.state.eventGroups(holding: held)
+            let parts = store.state.partGroups(holding: held)
+            let meals = store.state.mealGroups(holding: held)
+            let afterMeals = events.count + parts.count + meals.count
+            eventSections(events, from: 0)
+            partSections(parts, from: events.count)
+            mealSections(meals, from: events.count + parts.count)
             // Shown to every house; a free one sees List chosen and
             // Categories locked, the paywall on a tap.
             viewModeToggle
             if store.effectiveGrouped {
-                pendingSections
+                pendingSections(from: afterMeals)
             } else {
-                flatSection
+                flatSection(tone: .turn(afterMeals))
             }
             purchasedSection
         }
@@ -101,7 +125,10 @@ public struct ShoppingView: View {
     /// heading that sticks over a card it no longer belongs to is worse than
     /// one that scrolls away.
     public var body: some View {
-        List { content }
+        List {
+            ShoppingSceneryRow(store: store)
+            content
+        }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .contentMargins(.bottom, 120, for: .scrollContent)
@@ -114,6 +141,7 @@ public struct ShoppingView: View {
         // size is four more things for the type checker to chew on.
         .animation(Motion.spring, value: folds)
         .background(Backdrop(tint: theme.accent))
+        .overlay { BagMoment(trigger: finished) }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
@@ -158,11 +186,55 @@ public struct ShoppingView: View {
         }
     }
 
-    /// Every checkbox on the screen goes through here, so the haptic counts
-    /// ticks made on this phone and nothing else.
+    /// Every checkbox on the screen goes through here, so the moment a list is
+    /// finished is this person's own last tick and nobody else's. The write
+    /// goes at the tap; in a place a copy keeps the row's slot while it leaves.
     private func toggle(_ item: ShoppingItem) {
-        if !item.isPurchased { bought += 1 }
+        let isBought = store.items[id: item.id]?.isPurchased == true
+        let wasLast = !isBought && store.leftCount == 1
+        if isLeaving(item.id) {
+            // A quick second tap: an ordinary untick.
+            leaving[item.id] = nil
+        } else if place != nil, !isBought {
+            let tap = bought
+            leaving[item.id] = Leaving(before: item, tap: tap)
+            Task {
+                try? await Task.sleep(for: .seconds(0.65))
+                guard leaving[item.id]?.tap == tap else { return }
+                withAnimation(Motion.spring) { leaving[item.id] = nil }
+            }
+        }
         store.send(.togglePurchased(item.id))
+        if wasLast { finished += 1 }
+    }
+
+    private func row(
+        _ item: ShoppingItem, index: Int, count: Int, tone: PaperTone, showsCategory: Bool = false
+    ) -> some View {
+        ShoppingRow(
+            item: item,
+            showsCategory: showsCategory,
+            isHeld: isLeaving(item.id),
+            position: place == nil ? nil : PaperRowPosition(index: index, count: count),
+            tone: tone,
+            onTick: { bought += 1 },
+            onToggle: { toggle(item) }
+        )
+        // Rows that share a sheet lie against each other.
+        .glassListRow(insets: .init(
+            top: 0, leading: Metrics.screenPadding,
+            bottom: place == nil || index == count - 1 ? listStyle.rowGap : 0, trailing: Metrics.screenPadding
+        ))
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            // A row on its way out is only a picture: nothing to swipe.
+            if !isLeaving(item.id) {
+                Button(role: .destructive) {
+                    store.send(.deleteTapped(item.id))
+                } label: {
+                    Label { Text(L10n.commonDelete) } icon: { Image(systemName: "trash") }
+                }
+            }
+        }
     }
 
     /// The composer's send. Counted only when there is something to send, so a
@@ -172,8 +244,68 @@ public struct ShoppingView: View {
         store.send(.addTapped)
     }
 
-    /// How much of the shop is done, at a glance.
+    /// How much of the shop is done, at a glance. Where the counter is drawn
+    /// its bowl shows the share, so only the numbers are left to write.
+    @ViewBuilder
     private var header: some View {
+        if place == nil {
+            progressCard
+        } else {
+            tally
+        }
+    }
+
+    private var tally: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 4) {
+                AnimatedNumber(store.leftCount)
+                    .font(.system(.body, design: .rounded, weight: .bold))
+                Text(L10n.shoppingStatsLeft)
+                    .font(.subheadline.weight(.semibold))
+                Text(verbatim: "·").foregroundStyle(.secondaryText)
+                AnimatedNumber(store.doneCount)
+                    .font(.system(.body, design: .rounded, weight: .bold))
+                    .foregroundStyle(Palette.successText)
+                Text(L10n.shoppingStatsDone)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryText)
+                Spacer(minLength: 8)
+                if !store.purchased.isEmpty {
+                    Button { store.send(.clearPurchasedTapped) } label: {
+                        Text(L10n.shoppingClearPurchased)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.accentText)
+                            .lineLimit(1)
+                            .frame(minHeight: 32)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .disabled(store.state.isClearing(.purchased))
+                }
+            }
+            Capsule()
+                .fill(PlacePalette.track)
+                .overlay {
+                    Rectangle()
+                        .fill(theme.accentFill)
+                        .scaleEffect(x: store.progress, anchor: .leading)
+                        .animation(reduceMotion ? nil : Motion.pop, value: store.progress)
+                }
+                .clipShape(.capsule)
+                .frame(height: 9)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .contain)
+        .glassListRow(insets: .init(
+            top: 0,
+            leading: Metrics.screenPadding,
+            bottom: Metrics.stackSpacing,
+            trailing: Metrics.screenPadding
+        ))
+    }
+
+    private var progressCard: some View {
         HStack(spacing: 16) {
             ZStack {
                 Circle()
@@ -298,21 +430,10 @@ public struct ShoppingView: View {
     }
 
     /// One flat list of everything outstanding.
-    private var flatSection: some View {
-        ForEach(store.pendingFlat) { item in
-            ShoppingRow(
-                item: item,
-                showsCategory: store.pro.isPro,
-                onToggle: { toggle(item) }
-            )
-            .glassListRow()
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                Button(role: .destructive) {
-                    store.send(.deleteTapped(item.id))
-                } label: {
-                    Label { Text(L10n.commonDelete) } icon: { Image(systemName: "trash") }
-                }
-            }
+    private func flatSection(tone: PaperTone) -> some View {
+        let items = store.state.pendingFlat(holding: held)
+        return ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+            row(item, index: index, count: items.count, tone: tone, showsCategory: store.pro.isPro)
         }
     }
 
@@ -323,9 +444,10 @@ public struct ShoppingView: View {
     /// Saturday, "Saturday" is the thing they are shopping for, and its four
     /// recipes and six loose items split across four aisles is exactly the
     /// problem the meal groups were introduced to solve one level down.
-    @ViewBuilder
-    private var eventSections: some View {
-        ForEach(store.eventGroups, id: \.eventID) { group in
+    private func eventSections(
+        _ groups: [(eventID: EventID, title: String, items: [ShoppingItem])], from base: Int
+    ) -> some View {
+        ForEach(Array(groups.enumerated()), id: \.element.eventID) { number, group in
             let isCollapsed = store.state.isCollapsed(event: group.eventID)
             GroupHeader(
                 symbol: "calendar",
@@ -340,20 +462,8 @@ public struct ShoppingView: View {
             .glassListRow(insets: headerInsets)
 
             if !isCollapsed {
-                ForEach(group.items) { item in
-                    ShoppingRow(
-                        item: item,
-                        showsCategory: false,
-                        onToggle: { toggle(item) }
-                    )
-                    .glassListRow()
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button(role: .destructive) {
-                            store.send(.deleteTapped(item.id))
-                        } label: {
-                            Label { Text(L10n.commonDelete) } icon: { Image(systemName: "trash") }
-                        }
-                    }
+                ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
+                    row(item, index: index, count: group.items.count, tone: .turn(base + number))
                 }
             }
         }
@@ -367,9 +477,10 @@ public struct ShoppingView: View {
     /// own group for the same reason a party's shopping is — the washer and the
     /// PTFE tape are one errand, and split across the hardware and household
     /// aisles they are two things nobody remembers are related.
-    @ViewBuilder
-    private var partSections: some View {
-        ForEach(store.partGroups, id: \.issueID) { group in
+    private func partSections(
+        _ groups: [(issueID: IssueID, title: String, items: [ShoppingItem])], from base: Int
+    ) -> some View {
+        ForEach(Array(groups.enumerated()), id: \.element.issueID) { number, group in
             let isCollapsed = store.state.isCollapsed(issue: group.issueID)
             GroupHeader(
                 symbol: "wrench.adjustable.fill",
@@ -384,20 +495,8 @@ public struct ShoppingView: View {
             .glassListRow(insets: headerInsets)
 
             if !isCollapsed {
-                ForEach(group.items) { item in
-                    ShoppingRow(
-                        item: item,
-                        showsCategory: false,
-                        onToggle: { toggle(item) }
-                    )
-                    .glassListRow()
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button(role: .destructive) {
-                            store.send(.deleteTapped(item.id))
-                        } label: {
-                            Label { Text(L10n.commonDelete) } icon: { Image(systemName: "trash") }
-                        }
-                    }
+                ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
+                    row(item, index: index, count: group.items.count, tone: .turn(base + number))
                 }
             }
         }
@@ -408,9 +507,10 @@ public struct ShoppingView: View {
     /// Above the aisles on purpose: a meal is a thing you are shopping *for*,
     /// and splitting its ingredients across four category headings is exactly
     /// what makes a recipe hard to shop.
-    @ViewBuilder
-    private var mealSections: some View {
-        ForEach(store.mealGroups, id: \.recipeID) { group in
+    private func mealSections(
+        _ groups: [(recipeID: RecipeID, title: String, items: [ShoppingItem])], from base: Int
+    ) -> some View {
+        ForEach(Array(groups.enumerated()), id: \.element.recipeID) { number, group in
             let isCollapsed = store.state.isCollapsed(meal: group.recipeID)
             GroupHeader(
                 symbol: "fork.knife",
@@ -425,27 +525,15 @@ public struct ShoppingView: View {
             .glassListRow(insets: headerInsets)
 
             if !isCollapsed {
-                ForEach(group.items) { item in
-                    ShoppingRow(
-                        item: item,
-                        showsCategory: false,
-                        onToggle: { toggle(item) }
-                    )
-                    .glassListRow()
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button(role: .destructive) {
-                            store.send(.deleteTapped(item.id))
-                        } label: {
-                            Label { Text(L10n.commonDelete) } icon: { Image(systemName: "trash") }
-                        }
-                    }
+                ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
+                    row(item, index: index, count: group.items.count, tone: .turn(base + number))
                 }
             }
         }
     }
 
-    private var pendingSections: some View {
-        ForEach(store.pendingByCategory, id: \.category) { group in
+    private func pendingSections(from base: Int) -> some View {
+        ForEach(Array(store.state.pendingByCategory(holding: held).enumerated()), id: \.element.category) { number, group in
             let isCollapsed = store.state.isCollapsed(group.category)
             CategoryHeader(
                 category: group.category,
@@ -459,45 +547,32 @@ public struct ShoppingView: View {
             .glassListRow(insets: headerInsets)
 
             if !isCollapsed {
-                ForEach(group.items) { item in
-                ShoppingRow(
-                    item: item,
-                    showsCategory: false,
-                    onToggle: { toggle(item) }
-                )
-                .glassListRow()
-                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                    Button(role: .destructive) {
-                        store.send(.deleteTapped(item.id))
-                    } label: {
-                        Label { Text(L10n.commonDelete) } icon: { Image(systemName: "trash") }
-                    }
+                ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
+                    row(item, index: index, count: group.items.count, tone: .turn(base + number))
                 }
-            }
             }
         }
     }
 
     @ViewBuilder
     private var purchasedSection: some View {
-        if !store.purchased.isEmpty {
-            SectionHeader(L10n.shoppingPurchasedSection, symbol: "checkmark.circle")
-                .glassListRow(insets: headerInsets)
-
-            ForEach(store.purchased) { item in
-                ShoppingRow(
-                    item: item,
-                    showsCategory: false,
-                    onToggle: { toggle(item) }
-                )
-                .glassListRow()
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                Button(role: .destructive) {
-                    store.send(.deleteTapped(item.id))
-                } label: {
-                    Label { Text(L10n.commonDelete) } icon: { Image(systemName: "trash") }
+        let items = store.state.purchased(holding: held)
+        if !items.isEmpty {
+            Group {
+                if place == nil {
+                    SectionHeader(L10n.shoppingPurchasedSection, symbol: "checkmark.circle")
+                } else {
+                    Text(L10n.shoppingPurchasedSection)
+                        .displayFont(.title3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 4)
+                        .accessibilityAddTraits(.isHeader)
                 }
             }
+            .glassListRow(insets: headerInsets)
+
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                row(item, index: index, count: items.count, tone: .mint)
             }
         }
     }
@@ -579,12 +654,39 @@ public struct ShoppingView: View {
     }
 }
 
+/// The counter and its bowl, from the list this screen already holds.
+private struct ShoppingSceneryRow: View {
+    let store: StoreOf<ShoppingFeature>
+    @LivePlace private var place
+
+    var body: some View {
+        // Nothing at all in the plain look, not an empty row.
+        if place != nil {
+            PlaceScenery(CounterScenery.self, model: model)
+                .padding(.bottom, Metrics.stackSpacing)
+                .sceneryRow()
+        }
+    }
+
+    private var model: CounterScenery.Model {
+        CounterScenery.Model(bought: store.doneCount, total: store.totalCount)
+    }
+}
+
 private struct ShoppingRow: View {
     let item: ShoppingItem
     /// The flat view has no section headers, so each row says which aisle it is
     /// in. In the grouped view that would just repeat the header.
     var showsCategory: Bool = false
+    /// Ticked and already sent; drawn here only while it leaves.
+    let isHeld: Bool
+    let position: PaperRowPosition?
+    let tone: PaperTone
+    /// The tap itself, for the haptic.
+    let onTick: () -> Void
     let onToggle: () -> Void
+
+    @State private var isLeaving = false
 
     /// Ticks from this checkbox, for the pop — local, so an item somebody else
     /// bought changes its glyph without celebrating a tap nobody here made.
@@ -594,18 +696,41 @@ private struct ShoppingRow: View {
 
     /// Just the card. The swipe belongs to the `List` this row sits in — a
     /// hand-built one lost the touch to whatever else wanted it.
-    var body: some View { card }
+    var body: some View {
+        card
+            // Tipped toward the counter and dropped in.
+            .rotationEffect(.degrees(isLeaving ? -5 : 0))
+            .scaleEffect(isLeaving ? 0.45 : 1, anchor: .top)
+            .offset(y: isLeaving ? -56 : 0)
+            .opacity(isLeaving ? 0 : 1)
+            .accessibilityHidden(isHeld)
+            // The box and the strike get a beat, then into the bag.
+            .task(id: isHeld) {
+                guard isHeld else { return isLeaving = false }
+                try? await Task.sleep(for: .seconds(0.4))
+                guard !Task.isCancelled, !reduceMotion else { return }
+                withAnimation(.easeIn(duration: 0.2)) { isLeaving = true }
+            }
+    }
+
+    private var isDone: Bool { item.isPurchased || isHeld }
 
     private var card: some View {
         HStack(spacing: 12) {
             Button(action: toggle) {
-                Image(systemName: item.isPurchased ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(item.isPurchased ? Palette.success : Palette.textSecondary)
-                    // The tick grows out of the ring rather than swapping in.
-                    .contentTransition(.symbolEffect(.replace.magic(fallback: .downUp)))
+                Group {
+                    if position != nil {
+                        PaperCheck(isOn: isDone)
+                    } else {
+                        Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(isDone ? Palette.success : Palette.textSecondary)
+                            // The tick grows out of the ring rather than swapping in.
+                            .contentTransition(.symbolEffect(.replace.magic(fallback: .downUp)))
+                    }
+                }
                     // Squash, overshoot, settle: the box answers the thumb.
-                    .keyframeAnimator(initialValue: CGFloat(1), trigger: pops) { content, scale in
+                    .keyframeAnimator(initialValue: CGFloat(1), trigger: reduceMotion ? 0 : pops) { content, scale in
                         content.scaleEffect(scale)
                     } keyframes: { _ in
                         CubicKeyframe(0.8, duration: 0.08)
@@ -614,18 +739,19 @@ private struct ShoppingRow: View {
                     }
                     .frame(width: 32, height: 32)
                     .contentShape(.circle)
+                    .overlay { if position != nil { PaperPop(trigger: pops) } }
             }
             .buttonStyle(.pressable)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.name)
                     .font(.subheadline)
-                    .foregroundStyle(item.isPurchased ? Palette.textSecondary : .primary)
+                    .foregroundStyle(isDone ? Palette.textSecondary : .primary)
                     .lineLimit(1)
                     // The line alone, swept across by a copy of the name whose
                     // letters are clear; there only while the item is bought.
                     .overlay(alignment: .leading) {
-                        if item.isPurchased {
+                        if isDone {
                             Text(item.name)
                                 .font(.subheadline)
                                 .strikethrough(color: Palette.textSecondary)
@@ -657,8 +783,8 @@ private struct ShoppingRow: View {
                     .animation(Motion.spring, value: quantity)
             }
         }
-        .glassRow()
-        .animation(Motion.spring, value: item.isPurchased)
+        .sheetRow(position, tone: tone)
+        .animation(Motion.spring, value: isDone)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(item.isPurchased ? [.isButton, .isSelected] : .isButton)
     }
@@ -666,7 +792,10 @@ private struct ShoppingRow: View {
     /// Only buying pops; putting something back on the list is a correction.
     /// Reduce Motion keeps the glyph and the haptic and drops the squash.
     private func toggle() {
-        if !item.isPurchased, !reduceMotion { pops += 1 }
+        if !item.isPurchased, !isHeld {
+            pops += 1
+            onTick()
+        }
         onToggle()
     }
 
@@ -694,19 +823,23 @@ private struct CategoryHeader: View {
     let onToggle: () -> Void
     let onClear: () -> Void
 
+    @LivePlace private var place
+
     var body: some View {
         HStack(spacing: 4) {
         Button(action: onToggle) {
             HStack(spacing: 10) {
-                Image(systemName: category.symbol)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.accentText)
-                    .frame(width: 28, height: 28)
-                    .background(.tint.opacity(0.14), in: .circle)
+                if place == nil {
+                    Image(systemName: category.symbol)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.accentText)
+                        .frame(width: 28, height: 28)
+                        .background(.tint.opacity(0.14), in: .circle)
+                }
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(category.title)
-                        .font(.subheadline.weight(.semibold))
+                        .modifier(SheetTitle(isPaper: place != nil))
                         .foregroundStyle(.primary)
                     Text(L10n.shoppingCategoryCompletedItems(done, total))
                         .font(.caption)
@@ -785,19 +918,23 @@ private struct GroupHeader: View {
     let onToggle: () -> Void
     let onClear: () -> Void
 
+    @LivePlace private var place
+
     var body: some View {
         HStack(spacing: 4) {
         Button(action: onToggle) {
             HStack(spacing: 10) {
-                Image(systemName: symbol)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.accentText)
-                    .frame(width: 28, height: 28)
-                    .background(.tint.opacity(0.14), in: .circle)
+                if place == nil {
+                    Image(systemName: symbol)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.accentText)
+                        .frame(width: 28, height: 28)
+                        .background(.tint.opacity(0.14), in: .circle)
+                }
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.subheadline.weight(.semibold))
+                        .modifier(SheetTitle(isPaper: place != nil))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text(L10n.shoppingCategoryCompletedItems(done, total))
@@ -824,4 +961,89 @@ private struct GroupHeader: View {
         }
         .animation(Motion.spring, value: isCollapsed)
     }
+}
+
+/// A group's name: the place's own lettering on paper.
+private struct SheetTitle: ViewModifier {
+    let isPaper: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isPaper {
+            content.displayFont(.title3)
+        } else {
+            content.font(.subheadline.weight(.semibold))
+        }
+    }
+}
+
+/// The list is done: a paper bag stands up, folds its top over and throws a
+/// few scraps, then leaves. Only the person's own last tick gets here.
+private struct BagMoment: View {
+    let trigger: Int
+
+    @State private var isShown = false
+    @State private var isClosed = false
+    /// The last one shown: coming back to the screen is not another.
+    @State private var played = 0
+    @State private var scraps = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if isShown {
+                VStack(spacing: 10) {
+                    bag
+                    Text(L10n.listsAllBought)
+                        .displayFont(.title3)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(24)
+                .glassCard()
+                .overlay(alignment: .top) { PaperPop(trigger: scraps).padding(.top, 44) }
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .allowsHitTesting(false)
+        .task(id: trigger) {
+            guard trigger > played else { return }
+            played = trigger
+            isClosed = false
+            withAnimation(Motion.pop) { isShown = true }
+            AccessibilityNotification.Announcement(String(localized: L10n.listsAllBought)).post()
+            try? await Task.sleep(for: .seconds(0.45))
+            withAnimation(reduceMotion ? nil : Motion.pop) { isClosed = true }
+            scraps += 1
+            try? await Task.sleep(for: .seconds(1.5))
+            withAnimation(Motion.fade) { isShown = false }
+        }
+    }
+
+    private var bag: some View {
+        VStack(spacing: 0) {
+            // The top, standing open until it folds over the front.
+            UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
+                .fill(Palette.bagFold)
+                .frame(width: 70, height: 20)
+                .scaleEffect(y: isClosed ? -0.9 : 1, anchor: .bottom)
+                .zIndex(1)
+            UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10)
+                .fill(Palette.bagBody)
+                .frame(width: 76, height: 72)
+                .overlay {
+                    Image(systemName: "checkmark")
+                        .font(.title.weight(.heavy))
+                        .foregroundStyle(Palette.tickInk)
+                        .opacity(isClosed ? 1 : 0)
+                        .scaleEffect(isClosed || reduceMotion ? 1 : 0.2)
+                        .offset(y: 8)
+                }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+extension Palette {
+    public static let bagBody = Color(hex: "B9854A")
+    public static let bagFold = Color(hex: "D9A862")
 }

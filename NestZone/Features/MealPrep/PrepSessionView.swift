@@ -65,14 +65,14 @@ struct PrepSessionView: View {
                 GlassCard(padding: 0) {
                     VStack(spacing: 0) {
                         ForEach(Array(store.candidates.enumerated()), id: \.element.id) { index, item in
-                            if index > 0 { Divider().padding(.leading, 52) }
+                            if index > 0 { Divider().padding(.leading, 58) }
                             let on = store.picked.contains(item.id)
                             Button {
                                 taps += 1
                                 store.send(.toggled(item.id))
                             } label: {
                                 HStack(spacing: 12) {
-                                    Text(verbatim: item.emoji).font(.title3).frame(width: 28)
+                                    PlateArt(dish: Dish.of(icon: item.emoji) ?? Dish.of(item.title), seed: item.title).frame(width: 34, height: 34)
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(verbatim: item.title).font(.subheadline).foregroundStyle(.primary)
                                         if item.thisWeek {

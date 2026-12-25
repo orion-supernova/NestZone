@@ -57,9 +57,10 @@ struct CalendarSettingsView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondaryText)
                     Button { store.send(.allowAccessTapped) } label: {
-                        Text(L10n.calendarAccessAllow).frame(maxWidth: .infinity)
+                        Text(L10n.calendarAccessAllow).foregroundStyle(.onAccent).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(theme.accentFill)
                 }
             }
             .padding(.vertical, 4)

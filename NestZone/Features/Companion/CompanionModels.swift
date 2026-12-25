@@ -323,6 +323,10 @@ public struct Companion: Codable, Equatable, Sendable {
     public var careDays: [String] = []
     /// When anyone in the house last came by.
     public var lastCareAt: Date?
+    /// What the house calls it. Optional, so the MVP's old file still decodes.
+    public var name: String?
+    /// When each act was last done, and by whom; `nil` from the old file.
+    public var acts: [CareMark]?
 
     // What the server says. Absent in the old file, and on a companion that is
     // only just being started, before the server has answered.
@@ -380,6 +384,8 @@ public struct Graduate: Codable, Equatable, Identifiable, Sendable {
     public var graduatedAt: Date
     /// The colourway it grew in; `nil` is the original.
     public var colour: Int?
+    /// What the house called it.
+    public var name: String?
 
     /// Which colourway its card draws: 0 is the original.
     public var colourway: Int { Colourway.clamp(colour) }

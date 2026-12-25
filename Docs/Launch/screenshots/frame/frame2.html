@@ -1,0 +1,129 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Store screenshot, story layout</title>
+<style>
+  /* The 2.1 story layout: a headline with one highlighted phrase, one, two or
+     three drawn iPhones, and an optional callout that blows up one part of a
+     screen (a crop of the same screenshot, in its own pixels).
+     Everything is laid out on the 1320 x 2868 canvas (6.9"). Screens are the
+     simulator's own 1206 x 2622 px; the body around them is 1296 x 2712. */
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1320px; height: 2868px; overflow: hidden; background: #0e0620; }
+  body { position: relative; font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; color: #fff; }
+  .bg { position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 80% 34% at 50% 72%, var(--glow), transparent 70%),
+      radial-gradient(ellipse 90% 30% at 50% 0%, rgba(79,70,229,.32), transparent 70%),
+      linear-gradient(180deg, #1b0d3b 0%, #120828 55%, #0b0519 100%); }
+  .grain { position: absolute; inset: 0; opacity: .05; mix-blend-mode: overlay;
+    background-image: radial-gradient(rgba(255,255,255,.9) 1px, transparent 1px); background-size: 5px 5px; }
+  .copy { position: absolute; left: 0; right: 0; top: 150px; text-align: center; padding: 0 80px; z-index: 5; }
+  .kick { display: inline-flex; align-items: center; gap: 14px; padding: 14px 30px; border-radius: 999px;
+    background: rgba(255,255,255,.09); border: 2px solid rgba(255,255,255,.14);
+    font-size: 38px; font-weight: 650; letter-spacing: .01em; color: #e9e1ff; margin-bottom: 40px; }
+  .kick i { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 22px var(--accent); }
+  h1 { font-size: 112px; line-height: 1.02; font-weight: 800; letter-spacing: -.04em; }
+  h1 em { font-style: normal; background: linear-gradient(100deg, var(--hi1), var(--hi2));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  p.sub { margin-top: 30px; font-size: 50px; line-height: 1.22; font-weight: 500; color: #cfc0fb; letter-spacing: -.01em; }
+
+  .ph { position: absolute; transform-origin: 50% 50%; }
+  .phone { position: absolute; left: 0; top: 0; width: 1296px; height: 2712px; transform-origin: 0 0; }
+  .phone .dev { position: absolute; inset: 0; filter: drop-shadow(0 80px 100px rgba(0,0,0,.6)) drop-shadow(0 14px 20px rgba(0,0,0,.45)); }
+  .btn { position: absolute; width: 17px; border-radius: 6px;
+    background: linear-gradient(90deg, #3a3835, #8a867f 45%, #5a5753); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+  .btn.l { left: -9px; }  .btn.r { right: -9px; transform: scaleX(-1); }
+  .action { top: 330px; height: 100px; } .volup { top: 520px; height: 170px; } .voldn { top: 730px; height: 170px; }
+  .power { top: 640px; height: 270px; }
+  .body { position: absolute; inset: 0; border-radius: 231px;
+    background:
+      linear-gradient(135deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 22%, rgba(255,255,255,0) 70%, rgba(255,255,255,.25) 100%),
+      linear-gradient(90deg, #35332f 0%, #8e8a83 5%, #55524d 14%, #44413d 50%, #55524d 86%, #8e8a83 95%, #35332f 100%);
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.28), inset 0 0 0 5px rgba(0,0,0,.35), inset 0 0 14px rgba(255,255,255,.18); }
+  .glass { position: absolute; inset: 22px; border-radius: 209px; background: #000; }
+  .screen { position: absolute; left: 45px; top: 45px; width: 1206px; height: 2622px; border-radius: 186px; overflow: hidden; background: #000; }
+  .screen img { display: block; width: 100%; height: 100%; }
+  .island { position: absolute; left: 50%; top: 34px; width: 378px; height: 112px; margin-left: -189px; border-radius: 56px; background: #000; }
+  .sheen { position: absolute; inset: 22px; border-radius: 209px; pointer-events: none;
+    background: linear-gradient(120deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 28%, rgba(255,255,255,0) 72%, rgba(255,255,255,.05) 100%); }
+
+  .callout { position: absolute; z-index: 4; border-radius: 56px; overflow: hidden; background-repeat: no-repeat;
+    box-shadow: 0 0 0 5px rgba(255,255,255,.92), 0 0 0 14px var(--ring), 0 60px 110px rgba(0,0,0,.65), 0 0 120px var(--ring); }
+  .chips { position: absolute; left: 60px; right: 60px; display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; z-index: 5; }
+  .chip { display: inline-flex; align-items: center; gap: 14px; padding: 18px 32px; border-radius: 999px;
+    background: rgba(28,16,58,.78); border: 2px solid rgba(255,255,255,.16); backdrop-filter: blur(20px);
+    font-size: 40px; font-weight: 650; color: #f3edff; box-shadow: 0 20px 40px rgba(0,0,0,.35); }
+  .chip b { font-size: 44px; }
+  .badge { position: absolute; z-index: 6; display: inline-flex; align-items: center; gap: 18px; padding: 26px 40px; border-radius: 999px;
+    background: linear-gradient(100deg, var(--hi1), var(--hi2)); color: #170b33; font-size: 46px; font-weight: 800; letter-spacing: -.01em;
+    box-shadow: 0 30px 70px rgba(0,0,0,.5), 0 0 0 4px rgba(255,255,255,.35); white-space: nowrap; }
+  .arrow { position: absolute; z-index: 6; width: 150px; height: 150px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--hi1), var(--hi2)); box-shadow: 0 24px 60px rgba(0,0,0,.55), 0 0 0 6px rgba(255,255,255,.25);
+    display: grid; place-items: center; color: #170b33; font-size: 84px; font-weight: 900; }
+</style>
+<div class="bg"></div><div class="grain"></div>
+<div class="copy" id="copy"></div>
+<div id="stage"></div>
+<script>
+  // frame2.html#spec=<URI-encoded JSON>
+  // spec: { t, s, kick, accent, glow, hi:[c1,c2], ring,
+  //   phones: [{ img, x, y, w, rot, z }],          w = body width on canvas
+  //   callout: { img, crop:[x,y,w,h], x, y, w, rot },   crop in screen px
+  //   chips: [ "emoji label" ], chipsY, badge: { text, x, y, rot }, arrow: { x, y, rot, glyph } }
+  const spec = JSON.parse(new URLSearchParams(location.hash.slice(1)).get('spec'));
+  const root = document.documentElement.style;
+  root.setProperty('--accent', spec.accent || '#a78bfa');
+  root.setProperty('--glow', spec.glow || 'rgba(124,58,237,.55)');
+  root.setProperty('--hi1', (spec.hi || [])[0] || '#c4b5fd');
+  root.setProperty('--hi2', (spec.hi || [])[1] || '#f0abfc');
+  root.setProperty('--ring', spec.ring || 'rgba(167,139,250,.55)');
+
+  const copy = document.getElementById('copy');
+  const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const hl = s => esc(s).replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/\|/g, '<br>');
+  copy.innerHTML = (spec.kick ? `<div class="kick"><i></i>${esc(spec.kick)}</div>` : '') +
+    `<h1>${hl(spec.t || '')}</h1>` + (spec.s ? `<p class="sub">${hl(spec.s)}</p>` : '');
+  if (spec.copyTop) copy.style.top = spec.copyTop + 'px';
+
+  const stage = document.getElementById('stage');
+  for (const p of spec.phones || []) {
+    const s = p.w / 1296;
+    const wrap = document.createElement('div');
+    wrap.className = 'ph';
+    Object.assign(wrap.style, { left: p.x + 'px', top: p.y + 'px', width: p.w + 'px', height: 2712 * s + 'px',
+      zIndex: p.z || 1, transform: `rotate(${p.rot || 0}deg)` });
+    const el = document.createElement('div');
+    el.className = 'phone';
+    el.style.transform = `scale(${s})`;
+    wrap.appendChild(el);
+    el.innerHTML = `<div class="dev"><div class="btn l action"></div><div class="btn l volup"></div><div class="btn l voldn"></div>
+      <div class="btn r power"></div><div class="body"></div><div class="glass"></div>
+      <div class="screen"><img src="${p.img}"><div class="island"></div></div><div class="sheen"></div></div>`;
+    stage.appendChild(wrap);
+  }
+  for (const c of [].concat(spec.callout || [])) {
+    const [cx, cy, cw, ch] = c.crop; const k = c.w / cw;
+    const el = document.createElement('div');
+    el.className = 'callout';
+    Object.assign(el.style, { left: c.x + 'px', top: c.y + 'px', width: c.w + 'px', height: ch * k + 'px',
+      backgroundImage: `url("${c.img}")`, backgroundSize: `${1206 * k}px ${2622 * k}px`,
+      backgroundPosition: `${-cx * k}px ${-cy * k}px`, transform: `rotate(${c.rot || 0}deg)` });
+    if (c.radius) el.style.borderRadius = c.radius + 'px';
+    stage.appendChild(el);
+  }
+  if (spec.chips) {
+    const row = document.createElement('div'); row.className = 'chips'; row.style.top = (spec.chipsY || 700) + 'px';
+    row.innerHTML = spec.chips.map(c => `<span class="chip">${esc(c)}</span>`).join('');
+    stage.appendChild(row);
+  }
+  for (const b of [].concat(spec.badge || [])) {
+    const el = document.createElement('div'); el.className = 'badge'; el.textContent = b.text;
+    Object.assign(el.style, { left: b.x + 'px', top: b.y + 'px', transform: `rotate(${b.rot || 0}deg)` });
+    stage.appendChild(el);
+  }
+  if (spec.arrow) {
+    const a = spec.arrow, el = document.createElement('div'); el.className = 'arrow'; el.textContent = a.glyph || '→';
+    Object.assign(el.style, { left: a.x + 'px', top: a.y + 'px', transform: `rotate(${a.rot || 0}deg)` });
+    stage.appendChild(el);
+  }
+</script>

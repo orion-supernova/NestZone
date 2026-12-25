@@ -172,6 +172,11 @@ public struct FinanceFeature: Sendable {
         /// the same number the same way.
         public var currency: String { summary.displayCurrency }
 
+        /// The scanner is up, over everything.
+        public var isScanning: Bool {
+            if case .scan? = destination { true } else { false }
+        }
+
         /// Every currency the household writes in. One is the normal case, and
         /// the picker stays off screen for it.
         public var currencies: [String] { summary.currencies }
@@ -499,6 +504,7 @@ public struct FinanceFeature: Sendable {
         case payBill(PayBillFeature)
         case settleUp(SettleUpFeature)
         case editBudget(BudgetEditorFeature)
+        case scan(ScanFeature)
     }
 
     public enum Action: BindableAction {
@@ -522,6 +528,8 @@ public struct FinanceFeature: Sendable {
         case sliceSelected(SpendCategory?)
 
         case addExpenseTapped
+        /// The camera on a receipt or a bill (`Features/Scan`).
+        case scanTapped(ScanParser.Kind)
         case expenseTapped(ExpenseID)
         case deleteExpenseTapped(ExpenseID)
         case undoDeleteTapped
@@ -802,6 +810,17 @@ public struct FinanceFeature: Sendable {
                 ))
                 return .none
 
+            case let .scanTapped(kind):
+                state.destination = .scan(ScanFeature.State(
+                    homeID: state.homeID,
+                    members: state.members,
+                    currentUserID: state.currentUserID,
+                    currency: state.composerCurrency,
+                    knownCurrencies: state.currencies,
+                    kind: kind
+                ))
+                return .none
+
             // A row opens the expense's own page; editing is on the page.
             case let .expenseTapped(id):
                 guard state.expense(id) != nil else { return .none }
@@ -983,6 +1002,16 @@ public struct FinanceFeature: Sendable {
                  .destination(.presented(.composeBill(.delegate(.saved)))),
                  .destination(.presented(.editBudget(.delegate(.saved)))):
                 state.destination = nil
+                return .none
+
+            case .destination(.presented(.scan(.delegate(.close)))):
+                state.destination = nil
+                return .none
+
+            // Lands on the list the new thing is in, so it is seen arriving.
+            case let .destination(.presented(.scan(.delegate(.saved(kind))))):
+                state.destination = nil
+                state.section = kind == .bill ? .bills : .ledger
                 return .none
 
             // Settling up keeps its sheet open: after "Mark as paid" comes the
@@ -1205,7 +1234,8 @@ extension FinanceFeature {
         switch action {
         case .addBillTapped, .payBillTapped, .quickPayTapped: .bills
         case .addBudgetTapped: .budgets
-        case .addExpenseTapped: .expenses
+        case .addExpenseTapped, .scanTapped(.receipt): .expenses
+        case .scanTapped(.bill): .bills
         case .settleUpTapped: .settleUp
         default: nil
         }

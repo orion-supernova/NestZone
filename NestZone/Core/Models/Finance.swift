@@ -336,12 +336,15 @@ public struct Expense: Codable, Identifiable, Hashable, Sendable {
     public var items: [ExpenseItem] = []
     /// A small copy of the first receipt photo, for the ledger row.
     public var receiptThumbURL: String?
+    /// Documents on an expense with no receipt photo, counted by the server.
+    public var fileCount = 0
     public var commentCount: Int = 0
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
         case title, amount, currency, category, splits, note, payers, items
         case receiptThumbURL = "receipt_thumb_url"
+        case fileCount = "file_count"
         case commentCount = "comment_count"
         case paidBy = "paid_by"
         case splitMode = "split_mode"
@@ -383,6 +386,7 @@ public struct Expense: Codable, Identifiable, Hashable, Sendable {
         payers = (try? c.decodeIfPresent([ExpensePayer].self, forKey: .payers)) ?? []
         items = (try? c.decodeIfPresent([ExpenseItem].self, forKey: .items)) ?? []
         receiptThumbURL = try? c.decodeIfPresent(String.self, forKey: .receiptThumbURL)
+        fileCount = c.decodeNumber(forKey: .fileCount)
         commentCount = c.decodeNumber(forKey: .commentCount)
     }
 
@@ -578,12 +582,16 @@ public struct Bill: Codable, Identifiable, Hashable, Sendable {
     public var splitWeights: [ExpenseWeight]
     /// Each payment is split by who was home in the cycle it covers (Plus).
     public var splitByAway = false
+    /// How many documents it carries (the invoice, the contract). Absent from
+    /// a server that predates them.
+    public var fileCount = 0
     public var created: Timestamp?
     public var updated: Timestamp?
 
     enum CodingKeys: String, CodingKey {
         case id = "_id"
         case splitByAway = "split_by_away"
+        case fileCount = "file_count"
         case title, amount, currency, category, cycle, responsible, reminders
         case anchorDay = "anchor_day"
         case splitMode = "split_mode"
@@ -618,6 +626,7 @@ public struct Bill: Codable, Identifiable, Hashable, Sendable {
         splitParticipants = (try? c.decodeIfPresent([UserID].self, forKey: .splitParticipants)) ?? []
         splitWeights = (try? c.decodeIfPresent([ExpenseWeight].self, forKey: .splitWeights)) ?? []
         splitByAway = (try? c.decodeIfPresent(Bool.self, forKey: .splitByAway)) ?? false
+        fileCount = c.decodeNumber(forKey: .fileCount)
         created = try c.decodeIfPresent(Timestamp.self, forKey: .created)
         updated = try c.decodeIfPresent(Timestamp.self, forKey: .updated)
     }

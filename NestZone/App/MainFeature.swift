@@ -121,6 +121,36 @@ public struct MainFeature: Sendable {
         /// the seen flag or the shopping list.
         var isPreviewRun = false
 
+        /// Whether a tab's root should be moving: in front, and not behind
+        /// Nestie's room, store or a sheet of hers that hides it.
+        func isOnStage(_ tab: Tab) -> Bool {
+            isInFront(tab) && !companion.isRoomOpen && !companion.isSceneCovered && !companion.storeOpen
+        }
+
+        /// Whether a tab's root is in front of a person: its tab chosen,
+        /// nothing pushed on it, and nothing over the whole tab bar. Nestie's own
+        /// sheets do not count, so a ceremony waiting for one to close still sees
+        /// Today; anything presented over the tab bar belongs in this list.
+        func isInFront(_ tab: Tab) -> Bool {
+            guard tab == selectedTab, !isSettingsPresented, paywall == nil, capture == nil,
+                  firstWin == nil, tour == nil, firstRun != .plusWelcome,
+                  !inbox.isOpen, customize == nil, editName == nil,
+                  now.dinner == nil, now.occasion == nil else { return false }
+            return switch tab {
+            case .today: today.path.isEmpty
+            case .lists: lists.path.isEmpty
+            case .plans: plans.path.isEmpty
+            case .house: house.path.isEmpty && !isScanningReceipt
+            case .messages: messages.path.isEmpty
+            }
+        }
+
+        /// Money's scanner covers the whole screen, tab bar included.
+        private var isScanningReceipt: Bool {
+            guard case let .finance(finance)? = house.segments[id: .finance]?.screen else { return false }
+            return finance.isScanning
+        }
+
         enum FirstRunStep: Equatable { case awaitingPlus, paywall, plusWelcome }
 
         /// Where a preview can start, for the launch hooks.
@@ -371,8 +401,12 @@ public struct MainFeature: Sendable {
             case .home(.tasksUpdated):
                 guard CompanionFlag.isEnabled else { return .none }
                 return .send(.companion(.completionsUpdated(state.homeTab.completions)))
+            case .companion(.catchUpTapped):
+                return .send(.inbox(.bellTapped))
+
             case .home(.membersUpdated):
                 state.companion.memberCount = max(state.homeTab.members.count, 1)
+                state.companion.people = Array(state.homeTab.members)
                 if CompanionFlag.isEnabled { state.companion.refresh() }
                 return .none
             // A birthday in the calendar puts the party hat out for the day.
@@ -423,6 +457,11 @@ public struct MainFeature: Sendable {
                 case .capture:
                     state.presentCapture()
                     return .none
+                case let .captureKind(kind):
+                    state.presentCapture(kind: kind)
+                    return .none
+                case let .openRecipe(recipe):
+                    return open(.recipe(recipe), from: state.selectedTab, &state)
                 case let .openModule(module):
                     return open(.module(module), from: state.selectedTab, &state)
                 case .editToday:
@@ -487,6 +526,16 @@ public struct MainFeature: Sendable {
             case .editName(.presented(.finished)):
                 state.editName = nil
                 return .none
+
+            case .customize(.presented(.delegate(.visitNestie))):
+                // The sheets have to be gone before the room can come up over
+                // the tabs.
+                state.customize = nil
+                return .run { send in
+                    await send(.settingsDismissed)
+                    try await clock.sleep(for: RouteStack.unwind)
+                    await send(.companion(.roomOpened))
+                }
 
             case .customize(.presented(.delegate(.finished))):
                 state.customize = nil
@@ -1200,8 +1249,8 @@ public struct MainFeature: Sendable {
             state.selectedTab = .messages
             return .none
 
-        // Nestie lives on Today, as the card. The tab, back to its root: the
-        // vote or the ceremony it announces is the card's to show.
+        // Nestie lives at the top of Today. The tab, back to its root: the
+        // vote or the ceremony it announces is hers to show.
         case .companion:
             state.selectedTab = .today
             state[stack: .today].path.removeAll()
@@ -1305,7 +1354,8 @@ extension MainFeature.State {
         if homeTab.tonight != tonight { homeTab.tonight = tonight }
         let suggestion = now.dinnerSuggestion
         if homeTab.dinnerSuggestion != suggestion { homeTab.dinnerSuggestion = suggestion }
-        let roundOpen = now.movieRounds.contains(where: \.isOpen)
+        let round = now.movieRounds.first(where: \.isOpen)
+        let roundOpen = round != nil
         if homeTab.movieRoundIsOpen != roundOpen { homeTab.movieRoundIsOpen = roundOpen }
         if homeTab.now != now.now { homeTab.now = now.now }
         let dock = now.dockItem
@@ -1315,6 +1365,7 @@ extension MainFeature.State {
             if CompanionFlag.isEnabled { companion.refresh() }
         }
         plans.segments[id: .recipes]?.screen.apply(tonight: tonight)
+        plans.segments[id: .movies]?.screen.apply(movieRound: round)
     }
 
     /// Keeps the per-tab copies of the session in step.

@@ -26,8 +26,12 @@ public struct CompanionClient: Sendable {
     /// and is left out of the call so a server that predates colours still
     /// takes it.
     public var start: @Sendable (HomeID, Species, Place, _ requestID: String, _ colour: Int?) async throws -> StartOutcome
-    /// Water or pet it. `true` when it counted as today's care.
-    public var care: @Sendable (HomeID) async throws -> Bool
+    /// Care for it, one of three ways. `true` when it counted as today's care.
+    public var care: @Sendable (HomeID, CareAct) async throws -> Bool
+    /// Names one, by its server id, so a graduation while the field was open
+    /// cannot hand the name to the next. Empty takes it off; answers what was
+    /// kept.
+    public var rename: @Sendable (HomeID, String, String?) async throws -> String?
     /// The ceremony's end: the coins the graduation paid (`nil` when it had
     /// already been paid) and the vote it opened for the next one, if it did.
     public var graduate: @Sendable (HomeID, _ companionID: String) async throws -> GraduateOutcome
@@ -230,8 +234,15 @@ extension CompanionClient: DependencyKey {
             )
             return try started.outcome()
         },
-        care: { homeID in
-            try await ConvexConnection.shared.mutate("companion:care", args: ["homeId": homeID], as: Counted.self).counted
+        care: { homeID, act in
+            try await ConvexConnection.shared.mutate(
+                "companion:care", args: ["homeId": homeID, "act": act.rawValue], as: Counted.self
+            ).counted
+        },
+        rename: { homeID, name, companionID in
+            var args: [String: ConvexEncodable?] = ["homeId": homeID, "name": name]
+            if let companionID { args["companionId"] = companionID }
+            return try await ConvexConnection.shared.mutate("companion:rename", args: args, as: Named.self).name
         },
         graduate: { homeID, companionID in
             let graduated = try await ConvexConnection.shared.mutate(
@@ -441,6 +452,7 @@ extension LocalCompanion {
 
 private struct Changed: Decodable, Sendable { var changed: Bool }
 private struct Counted: Decodable, Sendable { var counted: Bool }
+private struct Named: Decodable, Sendable { var name: String? }
 
 /// `{ leaves, sparkles }`, which is what the server calls some coins.
 private struct WireCoins: Decodable, Sendable {
