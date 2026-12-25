@@ -487,7 +487,7 @@ before changing anything here.
   `@AppStorage` as a string). `StoreDemoLaunch` opens screens ~3 s after
   launch, waiting for their data: `-openConversation first` (first group chat,
   else first chat), `-openMovieNight 1`, `-openRecipe first`, `-openIssue first`
-  (first open problem), `-calendarMode agenda|week|month`. `-switchHome "Our Place"` opens a house by name (remembered on the device; it is how a recording gets into a screenshot house), and `-todayGlide 1` drifts Today to its foot once over five seconds, for App Store preview video (`Docs/Launch/marketing.html`).
+  (first open problem), `-calendarMode agenda|week|month`. `-switchHome "Our Place"` opens a house by name (remembered on the device; it is how a recording gets into a screenshot house), and `-todayGlide 1` drifts Today to its foot once over five seconds, for App Store preview video (`Docs/Launch/marketing.html`). `-nestieLookGrowth 0.86` and `-nestieLookDate 2026-12-16T10:30` (Debug) draw Nestie more grown, or on another day, and write nothing. The 2.3 store pictures are `Docs/Launch/screenshots/places/` (`capture.sh`, then `compose3.py`).
 - **The shop is an ordinary NestZone screen that happens to sell things.**
   Glass cards on the Backdrop, the theme's accent, the app's type, SF Symbols.
   Money is `Amount` (`leaf.fill` and `sparkle`, colour on the glyph only via
@@ -862,7 +862,10 @@ makes fixing a typo in an old note free.
   under it does not scroll (recipe cards and the scenes moved the page by 0 pt).
   A sideways drag is `SidewaysPan`, a press that must start at once is
   `TouchHold` (both `Design/SidewaysPan.swift`, UIKit recognisers): each always
-  says when it ended, taken away or not. A moment keyed on a counter remembers
+  says when it ended, taken away or not. `SidewaysPan`
+  measures from where the finger landed: the pan's own translation is still zero
+  when UIKit asks whether it should begin, which once refused every swipe to
+  delete and to reply. A moment keyed on a counter remembers
   the last one it played, or it plays again each time the screen returns.
 - **Plus marks say how much is Plus.** `PlusTag` full: the whole screen is Plus.
   `PlusExtrasMark` half full: free, with Plus extras. A lock: this house has no
