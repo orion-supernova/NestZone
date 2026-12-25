@@ -17,6 +17,8 @@ struct CardScene: View {
     var footroom: CGFloat = 0
     var clearTop: CGFloat?
     var hand: HandLean?
+    /// The watering can is in somebody's hand, so it is not on the sill.
+    var isCanLifted = false
     /// Every touch is answered (`ScenePlay`).
     var playful = false
     var onVisitor: (() -> Void)?
@@ -29,7 +31,7 @@ struct CardScene: View {
         if let look = store.look {
             CompanionScene(
                 companion: look, progress: store.progress, mood: store.mood, stage: store.stage,
-                layout: store.visibleLayout, southern: store.southern, now: store.clock,
+                layout: store.visibleLayout.lifting(isCanLifted), southern: store.southern, now: store.clock,
                 choreTick: store.choreTick, careTick: store.careTick, compact: compact,
                 paused: covered || !rootOnStage,
                 colourway: look.colour ?? 0, headroom: headroom, footroom: footroom, clearTop: clearTop,

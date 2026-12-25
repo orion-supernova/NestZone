@@ -103,6 +103,8 @@ public enum PlacePalette {
     /// A card on a place's ground: paper, not glass. Glass over a flat ground
     /// has nothing to bend and only turns grey.
     static let paper = Palette.adaptive("FFFFFF", "262024", "FFFFFF", "1C171A")
+    /// Forks and knives on a cloth of any colour.
+    static let cutlery = Palette.adaptive("FFF3D6", "D9C7A6", "FFFFFF", "F0E2C4")
     /// The track of a switch on a ground.
     static let track = Palette.adaptive("2A17301A", "FFFFFF1F", "2A173026", "FFFFFF33")
 }
@@ -163,6 +165,8 @@ extension EnvironmentValues {
     /// What is written on a place's field, for the marks beside the segment
     /// names; `nil` anywhere else.
     @Entry public var fieldInk: Color?
+    /// The field itself, for words cut out of a mark in `fieldInk`.
+    @Entry public var fieldTone: Color?
 }
 
 /// The bar's add: the accent over a wash, and the field's own ink in a place,

@@ -8,22 +8,34 @@ import SwiftUI
 /// grid of them costs a bitmap each and nothing per frame.
 public struct PlateArt: View {
     let name: String
-    let isEmpty: Bool
+    let dish: Dish?
     @Environment(\.colorScheme) private var scheme
 
     public init(name: String) {
         self.name = name
-        isEmpty = false
+        dish = Dish.of(name)
+    }
+
+    /// The plate somebody picked, else what its name says, else what is in it.
+    public init(recipe: Recipe) {
+        name = recipe.title
+        dish = Dish.of(recipe)
+    }
+
+    /// One dish by itself, for the picker and a cuisine.
+    init(dish: Dish?, seed: String = "") {
+        name = seed
+        self.dish = dish
     }
 
     /// A plate with nothing on it: a day nobody has decided yet.
     public init(empty: Bool) {
         name = ""
-        isEmpty = empty
+        dish = nil
     }
 
     public var body: some View {
-        let dish = isEmpty ? nil : Dish.of(name)
+        let dish = dish
         let seed = HomePaper.seed(name)
         let isDark = scheme == .dark
         Canvas(rendersAsynchronously: true) { context, size in
@@ -41,7 +53,7 @@ public struct PlateArt: View {
 /// Turkish and Swedish.
 enum Dish: CaseIterable, Sendable {
     case lentilSoup, manti, menemen, kofte, meatballs, soup, curry, dumplings, tacos, pizza, burger, pasta, rice, salad, fish,
-         steak, eggs, pancakes, cake
+         steak, eggs, pancakes, cake, bread, potatoes, coffee, juice
 
     /// Words that choose a dish, folded (no accents, dotless i as i). A word
     /// ending in "=" has to be a whole word, so "ris" is not "crisp".
@@ -71,6 +83,10 @@ enum Dish: CaseIterable, Sendable {
                          "porridge", "grot=", "pogaca", "borek"]
         case .cake: ["cake", "kaka=", "pasta tatlisi", "dessert", "tatli", "efterratt", "pie=", "paj=", "brownie", "cookie",
                      "muffin", "tiramisu", "baklava", "pudding", "puding", "sutlac", "kladdkaka", "tarta"]
+        case .bread: ["bread", "ekmek=", "ekmegi", "brod=", "simit", "sourdough", "bagel", "sandwich", "tost=", "toast"]
+        case .potatoes: ["potato", "patates", "potatis", "fries=", "pommes"]
+        case .coffee: ["coffee", "kahve=", "kaffe=", "latte=", "espresso", "cappuccino"]
+        case .juice: ["smoothie", "juice", "lemonade", "limonata", "ayran", "saft="]
         }
     }
 
@@ -81,19 +97,102 @@ enum Dish: CaseIterable, Sendable {
             .replacing("aggplanta", with: "aubergine")
     }
 
+    /// What is stored for a dish somebody picks: the field on the server is one
+    /// emoji, and a version of the app from before the plates draws it.
+    var icon: String {
+        switch self {
+        case .lentilSoup: "🫘"
+        case .manti, .dumplings: "🥟"
+        case .menemen, .eggs: "🍳"
+        case .kofte: "🥙"
+        case .meatballs: "🍖"
+        case .soup: "🍲"
+        case .curry: "🍛"
+        case .tacos: "🌮"
+        case .pizza: "🍕"
+        case .burger: "🍔"
+        case .pasta: "🍝"
+        case .rice: "🍚"
+        case .salad: "🥗"
+        case .fish: "🐟"
+        case .steak: "🥩"
+        case .pancakes: "🥞"
+        case .cake: "🍰"
+        case .bread: "🍞"
+        case .potatoes: "🥔"
+        case .coffee: "☕"
+        case .juice: "🥤"
+        }
+    }
+
+    /// One plate for each stored icon.
+    static let pickable: [Dish] = allCases.filter { $0 != .manti && $0 != .menemen }
+
+    /// The plate for a stored icon or a guessed one.
+    static func of(icon: String) -> Dish? {
+        switch icon {
+        case "🍳", "🥓": .eggs
+        case "🥞", "🧇", "🥣": .pancakes
+        case "🥐", "🍞", "🥪", "🧀", "🥨": .bread
+        case "🍔", "🌭": .burger
+        case "🍕": .pizza
+        case "🌮", "🌯": .tacos
+        case "🥙", "🧆": .kofte
+        case "🍖": .meatballs
+        case "🥗", "🥕", "🥦", "🥑", "🍅", "🌶️", "🍋", "🍆": .salad
+        case "🍲", "🥘", "🍜": .soup
+        case "🍝": .pasta
+        case "🍛": .curry
+        case "🍚", "🍣", "🥡": .rice
+        case "🍤", "🐟", "🦐": .fish
+        case "🍗", "🥩": .steak
+        case "🍟", "🥔": .potatoes
+        case "🫘": .lentilSoup
+        case "🥟": .dumplings
+        case "🍓", "🍰", "🧁", "🍪", "🍩", "🍮", "🍨": .cake
+        case "🥤": .juice
+        case "☕": .coffee
+        default: nil
+        }
+    }
+
+    static func of(_ recipe: Recipe) -> Dish {
+        if let icon = recipe.icon, let picked = of(icon: icon) { return picked }
+        return named(recipe.title) ?? of(icon: RecipeEmoji.guess(for: recipe)) ?? of(recipe.title)
+    }
+
+    static func of(_ cuisine: Cuisine?) -> Dish? {
+        switch cuisine {
+        case .turkish: .kofte
+        case .italian: .pasta
+        case .chinese: .dumplings
+        case .japanese: .rice
+        case .indian: .curry
+        case .mexican: .tacos
+        case .thai, .korean: .soup
+        case .mediterranean: .salad
+        case .american: .burger
+        case .seafood: .fish
+        case .other, nil: nil
+        }
+    }
+
     static func of(_ name: String) -> Dish {
+        if let match = named(name) { return match }
+        // No word to go by: something that could be anybody's dinner.
+        let fallbacks: [Dish] = [.curry, .pasta, .rice, .salad, .fish, .steak]
+        return fallbacks[Int(HomePaper.seed(name) % UInt32(fallbacks.count))]
+    }
+
+    private static func named(_ name: String) -> Dish? {
         let text = folded(name)
         let parts = text.split { !$0.isLetter }.map(String.init)
-        let match = allCases.first { dish in
+        return allCases.first { dish in
             dish.words.contains { word in
                 if word.hasSuffix("=") { return parts.contains(String(word.dropLast())) }
                 return text.contains(word)
             }
         }
-        if let match { return match }
-        // No word to go by: something that could be anybody's dinner.
-        let fallbacks: [Dish] = [.curry, .pasta, .rice, .salad, .fish, .steak]
-        return fallbacks[Int(HomePaper.seed(name) % UInt32(fallbacks.count))]
     }
 }
 
@@ -226,6 +325,10 @@ private enum PlatePainter {
         case .eggs: eggs(c)
         case .pancakes: pancakes(c)
         case .cake: cake(c)
+        case .bread: bread(c)
+        case .potatoes: potatoes(c, seed: seed)
+        case .coffee: coffee(c)
+        case .juice: juice(c)
         }
     }
 
@@ -540,6 +643,78 @@ private enum PlatePainter {
             dot(c, x - 1.4, y - 1.6, 1.2, white)
         }
         basil(c, 72, 48, turn: 50, scale: 0.8)
+    }
+
+    private static func bread(_ c: GraphicsContext) {
+        let loaf = Path(roundedRect: CGRect(x: -31, y: -17, width: 62, height: 34), cornerRadius: 17)
+        at(c, 60, 63, turn: -24).fill(loaf, with: darkBrown)
+        let top = at(c, 59, 59, turn: -24)
+        top.fill(loaf, with: crust)
+        at(top, 0, -3, scale: 0.84).fill(loaf, with: ink(0xE8B468))
+        for dx in [-17.0, -3, 11] {
+            line(top, CGPoint(x: dx - 3, y: -11), CGPoint(x: dx + 6, y: -3), CGPoint(x: dx + 6, y: 9), paleCream, 4)
+        }
+        // Butter, and what the knife left behind.
+        at(c, 84, 82, turn: 14).fill(Path(roundedRect: CGRect(x: -7, y: -5, width: 14, height: 10), cornerRadius: 3), with: ink(0xFBE27A))
+        for (x, y) in [(38.0, 86.0), (46.0, 91.0), (34.0, 78.0), (88.0, 42.0)] { dot(c, x, y, 1.6, crust) }
+    }
+
+    private static func potatoes(_ c: GraphicsContext, seed: UInt32) {
+        let wedge = Path { p in
+            p.move(to: CGPoint(x: -16, y: 5))
+            p.addQuadCurve(to: CGPoint(x: 16, y: 5), control: CGPoint(x: 0, y: -17))
+            p.addQuadCurve(to: CGPoint(x: -16, y: 5), control: CGPoint(x: 0, y: 11))
+        }
+        for (x, y, turn) in [(44.0, 48.0, -30.0), (72.0, 42.0, 18.0), (40.0, 72.0, 200.0), (82.0, 64.0, 96.0),
+                             (62.0, 82.0, 168.0), (60.0, 60.0, -8.0)] {
+            at(c, x, y + 2.5, turn: turn).fill(wedge, with: darkBrown)
+            at(c, x, y, turn: turn).fill(wedge, with: gold)
+            at(c, x, y + 0.6, turn: turn, scale: 0.72).fill(wedge, with: ink(0xFBD98A))
+        }
+        specks(c, seed, green, count: 12, radius: 1.5)
+        basil(c, 80, 84, turn: 120, scale: 0.8)
+    }
+
+    /// The plate is its saucer.
+    private static func coffee(_ c: GraphicsContext) {
+        at(c, 90, 44, turn: -32).stroke(
+            Path(roundedRect: CGRect(x: -9, y: -6, width: 18, height: 12), cornerRadius: 6), with: coral, lineWidth: 5
+        )
+        dot(c, 61, 63, 31, .color(.black.opacity(0.12)))
+        dot(c, 60, 60, 31, coral)
+        dot(c, 60, 60, 26, darkBrown)
+        dot(c, 60, 60, 24, brown)
+        // A heart poured in milk.
+        let heart = Path { p in
+            p.move(to: CGPoint(x: 0, y: 13))
+            p.addCurve(to: CGPoint(x: 0, y: -5), control1: CGPoint(x: -22, y: -2), control2: CGPoint(x: -9, y: -17))
+            p.addCurve(to: CGPoint(x: 0, y: 13), control1: CGPoint(x: 9, y: -17), control2: CGPoint(x: 22, y: -2))
+        }
+        at(c, 60, 60, turn: -14).fill(heart, with: paleCream)
+        at(c, 30, 88, turn: 38).fill(Path(roundedRect: CGRect(x: -7, y: -5, width: 14, height: 10), cornerRadius: 2), with: white)
+        at(c, 30, 88, turn: 38).stroke(Path(roundedRect: CGRect(x: -7, y: -5, width: 14, height: 10), cornerRadius: 2), with: cream, lineWidth: 1.5)
+    }
+
+    /// A glass from above, with a slice on the rim.
+    private static func juice(_ c: GraphicsContext) {
+        dot(c, 62, 64, 31, .color(.black.opacity(0.12)))
+        dot(c, 60, 60, 31, ink(0xDCE8F5))
+        dot(c, 60, 60, 27, orange)
+        dot(c, 56, 56, 20, yellow)
+        for (x, y, turn) in [(50.0, 66.0, 18.0), (66.0, 72.0, -24.0)] {
+            at(c, x, y, turn: turn).fill(Path(roundedRect: CGRect(x: -7, y: -7, width: 14, height: 14), cornerRadius: 3), with: .color(.white.opacity(0.6)))
+        }
+        dot(c, 80, 44, 14, orange)
+        dot(c, 80, 44, 11, ink(0xFFE3A3))
+        for index in 0..<3 {
+            let angle = Double(index) / 3 * .pi + 0.3
+            line(
+                c, CGPoint(x: 80 - cos(angle) * 10, y: 44 - sin(angle) * 10), CGPoint(x: 80, y: 44),
+                CGPoint(x: 80 + cos(angle) * 10, y: 44 + sin(angle) * 10), orange, 1.8
+            )
+        }
+        line(c, CGPoint(x: 56, y: 58), CGPoint(x: 44, y: 42), CGPoint(x: 32, y: 26), red, 5)
+        basil(c, 68, 58, turn: 40, scale: 0.8)
     }
 
     private static func cake(_ c: GraphicsContext) {

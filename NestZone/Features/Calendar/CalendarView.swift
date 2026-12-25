@@ -543,10 +543,8 @@ public struct CalendarView: View {
                 }
                 .padding(.horizontal, Metrics.screenPadding)
                 // A horizontal drag anywhere on the grid changes the month, which is
-                // the gesture everybody tries first. Simultaneous rather than
-                // exclusive, so a vertical scroll that starts on the grid still
-                // reaches the scroll view.
-                .simultaneousGesture(monthSwipe)
+                // the gesture everybody tries first.
+                .gesture(monthSwipe)
             }
 
             Staged(3, fades: false) {
@@ -602,16 +600,13 @@ public struct CalendarView: View {
         .transition(.opacity)
     }
 
-    private var monthSwipe: some Gesture {
-        DragGesture(minimumDistance: 24)
-            .onEnded { value in
-                let horizontal = value.translation.width
-                guard abs(horizontal) > abs(value.translation.height) * 1.5,
-                      abs(horizontal) > 50 else { return }
-                scrubs += 1
-                turnsForward = horizontal < 0
-                store.send(.monthStepped(by: horizontal < 0 ? 1 : -1))
-            }
+    private var monthSwipe: SidewaysPan {
+        SidewaysPan(onEnded: { value in
+            guard let horizontal = value?.translation.width, abs(horizontal) > 50 else { return }
+            scrubs += 1
+            turnsForward = horizontal < 0
+            store.send(.monthStepped(by: horizontal < 0 ? 1 : -1))
+        })
     }
 
     /// What is on the selected day, under the grid.

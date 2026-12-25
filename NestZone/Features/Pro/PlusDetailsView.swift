@@ -16,6 +16,8 @@ struct PlusDetailsView: View {
     /// The screen those features are on ("Calendar"), named in the heading
     /// so the page says whose extras these are.
     var screen: LocalizedStringResource?
+    /// That whole screen is Plus.
+    var isWhole = false
 
     @Environment(\.theme) private var theme
 
@@ -41,7 +43,7 @@ struct PlusDetailsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
-                if features == nil { hero.appear(0) } else { compactHero }
+                if features == nil { hero.appear(0) } else { compactHero; key }
 
                 ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
                     section(group).appear(index + 1)
@@ -123,6 +125,41 @@ struct PlusDetailsView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// What the marks beside a screen's name mean, this screen's own first and
+    /// the others under it.
+    private var key: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if isWhole { keyAll; keySome } else { keySome; keyAll }
+            if !status.isPro {
+                keyRow(L10n.plusKeyLocked, isThisOne: false) {
+                    Image(systemName: PlusStyle.lockedSymbol).font(.footnote.weight(.bold)).foregroundStyle(.secondaryText)
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(cornerRadius: Metrics.tightRadius)
+    }
+
+    private var keyAll: some View {
+        keyRow(L10n.plusKeyAll, isThisOne: isWhole) { PlusTag() }
+    }
+
+    private var keySome: some View {
+        keyRow(L10n.plusKeySome, isThisOne: !isWhole) { PlusExtrasMark(style: .title3, isSuperscript: false) }
+    }
+
+    private func keyRow(_ text: LocalizedStringResource, isThisOne: Bool, @ViewBuilder mark: () -> some View) -> some View {
+        HStack(spacing: 12) {
+            mark().frame(minWidth: 48)
+            Text(text)
+                .font(.subheadline.weight(isThisOne ? .semibold : .regular))
+                .foregroundStyle(isThisOne ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondaryText))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     /// The page for one screen's extras: the lockup and the line, no brand art.
     private var compactHero: some View {
         VStack(spacing: 10) {
@@ -132,7 +169,7 @@ struct PlusDetailsView: View {
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
             if let screen {
-                Text(L10n.plusExtrasSubtitle(String(localized: screen)))
+                Text(isWhole ? L10n.plusWholeSubtitle(String(localized: screen)) : L10n.plusExtrasSubtitle(String(localized: screen)))
                     .font(.subheadline)
                     .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.center)

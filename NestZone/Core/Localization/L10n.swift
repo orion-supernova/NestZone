@@ -10687,6 +10687,22 @@ public enum L10n {
     }
 
     /// The quiet line at the foot of a mostly-free screen with Plus extras
+    public static var plusKeyAll: LocalizedStringResource {
+        r("plus_key_all", "The whole screen is Plus")
+    }
+
+    public static var plusKeySome: LocalizedStringResource {
+        r("plus_key_some", "Free, with a few Plus extras")
+    }
+
+    public static var plusKeyLocked: LocalizedStringResource {
+        r("plus_key_locked", "Opens when your house has Plus")
+    }
+
+    public static func plusWholeSubtitle(_ screen: String) -> LocalizedStringResource {
+        r("plus_whole_subtitle", "\(screen) comes with Plus, for everyone in the house.")
+    }
+
     public static var plusFootnote: LocalizedStringResource {
         r("plus_footnote", "Includes Plus extras")
     }

@@ -65,9 +65,8 @@ private struct StagePicture: View {
     @State private var rub = CareHands()
     @State private var haptics = CareHaptics()
     @State private var rubbed = 0
-    /// False again however a rub stops: the page taking the drag over ends it
-    /// without an `onEnded`.
-    @GestureState private var isRubbing = false
+    /// When Today's one tap began to pour, while it does.
+    @State private var pouredAt: Date?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -86,17 +85,25 @@ private struct StagePicture: View {
                     x: proxy.size.width / 2 + framing.shift,
                     y: framing.headroom + (store.isPet ? SceneSpace.floor - 6 : SceneSpace.soil) * scale
                 )
+                let kit = FeedKit(family: store.careFamily, species: store.species)
                 CardScene(
                     store: store, covered: store.isRoomOpen || store.isSceneCovered,
-                    headroom: framing.headroom, footroom: framing.footroom, clearTop: barFoot, playful: true
+                    headroom: framing.headroom, footroom: framing.footroom, clearTop: barFoot, isCanLifted: pouredAt != nil && kit == .can, playful: true
                 )
                 // A wider picture hung from the left edge: its middle, where
                 // Nestie stands, moves right without the painters knowing.
                 .frame(width: proxy.size.width + framing.shift * 2, height: proxy.size.height)
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
-                .simultaneousGesture(stroke(near: ground, scale: scale))
+                .gesture(stroke(near: ground, scale: scale))
                 .accessibilityAction(named: Text(L10n.nestieVisit)) { store.send(.roomOpened) }
-                .overlay { TapPour(store: store, ground: ground) }
+                .overlay {
+                    if let pouredAt {
+                        CareOverlay(
+                            hands: rub, kind: .shower(kit, since: pouredAt), ground: ground, isStill: false, scale: scale,
+                            home: store.visibleLayout.canHome(ground: ground, scale: scale)
+                        )
+                    }
+                }
                 .overlay(alignment: .topLeading) {
                     VisitPill { store.send(.roomOpened) }
                         .environment(\.colorScheme, ColorScheme.ofSky(at: store.clock))
@@ -113,68 +120,41 @@ private struct StagePicture: View {
                     }
                 }
             }
-            .sensoryFeedback(.impact(flexibility: .soft), trigger: rubbed)
-            .onChange(of: isRubbing) { _, rubbing in
-                if !rubbing { rub.forgetRub() }
+            .onChange(of: store.careTick) {
+                // The room pours its own; nothing is drawn under it.
+                if !store.isRoomOpen { pouredAt = .now }
             }
+            .task(id: pouredAt) {
+                guard pouredAt != nil else { return }
+                do {
+                    try await Task.sleep(for: .seconds(1.7))
+                    pouredAt = nil
+                } catch {}
+            }
+            .sensoryFeedback(.impact(flexibility: .soft), trigger: rubbed)
             .onDisappear { haptics.stop() }
         } else {
             NestieSky(now: store.clock, headroom: headroom)
         }
     }
 
-    /// A rub that begins on her and goes from side to side. The page's own
-    /// scroll is not held back: it runs beside this, and only sideways travel
-    /// counts.
-    private func stroke(near ground: CGPoint, scale: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 14)
-            .updating($isRubbing) { _, rubbing, _ in rubbing = true }
-            .onChanged { value in
-                guard !store.isUndecided, abs(value.startLocation.x - ground.x) < 100 * scale,
-                      value.startLocation.y > ground.y - 240 * scale else { return }
-                let across = value.translation
-                guard abs(across.width) > abs(across.height) || rub.rubbed > 30 else { return }
-                if let last = rub.rubLast { rub.rubbed += abs(value.location.x - last.x) }
-                rub.rubLast = value.location
-                if rub.rubbed > 120, !rub.rubDone {
-                    rub.rubDone = true
-                    rubbed += 1
-                    if store.species == .kitten { haptics.purr() }
-                    store.send(.care(.cuddle))
-                }
+    /// A rub that begins on her and goes from side to side; any other drag is
+    /// the page's.
+    private func stroke(near ground: CGPoint, scale: CGFloat) -> SidewaysPan {
+        SidewaysPan(accepts: { _, start in
+            !store.isUndecided && abs(start.x - ground.x) < 100 * scale && start.y > ground.y - 240 * scale
+        }, onChanged: { value in
+            if let last = rub.rubLast { rub.rubbed += abs(value.location.x - last.x) }
+            rub.rubLast = value.location
+            if rub.rubbed > 120, !rub.rubDone {
+                rub.rubDone = true
+                rubbed += 1
+                if store.species == .kitten { haptics.purr() }
+                store.send(.care(.cuddle))
             }
-    }
-}
-
-/// The can, the food or the lamp for Today's one tap, there only while it
-/// pours.
-private struct TapPour: View {
-    let store: StoreOf<CompanionFeature>
-    let ground: CGPoint
-    @State private var hands = CareHands()
-    @State private var since: Date?
-
-    var body: some View {
-        ZStack {
-            if let since {
-                CareOverlay(
-                    hands: hands, kind: .shower(FeedKit(family: store.careFamily, species: store.species), since: since),
-                    ground: ground, isStill: false
-                )
-            }
-        }
-        .allowsHitTesting(false)
-        .onChange(of: store.careTick) {
-            // The room has its own hold; nothing is drawn under it.
-            if !store.isRoomOpen { since = .now }
-        }
-        .task(id: since) {
-            guard since != nil else { return }
-            do {
-                try await Task.sleep(for: .seconds(1.75))
-                since = nil
-            } catch {}
-        }
+        }, onEnded: { _ in
+            rub.forgetRub()
+        })
     }
 }
 

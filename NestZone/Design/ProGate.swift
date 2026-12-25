@@ -195,20 +195,23 @@ struct PlusTag: View {
     /// shorter than a line of `caption2`.
     var padding: EdgeInsets = PlusStyle.tagPadding
     @Environment(\.fieldInk) private var ink
+    @Environment(\.fieldTone) private var tone
     @Environment(\.theme) private var theme
 
     var body: some View {
         Text(L10n.plusTag)
             .font(font)
             .tracking(PlusStyle.tagTracking)
-            .foregroundStyle(ink.map(AnyShapeStyle.init) ?? AnyShapeStyle(.accentText))
+            // On a place's field the tag is solid and the word is cut out of
+            // it: a tint there could not be told from the half tag.
+            .foregroundStyle(ink == nil ? AnyShapeStyle(.accentText) : AnyShapeStyle(tone ?? .black))
             .lineLimit(1)
             .fixedSize()
             .padding(padding)
             // The same outlined tag as `PlusExtrasMark`, filled end to end:
             // all of it is Plus.
-            .background(ink?.opacity(0.18) ?? PlusStyle.fullWash(theme), in: .capsule)
-            .overlay { Capsule().strokeBorder(ink?.opacity(0.55) ?? PlusStyle.outline(theme), lineWidth: 1) }
+            .background(ink ?? PlusStyle.fullWash(theme), in: .capsule)
+            .overlay { Capsule().strokeBorder(ink ?? PlusStyle.outline(theme), lineWidth: 1) }
             .accessibilityLabel(Text(L10n.proName))
     }
 }
@@ -487,7 +490,7 @@ struct ProLockedScreen: View {
 /// The screens that are mostly free and carry a few Plus extras, and which
 /// extras: what `PlusExtrasMark` stands for and the sheet it opens lists.
 enum PlusArea: Identifiable {
-    case calendar, meals, movies, tasks
+    case calendar, meals, movies, tasks, shopping
 
     var id: Self { self }
 
@@ -497,6 +500,7 @@ enum PlusArea: Identifiable {
         case .meals: [.mealPlanning, .recipeImport]
         case .movies: [.customMovieLists, .matureContent]
         case .tasks: [.archiveNow]
+        case .shopping: [.shoppingCategories]
         }
     }
 }
@@ -512,14 +516,18 @@ enum PlusArea: Identifiable {
 /// `PlusExtrasSheet` when the chosen name is tapped again.
 struct PlusExtrasMark: View {
     var style: Font.TextStyle = .body
+    /// Riding on a name, or standing by itself (the key in `PlusDetailsView`).
+    var isSuperscript = true
     @Environment(\.fieldInk) private var ink
+    @Environment(\.fieldTone) private var tone
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric private var capHeight: CGFloat
     @ScaledMetric private var tagSize: CGFloat
 
-    init(style: Font.TextStyle = .body) {
+    init(style: Font.TextStyle = .body, isSuperscript: Bool = true) {
         self.style = style
+        self.isSuperscript = isSuperscript
         _capHeight = ScaledMetric(wrappedValue: PlusStyle.capHeight(style), relativeTo: style)
         _tagSize = ScaledMetric(wrappedValue: PlusStyle.superscriptTag, relativeTo: style)
     }
@@ -532,13 +540,39 @@ struct PlusExtrasMark: View {
             .lineLimit(1)
             .fixedSize()
             .padding(PlusStyle.superscriptPadding)
-            .background(ink.map { AnyShapeStyle($0.opacity(0.1)) } ?? AnyShapeStyle(PlusStyle.halfWash(theme)), in: .capsule)
-            .overlay { Capsule().strokeBorder(ink?.opacity(0.55) ?? PlusStyle.outline(theme), lineWidth: 1) }
-            .padding(.leading, PlusStyle.superscriptGap)
+            .background {
+                if ink == nil { Capsule().fill(PlusStyle.halfWash(theme)) }
+            }
+            // On a field: solid up to the middle, with that half of the word
+            // cut out of it.
+            .overlay {
+                if let ink {
+                    ZStack {
+                        Rectangle().fill(ink)
+                        Text(L10n.plusTag)
+                            .font(.system(size: tagSize, weight: .heavy))
+                            .tracking(PlusStyle.tagTracking)
+                            .foregroundStyle(tone ?? .black)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                    .mask(alignment: .leading) { HalfWidth() }
+                    .clipShape(.capsule)
+                }
+            }
+            .overlay { Capsule().strokeBorder(ink ?? PlusStyle.outline(theme), lineWidth: 1) }
+            .padding(.leading, isSuperscript ? PlusStyle.superscriptGap : 0)
             .alignmentGuide(.firstTextBaseline) { d in
                 typeSize.isAccessibilitySize ? d[.bottom] : capHeight
             }
             .accessibilityHidden(true)
+    }
+}
+
+/// The leading half of whatever it is given.
+private struct HalfWidth: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width / 2, height: rect.height))
     }
 }
 
@@ -549,12 +583,14 @@ struct PlusExtrasSheet: View {
     let features: Set<ProFeature>
     /// The screen they are on, named in the heading.
     var screen: LocalizedStringResource?
+    /// The whole screen is Plus, not only the extras listed.
+    var isWhole = false
     @Shared(.pro) private var pro
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            PlusDetailsView(status: pro, homeNames: [:], features: features, screen: screen)
+            PlusDetailsView(status: pro, homeNames: [:], features: features, screen: screen, isWhole: isWhole)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(role: .close) { dismiss() }

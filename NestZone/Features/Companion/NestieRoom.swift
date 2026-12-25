@@ -18,6 +18,8 @@ struct NestieRoom: View {
     /// The care whose card is open.
     @State private var tool: CareAct?
     @State private var isPouring = false
+    /// When a one-tap pour began, while it lasts.
+    @State private var pouredAt: Date?
     @State private var sun = 0.2
     @State private var stroked = 0.0
     @State private var caught = 0
@@ -174,16 +176,27 @@ struct NestieRoom: View {
             if store.hasCompanion {
                 CardScene(
                     store: store, covered: store.isSceneCovered || grew != nil, headroom: framing.headroom,
-                    footroom: framing.footroom, clearTop: top + 52, hand: hands.lean, playful: tool == nil,
+                    footroom: framing.footroom, clearTop: top + 52, hand: hands.lean,
+                    isCanLifted: kit == .can && (tool == .nourish || pouredAt != nil), playful: tool == nil,
                     onVisitor: { say(L10n.nestieHelloVisitor) }
                 )
-                .simultaneousGesture(sideRub)
+                .gesture(sideRub)
             } else {
                 NestieSky(now: store.clock, headroom: framing.headroom)
             }
             switch tool {
             case .nourish:
-                CareOverlay(hands: hands, kind: .pour(kit), ground: ground, isStill: !isPouring || store.isSceneCovered)
+                CareOverlay(
+                    hands: hands, kind: .pour(kit), ground: ground, isStill: !isPouring || store.isSceneCovered, scale: scale,
+                    home: store.visibleLayout.canHome(ground: ground, scale: scale)
+                )
+                // The picture pours too, wherever it is held.
+                if !typeSize.isAccessibilitySize {
+                    Color.clear
+                        .contentShape(.rect)
+                        .gesture(TouchHold(began: startPour, ended: finishPour))
+                        .accessibilityHidden(true)
+                }
             case .delight where store.careFamily == .plant:
                 CareOverlay(hands: hands, kind: .sunbeam, ground: ground, isStill: store.isSceneCovered)
                 Color.clear
@@ -203,7 +216,18 @@ struct NestieRoom: View {
                     .highPriorityGesture(strokeDrag)
                     .accessibilityHidden(true)
             case nil:
-                EmptyView()
+                if let pouredAt {
+                    CareOverlay(
+                        hands: hands, kind: .shower(kit, since: pouredAt), ground: ground, isStill: store.isSceneCovered, scale: scale,
+                        home: store.visibleLayout.canHome(ground: ground, scale: scale)
+                    )
+                    .task(id: pouredAt) {
+                        do {
+                            try await Task.sleep(for: .seconds(1.7))
+                            self.pouredAt = nil
+                        } catch {}
+                    }
+                }
             }
             ForEach(flights) { flight in
                 FlyUp(flight: flight, ground: ground)
@@ -284,7 +308,7 @@ struct NestieRoom: View {
                 Group {
                     if let tool {
                         CareToolCard(
-                            store: store, act: tool, hands: hands, sun: $sun, stroked: stroked, caught: caught,
+                            store: store, act: tool, hands: hands, isPouring: isPouring, sun: $sun, stroked: stroked, caught: caught,
                             startedPour: startPour, finishedPour: finishPour, movedSun: movedSun, setSun: setSun,
                             stroke: { stroke(0.34) }, quick: { quick(tool) }, done: closeTool
                         )
@@ -342,11 +366,12 @@ struct NestieRoom: View {
     private func give(_ act: CareAct, _ words: LocalizedStringResource) {
         store.send(.care(act))
         say(words)
+        // What was poured is answered by the scene itself.
+        guard act != .nourish else { return }
         flightCount += 1
         let symbol = switch act {
-        case .nourish: store.careFamily == .plant ? "drop.fill" : "heart.fill"
         case .delight: store.careFamily == .plant ? "sun.max.fill" : store.careFamily == .egg ? "music.note" : "heart.fill"
-        case .cuddle: "heart.fill"
+        case .cuddle, .nourish: "heart.fill"
         }
         let flight = FlyUp.Flight(id: flightCount, symbol: symbol, act: act)
         flights.append(flight)
@@ -361,10 +386,12 @@ struct NestieRoom: View {
         felt += 1
         let family = store.careFamily
         closeTool()
+        if act == .nourish { pouredAt = .now }
         give(act, act == .nourish ? PourOutcome.justRight.words(family) : L10n.nestieSoContent)
     }
 
     private func startPour() {
+        guard hands.pourStart == nil else { return }
         hands.pourStart = Date()
         isPouring = true
         haptics.pour()
@@ -430,22 +457,19 @@ struct NestieRoom: View {
 
     /// With no tool out, a sideways rub is a stroke; an up and down drag is the
     /// page scrolling and counts for nothing.
-    private var sideRub: some Gesture {
-        DragGesture(minimumDistance: 14)
-            .updating($isRubbing) { _, rubbing, _ in rubbing = true }
-            .onChanged { value in
-                guard !store.isUndecided, tool == nil else { return }
-                let across = value.translation
-                guard abs(across.width) > abs(across.height) || hands.rubbed > 30 else { return }
-                if let last = hands.rubLast { hands.rubbed += abs(value.location.x - last.x) }
-                hands.rubLast = value.location
-                if hands.rubbed > 160, !hands.rubDone {
-                    hands.rubDone = true
-                    rubbed += 1
-                    if store.species == .kitten { haptics.purr() }
-                    give(.cuddle, L10n.nestieSoContent)
-                }
+    private var sideRub: SidewaysPan {
+        SidewaysPan(accepts: { _, _ in !store.isUndecided && tool == nil }, onChanged: { value in
+            if let last = hands.rubLast { hands.rubbed += abs(value.location.x - last.x) }
+            hands.rubLast = value.location
+            if hands.rubbed > 160, !hands.rubDone {
+                hands.rubDone = true
+                rubbed += 1
+                if store.species == .kitten { haptics.purr() }
+                give(.cuddle, L10n.nestieSoContent)
             }
+        }, onEnded: { _ in
+            hands.forgetRub()
+        })
     }
 
     /// The stroke card is out: every way of rubbing fills the bar.

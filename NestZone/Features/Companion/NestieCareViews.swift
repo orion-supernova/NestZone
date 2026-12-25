@@ -155,6 +155,7 @@ struct CareToolCard: View {
     let store: StoreOf<CompanionFeature>
     let act: CareAct
     let hands: CareHands
+    let isPouring: Bool
     @Binding var sun: Double
     /// How far the stroke bar has filled, 0 to 1.
     let stroked: Double
@@ -188,7 +189,7 @@ struct CareToolCard: View {
             }
             switch act {
             case .nourish:
-                PourTool(family: family, hands: hands, started: startedPour, finished: finishedPour, oneTap: quick)
+                PourTool(family: family, hands: hands, isRunning: isPouring, started: startedPour, finished: finishedPour, oneTap: quick)
                 twin(family.justFeed)
             case .delight:
                 if family == .plant {
@@ -288,13 +289,11 @@ struct CareToolCard: View {
 private struct PourTool: View {
     let family: CareFamily
     let hands: CareHands
+    let isRunning: Bool
     let started: () -> Void
     let finished: () -> Void
     let oneTap: () -> Void
 
-    @GestureState private var isHeld = false
-    /// The same as `isHeld`, kept so the meter knows to run.
-    @State private var isRunning = false
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -342,24 +341,10 @@ private struct PourTool: View {
         .foregroundStyle(.onAccent)
         .frame(maxWidth: .infinity, minHeight: 56)
         .background(theme.accentFill, in: .capsule)
-        .scaleEffect(isHeld && !reduceMotion ? 0.97 : 1)
-        .animation(Motion.release, value: isHeld)
+        .scaleEffect(isRunning && !reduceMotion ? 0.97 : 1)
+        .animation(Motion.release, value: isRunning)
         .contentShape(.capsule)
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .updating($isHeld) { _, held, _ in held = true }
-                .onEnded { _ in finished() }
-        )
-        .onChange(of: isHeld) { _, held in
-            isRunning = held
-            if held {
-                started()
-            } else {
-                // A gesture the system cancels never ends: after the ending has
-                // had its turn, finish whatever is left.
-                Task { @MainActor in if hands.pourStart != nil { finished() } }
-            }
-        }
+        .gesture(TouchHold(began: started, ended: finished))
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(Text(family.title(.nourish)))

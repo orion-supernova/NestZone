@@ -83,7 +83,7 @@ struct RecipePlate: View {
                 .overlay { Circle().strokeBorder(PlacePalette.paper, lineWidth: 5) }
                 .background { Circle().fill(.black.opacity(0.16)).offset(x: 2, y: 4) }
         } else {
-            PlateArt(name: recipe.title)
+            PlateArt(recipe: recipe)
         }
     }
 }

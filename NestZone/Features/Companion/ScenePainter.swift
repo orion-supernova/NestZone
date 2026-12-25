@@ -755,14 +755,11 @@ struct ScenePainter {
             d.translateBy(x: x + 7, y: y - 35); d.rotate(by: .radians(0.5)); d.ellipse(0, 0, 7, 4, .color(SceneInk.gold))
         case .wateringCan:
             shadow(22)
-            context.fill(Path(roundedRect: CGRect(x: x - 14, y: y - 24, width: 26, height: 24), cornerRadius: 5), with: .color(SceneInk.can))
-            var spout = Path()
-            spout.move(to: CGPoint(x: x + 10, y: y - 16)); spout.addLine(to: CGPoint(x: x + 26, y: y - 30))
-            context.stroke(spout, with: .color(SceneInk.can), style: StrokeStyle(lineWidth: 4, lineCap: .round))
-            var handle = Path()
-            handle.addArc(center: CGPoint(x: x - 1, y: y - 27), radius: 10, startAngle: .radians(.pi * 1.05), endAngle: .radians(.pi * 1.95), clockwise: false)
-            context.stroke(handle, with: .color(SceneInk.can), lineWidth: 3)
-            context.fill(Path(CGRect(x: x - 11, y: y - 20, width: 4, height: 14)), with: .color(Ink.color(0xA8D2DC)))
+            // The one that pours (`CareOverlay.can`), spout to the right.
+            var can = context
+            can.translateBy(x: x, y: y - 12)
+            can.scaleBy(x: -0.62, y: 0.62)
+            CareOverlay.canBody(can)
         case .candyBowl:
             shadow(24)
             let colors = [SceneInk.red, SceneInk.gold, SceneInk.blue, SceneInk.green, SceneInk.pink, Color.white]

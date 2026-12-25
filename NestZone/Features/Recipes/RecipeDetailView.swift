@@ -139,7 +139,12 @@ struct RecipeDetailView: View {
 
     private var heroPicture: some View {
         ZStack(alignment: .bottomLeading) {
-            RecipeArt(recipe: store.recipe, size: CGSize(width: 430, height: heroHeight), isHero: true)
+            // In an overlay: a wide photo that fills the height would otherwise
+            // make the whole page as wide as itself.
+            Color.clear
+                .overlay {
+                    RecipeArt(recipe: store.recipe, size: CGSize(width: 430, height: heroHeight), isHero: true)
+                }
                 .frame(height: heroHeight)
                 .visualEffect { [reduceMotion] content, proxy in
                     // Reduce Motion: the picture scrolls with the page, no travel or stretch.

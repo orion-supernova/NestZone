@@ -484,6 +484,7 @@ private struct SegmentedRoot: View {
             let others = group.modules.filter { $0 != opened }
             for module in others + [opened] + others + [opened] {
                 try? await Task.sleep(for: .seconds(asked > 1 ? asked : 1.5))
+                FrameMeter.shared.note("\(module)")
                 store.send(.segmentPicked(module))
             }
         }
@@ -594,6 +595,8 @@ private struct SegmentSwitch: View {
     @State private var taps = 0
     /// What Plus adds on the chosen screen, opened by tapping its name again.
     @State private var extras: HubModule?
+    /// A name was held, so letting go of it does not also choose it.
+    @State private var isHeld = false
 
     private static let underlineWidth: CGFloat = 18
     private static let stretchedWidth: CGFloat = 30
@@ -626,6 +629,7 @@ private struct SegmentSwitch: View {
         // dark as this one.
         .environment(\.colorScheme, place?.barScheme(scheme) ?? scheme)
         .environment(\.fieldInk, place?.onField)
+        .environment(\.fieldTone, place?.field)
         .animation(Motion.spring, value: selected)
         .onChange(of: selected) { _, _ in
             // Under Reduce Motion the underline only moves; it does not also
@@ -642,9 +646,15 @@ private struct SegmentSwitch: View {
         // The tick is the person's own tap; a segment restored at launch or
         // opened by a link changes `selected` and stays silent.
         .sensoryFeedback(.selection, trigger: taps)
+        .onChange(of: extras) { _, now in if now == nil { isHeld = false } }
         .hostedSheet(item: $extras) { module in
-            PlusExtrasSheet(features: module.plusArea?.features ?? [], screen: module.title)
+            PlusExtrasSheet(features: module.plusFeatures, screen: module.title, isWhole: module.needsPlus)
         }
+    }
+
+    private func explain(_ module: HubModule) {
+        guard !module.plusFeatures.isEmpty, pro.isLoaded else { return }
+        extras = module
     }
 
     private func names(_ style: Font.TextStyle) -> some View {
@@ -652,9 +662,11 @@ private struct SegmentSwitch: View {
             ForEach(modules) { module in
                 let isSelected = module == selected
                 Button {
+                    // Lifting a finger that was holding the name is not a tap.
+                    guard !isHeld else { isHeld = false; return }
                     guard !isSelected else {
-                        // The chosen name again: what its "+" stands for.
-                        if module.plusArea != nil, pro.isLoaded { extras = module }
+                        // The chosen name again: what its PLUS stands for.
+                        explain(module)
                         return
                     }
                     taps += 1
@@ -701,12 +713,21 @@ private struct SegmentSwitch: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                // Held, any name says what its PLUS stands for.
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+                    guard !module.plusFeatures.isEmpty, pro.isLoaded else { return }
+                    isHeld = true
+                    explain(module)
+                })
                 .id(module)
                 .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
                 .accessibilityIdentifier("Segment.\(module.rawValue)")
-                .accessibilityValue(module.plusArea != nil && pro.isLoaded ? Text(L10n.plusFootnote) : Text(verbatim: ""))
+                .accessibilityValue(
+                    !pro.isLoaded || module.plusFeatures.isEmpty ? Text(verbatim: "")
+                        : module.needsPlus ? Text(L10n.plusKeyAll) : Text(L10n.plusFootnote)
+                )
                 .accessibilityActions {
-                    if module.plusArea != nil, pro.isLoaded {
+                    if !module.plusFeatures.isEmpty, pro.isLoaded {
                         Button { extras = module } label: { Text(L10n.plusFootnoteHint) }
                     }
                 }
@@ -749,10 +770,9 @@ private struct PlaceField: ViewModifier {
             .environment(\.place, inColour ? place : nil)
             .safeAreaBar(edge: .top, spacing: 0) {
                 if inColour {
-                    Text(title)
-                        .displayFont(.title2)
-                        .foregroundStyle(place.onField)
-                        .accessibilityAddTraits(.isHeader)
+                    PlusHeading(title: title, features: [.messages], ink: place.onField)
+                        .environment(\.fieldInk, place.onField)
+                        .environment(\.fieldTone, place.field)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Metrics.screenPadding)
                         .padding(.bottom, 10)
@@ -762,6 +782,34 @@ private struct PlaceField: ViewModifier {
             .navigationBarTitleDisplayMode(inColour ? .inline : .large)
             .toolbar(removing: inColour ? .title : nil)
             .toolbarColorScheme(inColour ? place.barScheme(scheme) : nil, for: .navigationBar)
+    }
+}
+
+/// Messages' name with its Plus mark, and what the mark means on a tap.
+private struct PlusHeading: View {
+    let title: LocalizedStringResource
+    let features: Set<ProFeature>
+    let ink: Color
+    @Shared(.pro) private var pro
+    @State private var isExplaining = false
+
+    var body: some View {
+        Button { isExplaining = pro.isLoaded } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(title)
+                    .displayFont(.title2)
+                    .foregroundStyle(ink)
+                PlusMark(isLocked: !pro.isPro, style: .title3)
+                    .opacity(pro.isLoaded ? 1 : 0)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHint(Text(L10n.plusFootnoteHint))
+        .hostedSheet(isPresented: $isExplaining) {
+            PlusExtrasSheet(features: features, screen: title, isWhole: true)
+        }
     }
 }
 
@@ -1000,7 +1048,17 @@ extension HubModule {
         case .calendar: .calendar
         case .recipes: .meals
         case .movies: .movies
-        case .shopping, .notes, .finance, .maintenance: nil
+        case .shopping: .shopping
+        case .notes, .finance, .maintenance: nil
+        }
+    }
+
+    /// What its Plus mark stands for; empty for a module without one.
+    var plusFeatures: Set<ProFeature> {
+        switch self {
+        case .finance: [.finance, .expenseFromElsewhere]
+        case .maintenance: [.issues]
+        default: plusArea?.features ?? []
         }
     }
 }

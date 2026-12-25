@@ -8,7 +8,7 @@ struct PosterFan: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isOpen = false
-    @GestureState private var pull: CGFloat = 0
+    @State private var pull: CGFloat = 0
     @State private var taps = 0
 
     /// 0 closed, 1 spread.
@@ -35,12 +35,7 @@ struct PosterFan: View {
             taps += 1
             isOpen.toggle()
         }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 12).updating($pull) { value, pull, _ in
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                pull = abs(value.translation.width)
-            }
-        )
+        .gesture(SidewaysPan(onChanged: { pull = abs($0.translation.width) }, onEnded: { _ in pull = 0 }))
         .sensoryFeedback(.impact(flexibility: .soft), trigger: taps)
         .accessibilityHidden(true)
     }

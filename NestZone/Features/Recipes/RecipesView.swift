@@ -10,6 +10,8 @@ public struct RecipesView: View {
     @LivePlace private var place
     /// The card with its delete button out, one at a time.
     @State private var revealedID: RecipeID?
+    /// The first shelf arrives sheet by sheet; one switched to, all at once.
+    @State private var hasSwitched = false
 
     public init(store: StoreOf<RecipesFeature>) {
         self.store = store
@@ -28,7 +30,9 @@ public struct RecipesView: View {
             ) { MealPrepView(store: $0) }
             .hostedSheet(item: $store.servingsEdit) { _ in DayServingsSheet(store: store) }
             .alert($store.scope(state: \.alert, action: \.alert))
-            .animation(Motion.spring, value: store.visible)
+            // The paper shelf moves its own sheets (`paperResults`); sprung from
+            // here, changing shelf slid every sheet to the other shelf's place.
+            .animation(place == nil ? Motion.spring : nil, value: store.visible)
     }
 
     // Split in two so the compiler can type-check the chain.
@@ -139,10 +143,14 @@ public struct RecipesView: View {
             ) {
                 ForEach(Array(store.visible.enumerated()), id: \.element.id) { index, recipe in
                     card(recipe, index: index)
-                        .appear(index < 8 ? index : 0)
+                        .appearInPlace(index < 8 && !hasSwitched ? index : 0)
                 }
             }
+            .animation(Motion.travel, value: store.visible)
             .padding(.horizontal, Metrics.screenPadding)
+            // Ours and Explore are two shelves, not one that is reordered.
+            .id(store.tab)
+            .transition(.identity)
         }
     }
 
@@ -321,7 +329,10 @@ public struct RecipesView: View {
                     selected: store.tab,
                     title: { $0 == .mine ? L10n.recipesTabCookbook : L10n.recipesTabExplore },
                     inset: 0
-                ) { store.tab = $0 }
+                ) {
+                    hasSwitched = true
+                    store.tab = $0
+                }
                 .frame(width: 270)
 
                 if store.tab == .mine {

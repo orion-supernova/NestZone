@@ -68,6 +68,8 @@
         "Nestie takes up half of Today, and has a whole room where you water, stroke and play by hand",
         "Scan a receipt or a bill: take a photo, check it, done. It's read on your phone",
         "Dinner on a plate, films in your hand, and lists on coloured paper",
+        "Recipes without a photo get a drawn plate, and you can pick which one",
+        "The Plus tag shows how much is Plus: full for a whole screen, half for a few extras. Hold a name to see what",
         "The bar above the tabs shows what's on now. Swipe it for more",
         "Too much? Turn off Places in colour in Settings, or make Nestie smaller in Edit Today"
       ],
@@ -82,6 +84,8 @@
             "Nestie Bugün'ün yarısını kaplıyor. Kendi odasında elinle sula, sev, oyna",
             "Fişi ya da faturayı tara: fotoğrafını çek, bir bak, tamam. Hepsi telefonunda okunuyor",
             "Akşam yemeği tabakta, filmler elinde, listeler renkli kağıtta",
+            "Fotoğrafı olmayan tariflerin artık çizilmiş bir tabağı var, istediğini seçebiliyorsun",
+            "Plus etiketi artık ne kadarının Plus olduğunu gösteriyor: doluysa ekranın tamamı, yarımsa birkaç ekstra. Ayrıntısı için isme basılı tut",
             "Sekmelerin üstündeki çubuk şu an ne varsa onu gösteriyor. Devamı için kaydır",
             "Fazla mı geldi? Ayarlar'dan Renkli ekranlar'ı kapat ya da Bugün'ü düzenle'den Nestie'yi küçült"
           ]
@@ -96,6 +100,8 @@
             "Nestie tar halva Idag, och har ett eget rum där du vattnar, klappar och leker för hand",
             "Skanna ett kvitto eller en räkning: ta en bild, kolla, klart. Allt läses i din telefon",
             "Middagen på en tallrik, filmerna i handen och listorna på färgat papper",
+            "Recept utan bild får en ritad tallrik, och du kan välja vilken",
+            "Plus-märket visar hur mycket som är Plus: fullt för hela skärmen, halvt för några extra. Håll på ett namn för att se vad",
             "Raden ovanför flikarna visar vad som händer nu. Svep för mer",
             "Blir det för mycket? Stäng av Färgglada platser i Inställningar, eller gör Nestie mindre i Redigera Idag"
           ]

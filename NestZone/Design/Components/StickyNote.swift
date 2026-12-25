@@ -15,20 +15,6 @@ public enum StickyColor: String, CaseIterable, Sendable, Identifiable {
 
     public var id: String { rawValue }
 
-    /// The same seven as cut paper, for a place's ground: paler, so a board of
-    /// them reads as paper and not as warning labels.
-    public var softPaper: Color {
-        switch self {
-        case .yellow: Palette.softYellow
-        case .orange: Palette.softOrange
-        case .pink: Palette.softPink
-        case .red: Palette.softRed
-        case .green: Palette.softGreen
-        case .blue: Palette.softBlue
-        case .purple: Palette.softPurple
-        }
-    }
-
     public var paper: Color {
         switch self {
         case .yellow: Palette.paperYellow
@@ -91,7 +77,7 @@ extension Palette {
     //
     // | sheet  |  was  |  now  |
     // |--------|------:|------:|
-    // | yellow | 12.64 |  9.98 |
+    // | yellow | 12.64 | 12.30 |
     // | orange |  9.91 |  7.72 |
     // | pink   | 11.66 |  6.75 |
     // | red    |  8.96 |  6.51 |
@@ -102,7 +88,7 @@ extension Palette {
     // So there is room to go further on yellow, orange and green and very
     // little on red and purple — the next step down on those lands under 4.5
     // and the text stops being legible on a note somebody wrote in a hurry.
-    public static let paperYellow = Color(hex: "FBBF24")
+    public static let paperYellow = Color(hex: "FFDD45")
     public static let paperOrange = Color(hex: "FB923C")
     public static let paperPink = Color(hex: "F472B6")
     public static let paperRed = Color(hex: "F87171")
@@ -111,12 +97,6 @@ extension Palette {
     public static let paperPurple = Color(hex: "A78BFA")
 
     public static let softYellow = Color(hex: "FFE08A")
-    public static let softOrange = Color(hex: "FFCB9A")
-    public static let softPink = Color(hex: "F6CFDB")
-    public static let softRed = Color(hex: "F9BFAE")
-    public static let softGreen = Color(hex: "C9EBD3")
-    public static let softBlue = Color(hex: "BFDDFB")
-    public static let softPurple = Color(hex: "DDD0F5")
 
     // Ink on the paper. The footer's second line used to be black at 45%,
     // which is 2.7:1 on every swatch, and the author at 65% was 4.4:1 on red
@@ -206,16 +186,15 @@ public struct StickyNote<Footer: View>: View {
         .frame(height: 158)
         .frame(maxWidth: .infinity)
         .background(paper)
-        // 2pt, not 20: paper corners are cut, not rounded. In a place the
-        // sheets are cut softer, like everything else there.
-        .clipShape(.rect(cornerRadius: place == nil ? 2 : 14))
+        // Cut square, with the free corner at the foot curling off the board.
+        .clipShape(StickySheet())
         // In the air it hangs level and a size up; coming down it swings into
         // its angle and the spring carries both a little past rest — the slap.
         .rotationEffect(.degrees(tilt * (1 - airborne) * (place == nil || reduceMotion ? 1 : 1 + 1.6 * unsettled)))
         // A press lifts the sheet off the board in a place, and presses it in
         // on the plain one.
         .scaleEffect(CGFloat((isPressed ? (place == nil ? 0.95 : 1.06) : 1) * (1 + 0.15 * airborne)))
-        .shadow(color: .black.opacity(0.18), radius: isPressed && place != nil ? 10 : 4, x: 1, y: isPressed && place != nil ? 9 : 3)
+        .shadow(color: .black.opacity(0.18), radius: isPressed && place != nil ? 10 : 4, x: 1, y: isPressed && place != nil ? 9 : 5)
         .contentShape(.rect)
         .onTapGesture { repin() }
         .onAppear(perform: land)
@@ -240,13 +219,11 @@ public struct StickyNote<Footer: View>: View {
 
     /// Colour, plus a soft sheen so it reads as a sheet rather than a swatch.
     private var paper: some View {
-        ZStack {
-            if place == nil {
-                Rectangle().fill(color.paper)
-                Rectangle().fill(Self.sheen)
-            } else {
-                Rectangle().fill(color.softPaper)
-            }
+        ZStack(alignment: .top) {
+            Rectangle().fill(color.paper)
+            Rectangle().fill(Self.sheen)
+            // The gummed strip, pressed flat along the top.
+            Rectangle().fill(Color.black.opacity(0.06)).frame(height: 20)
         }
     }
 
@@ -442,5 +419,19 @@ private struct SheetRow: ViewModifier {
         } else {
             content.glassRow()
         }
+    }
+}
+
+/// A sheet off the pad: square corners, the foot bowed where it lifts away
+/// from the board.
+private struct StickySheet: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: rect.origin)
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - 9))
+        path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.maxY), control: CGPoint(x: rect.maxX - rect.width * 0.3, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }

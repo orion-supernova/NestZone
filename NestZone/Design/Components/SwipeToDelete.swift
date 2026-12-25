@@ -11,17 +11,11 @@ import SwiftUI
 /// `isRevealed` is a binding rather than local state so a list can keep one row
 /// open at a time — opening a second closes the first, as the system does.
 ///
-/// **The live drag is `@GestureState`, never `@State`.** A drag inside a
-/// `ScrollView` is routinely *cancelled* rather than ended: the scroll view
-/// claims the touch the moment the finger turns vertical, and when it does
-/// `onEnded` never runs. An offset written from `onChanged` into `@State` is
-/// then stranded wherever the finger left it — the row sits half open, while
-/// `isRevealed` still reads `false`, so the next drag measures from a base that
-/// does not match what is on screen and the row can never be pushed back. That
-/// was the stuck row. `@GestureState` is the one piece of state SwiftUI resets
-/// on a cancel as well as on an end, which is the guarantee this needs, and the
-/// row's position is *derived* from it rather than stored, so there is no
-/// second copy of the truth to fall out of step with.
+/// **The drag is `SidewaysPan`, never a `DragGesture`**, which would take the
+/// finger from the page whichever way it went. It always reports its end, a
+/// cancel included, so the live translation is put back to nothing and the
+/// row's position is *derived* from it and `isRevealed` rather than stored:
+/// there is no second copy of the truth to fall out of step with.
 public struct SwipeToDelete<Content: View>: View {
     private let cornerRadius: CGFloat
     private let title: LocalizedStringResource
@@ -29,9 +23,8 @@ public struct SwipeToDelete<Content: View>: View {
     @Binding private var isRevealed: Bool
     private let content: Content
 
-    /// The translation of the drag in flight. SwiftUI clears it when the
-    /// gesture ends *or is cancelled*.
-    @GestureState private var translation: CGFloat = 0
+    /// The translation of the drag in flight, nothing without one.
+    @State private var translation: CGFloat = 0
     @State private var width: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -65,9 +58,12 @@ public struct SwipeToDelete<Content: View>: View {
     /// is what makes it grow out of the edge under the finger.
     private var revealed: CGFloat { max(0, -offset) }
 
+    /// Over half the row, and on a half-width card still well past the button.
+    private var fullSwipe: CGFloat { max(width * 0.55, actionWidth * 1.6) }
+
     /// Past this the release deletes outright, and the panel has taken over
     /// enough of the row to say so.
-    private var isFullSwipe: Bool { width > 0 && revealed > width * 0.55 }
+    private var isFullSwipe: Bool { width > 0 && revealed > fullSwipe }
 
     public var body: some View {
         ZStack(alignment: .trailing) {
@@ -100,11 +96,7 @@ public struct SwipeToDelete<Content: View>: View {
         // label, not on the padding that makes up most of the row.
         .contentShape(.rect)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        // Simultaneous, not exclusive: `.gesture` wins the touch outright and
-        // the enclosing ScrollView never sees the pan, so a list of these rows
-        // cannot be scrolled by starting on one. Sharing it lets the scroll
-        // view take the vertical drags this gesture deliberately ignores.
-        .simultaneousGesture(drag)
+        .gesture(drag)
         .sensoryFeedback(.impact(weight: .medium), trigger: isFullSwipe) { _, full in full }
         // VoiceOver never sees the gesture, so the action is offered directly.
         .accessibilityAction(named: Text(title)) { commit() }
@@ -154,29 +146,21 @@ public struct SwipeToDelete<Content: View>: View {
         .accessibilityHidden(true)
     }
 
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 12)
-            .updating($translation) { value, state, _ in
-                // Follow the finger only once it is clearly sideways: a small
-                // horizontal wobble at the start of a scroll must not pull the
-                // row open. Below the threshold neither direction has won, so
-                // the row stays where it is and the scroll view gets the touch.
-                guard abs(value.translation.width) > abs(value.translation.height) * 1.5 else {
-                    return
-                }
-                state = value.translation.width
+    private var drag: SidewaysPan {
+        // A closed row has nothing on its leading edge, so a drag that way is
+        // left to the system's own way back.
+        SidewaysPan(accepts: { heading, _ in heading < 0 || isRevealed }, onChanged: { value in
+            translation = value.translation.width
+        }, onEnded: { value in
+            translation = 0
+            guard let value else { return }
+            let projected = (isRevealed ? -actionWidth : 0) + value.predictedEndTranslation.width
+            if projected < -fullSwipe {
+                commit()
+            } else {
+                setRevealed(projected < -actionWidth * 0.5)
             }
-            .onEnded { value in
-                guard abs(value.translation.width) > abs(value.translation.height) * 1.5 else {
-                    return
-                }
-                let projected = (isRevealed ? -actionWidth : 0) + value.predictedEndTranslation.width
-                if projected < -width * 0.55 {
-                    commit()
-                } else {
-                    setRevealed(projected < -actionWidth * 0.5)
-                }
-            }
+        })
     }
 
     private func setRevealed(_ revealed: Bool) {

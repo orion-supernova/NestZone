@@ -92,7 +92,7 @@ public enum PourOutcome: Equatable, Sendable {
     case little, justRight, soggy
 
     /// Held this long, nothing has poured: the tap was a tap.
-    public static let flows: Double = 0.3
+    public static let flows: Double = 0.18
     /// The sweet spot, and how long the meter takes to fill, in seconds.
     public static let sweet: ClosedRange<Double> = 1.2...1.9
     public static let full: Double = 2.6

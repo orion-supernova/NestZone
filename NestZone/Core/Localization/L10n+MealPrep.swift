@@ -483,7 +483,7 @@ extension L10n {
 
     /// Choose icon
     public static var recipeCoverChooseIcon: LocalizedStringResource {
-        m("recipe_cover_choose_icon", "Choose icon")
+        m("recipe_cover_choose_icon", "Choose a plate")
     }
 
     /// Back to automatic

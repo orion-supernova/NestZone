@@ -230,7 +230,6 @@ private struct SceneryHands: ViewModifier {
     let onTouch: ((Int) -> Void)?
     @State private var scale: CGFloat = 1
     @State private var under: Int?
-    @GestureState private var isSweeping = false
 
     func body(content: Content) -> some View {
         content
@@ -241,25 +240,25 @@ private struct SceneryHands: ViewModifier {
                 poke(spot)
                 onTouch?(spot.id)
             }
-            .simultaneousGesture(sweep, isEnabled: !spots.isEmpty)
-            .onChange(of: isSweeping) { _, sweeping in
-                // However it ended, a cancel included.
-                if !sweeping { touches.finger = nil; under = nil }
-            }
+            .gesture(sweep)
+            .onDisappear(perform: letGo)
     }
 
-    private var sweep: some Gesture {
-        DragGesture(minimumDistance: 12)
-            .updating($isSweeping) { _, state, _ in state = true }
-            .onChanged { value in
-                let across = abs(value.translation.width), along = abs(value.translation.height)
-                guard touches.finger != nil || across > along * 1.5 else { return }
-                touches.finger = CGPoint(x: value.location.x / scale, y: value.location.y / scale)
-                let spot = spot(at: value.location)
-                // A lamp is not switched by a hand passing over it.
-                if let spot, spot.id != under, spot.answer == .poke { poke(spot) }
-                under = spot?.id
-            }
+    private func letGo() {
+        touches.finger = nil
+        under = nil
+    }
+
+    private var sweep: SidewaysPan {
+        SidewaysPan(accepts: { _, _ in !spots.isEmpty }, onChanged: { value in
+            touches.finger = CGPoint(x: value.location.x / scale, y: value.location.y / scale)
+            let spot = spot(at: value.location)
+            // A lamp is not switched by a hand passing over it.
+            if let spot, spot.id != under, spot.answer == .poke { poke(spot) }
+            under = spot?.id
+        }, onEnded: { _ in
+            letGo()
+        })
     }
 
     private func spot(at location: CGPoint) -> ScenerySpot? {

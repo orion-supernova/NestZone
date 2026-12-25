@@ -224,7 +224,7 @@ private struct DishArt: View {
                     .clipShape(.circle)
                     .overlay { Circle().strokeBorder(.white, lineWidth: 5) }
             } else {
-                PlateArt(name: name)
+                (recipe.map(PlateArt.init(recipe:)) ?? PlateArt(name: name))
                     .frame(width: 138, height: 138)
             }
         }

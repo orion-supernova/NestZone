@@ -233,7 +233,7 @@ struct ScenePlayLayer: View {
         case .wateringCan:
             for i in 0..<10 {
                 let k = (t * 1.6 + Double(i) / 10).truncatingRemainder(dividingBy: 1)
-                c.ellipse(x - 20 - 30 * k, y - 36 + 34 * k * k, 2, 3.4, .color(SceneInk.water.opacity(fade)))
+                c.ellipse(x + 27 + 24 * k, y - 30 + 30 * k * k, 1.7, 2.8, .color(SceneInk.water.opacity(fade)))
             }
         case .paperLantern, .ramadanLantern, .oilLamps, .kinara, .menorah, .pumpkin:
             c.glow(x, y - 18, 40 + 24 * sin(t * .pi), SceneInk.glow.opacity(0.7 * fade))

@@ -149,7 +149,8 @@ continuous animation, follows the same rules. Measure a switch with
 `-frameMeter 1 -openTab lists -segmentCycle 4` (Debug): it opens on that tab
 and, after five seconds, walks its segments every four, so each switch lands in
 a log window of its own (`-segmentCycle 1` walks every 1.5 s, straight from
-launch). `-frameMeter 2` also logs every late frame with its time, to see how a
+launch). `-autoScroll 1` scrolls the page on show up and down and logs where it is, and any
+measuring run keeps the phone awake. `-frameMeter 2` also logs every late frame with its time, to see how a
 switch splits across frames; `-appTabSegments "calendar,tasks,finance"` opens
 each tab on the segment you name, to measure a first build of any of them.
 
@@ -856,10 +857,28 @@ makes fixing a typo in an old note free.
   covers the tab bar goes into `MainFeature.State.isInFront`, or the scenery
   and Nestie keep moving under it. The scenery says nothing the list does not,
   so it is hidden from VoiceOver.
-- **A drag beside a scroll ends without `onEnded`.** The page can take it over,
-  so what a drag holds is let go from a `@GestureState` flag's `onChange`, and
-  a moment keyed on a counter remembers the last one it played, or it plays
-  again each time the screen returns.
+- **No `DragGesture` on anything that lives in a scrolling page.** Even as a
+  `simultaneousGesture` it takes the finger whichever way it goes, and the page
+  under it does not scroll (recipe cards and the scenes moved the page by 0 pt).
+  A sideways drag is `SidewaysPan`, a press that must start at once is
+  `TouchHold` (both `Design/SidewaysPan.swift`, UIKit recognisers): each always
+  says when it ended, taken away or not. A moment keyed on a counter remembers
+  the last one it played, or it plays again each time the screen returns.
+- **Plus marks say how much is Plus.** `PlusTag` full: the whole screen is Plus.
+  `PlusExtrasMark` half full: free, with Plus extras. A lock: this house has no
+  Plus. On a coloured bar they are solid in `\.fieldInk` with the word cut out
+  in `\.fieldTone` (tints there could not be told apart). Tapping the chosen
+  name again, or holding any name, opens `PlusExtrasSheet`, which carries the
+  key. A new Plus area is a case in `PlusArea`.
+- **A dish without a photo is drawn, never an emoji**: `PlateArt(recipe:)`, on a
+  cloth where it fills a picture (`RecipeCover`). `recipe.icon` on the server
+  stays one emoji, because older builds draw it; `Dish.of(icon:)` maps it to a
+  plate and the picker stores `Dish.icon`. `-plainCovers 1` hides every photo.
+- **Sticky notes are post-its**: cut square, strong colours, a curled foot, on
+  every ground. Not pastel and not rounded (owner, 2026-12-25).
+- **Nestie's water comes out of one can**: the one on the sill, picked up
+  (`SceneLayout.lifting`, `CareOverlay.can`), never a second can or drops from
+  the sky.
 - **A scan is read on the phone** (Vision, `ScanParser`, plain rules with tests)
   and nothing is filed or ticked before the person has seen it. Shopping ticks
   need the whole word, and a bare "$" or "kr" is the house's own currency.

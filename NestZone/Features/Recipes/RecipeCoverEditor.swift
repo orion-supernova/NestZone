@@ -108,19 +108,7 @@ struct RecipeCoverEditor<Cover: View>: View {
     }
 }
 
-/// ~48 food emoji to put on a cover. A table, never built in a body.
-private enum RecipeIcons {
-    static let all: [String] = [
-        "🍳", "🥞", "🧇", "🥐", "🥣", "🍞", "🥪", "🍔",
-        "🍕", "🌮", "🌯", "🥙", "🧆", "🥗", "🍲", "🥘",
-        "🍝", "🍜", "🍛", "🍚", "🍣", "🍤", "🐟", "🍗",
-        "🍖", "🥩", "🌭", "🍟", "🥔", "🫘", "🥟", "🧀",
-        "🥓", "🥕", "🥦", "🥑", "🍅", "🌶️", "🍋", "🍓",
-        "🍰", "🧁", "🍪", "🍩", "🍮", "🍨", "🥤", "☕",
-    ]
-}
-
-/// The icon grid.
+/// The plates to choose from.
 struct RecipeIconSheet: View {
     let choose: (String) -> Void
 
@@ -128,26 +116,26 @@ struct RecipeIconSheet: View {
     @Environment(\.theme) private var theme
     @State private var taps = 0
 
-    private let columns = [GridItem(.adaptive(minimum: 56), spacing: 10)]
+    private let columns = [GridItem(.adaptive(minimum: 88), spacing: 10)]
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(RecipeIcons.all, id: \.self) { emoji in
+                    ForEach(Dish.pickable, id: \.self) { dish in
                         Button {
                             taps += 1
-                            choose(emoji)
+                            choose(dish.icon)
                             dismiss()
                         } label: {
-                            Text(verbatim: emoji)
-                                .font(.system(size: 34))
-                                .frame(maxWidth: .infinity, minHeight: 56)
+                            PlateArt(dish: dish)
+                                .padding(8)
+                                .frame(maxWidth: .infinity)
                                 .glassCard(cornerRadius: Metrics.tightRadius, interactive: true)
                                 .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text(verbatim: emoji))
+                        .accessibilityLabel(Text(verbatim: dish.icon))
                     }
                 }
                 .padding(Metrics.screenPadding)

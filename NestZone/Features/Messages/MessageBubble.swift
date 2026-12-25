@@ -75,26 +75,20 @@ struct MessageBubble: View, Equatable {
 
     /// How far the bubble is being pulled, in the direction that has room: your
     /// own towards the leading edge, everybody else's towards the trailing one.
-    @GestureState private var swipe: CGFloat = 0
+    @State private var swipe: CGFloat = 0
 
     /// Swipe to reply. Only a drag that is mostly sideways, in the right
     /// direction, counts, so scrolling the thread never pulls a bubble; a
     /// slightly diagonal one still does.
-    private var swipeGesture: some Gesture {
-        DragGesture(minimumDistance: 10)
-            .updating($swipe) { value, state, _ in
-                guard canHold, canReply, let pull = Self.pull(value.translation, mine: isMine) else {
-                    state = 0
-                    return
-                }
-                state = min(pull, Self.swipeThreshold * 1.4)
-            }
-            .onEnded { value in
-                guard canHold, canReply,
-                      let pull = Self.pull(value.translation, mine: isMine),
-                      pull >= Self.swipeThreshold else { return }
-                handlers.reply()
-            }
+    private var swipeGesture: SidewaysPan {
+        SidewaysPan(accepts: { heading, _ in canHold && canReply && (heading < 0) == isMine }, onChanged: { value in
+            swipe = min(Self.pull(value.translation, mine: isMine) ?? 0, Self.swipeThreshold * 1.4)
+        }, onEnded: { value in
+            swipe = 0
+            guard let value, let pull = Self.pull(value.translation, mine: isMine),
+                  pull >= Self.swipeThreshold else { return }
+            handlers.reply()
+        })
     }
 
     /// How far a drag has gone the way this bubble can be pulled, or `nil` when
@@ -233,7 +227,7 @@ struct MessageBubble: View, Equatable {
     /// The swipe, the glyph it reveals and the bubble's width cap.
     private func positioned(_ view: some View) -> some View {
         view
-            .simultaneousGesture(swipeGesture)
+            .gesture(swipeGesture)
             // Once, as the pull crosses the line past which letting go
             // replies — the felt "it will take".
             .sensoryFeedback(.impact(weight: .light), trigger: swipe >= Self.swipeThreshold) { _, now in now }

@@ -835,20 +835,16 @@ struct SceneSnapshot {
                 drop(c, x: x, y: y, size: 1)
             }
         }
-        for pour in pours {
+        // A pet's hearts. A plant's water comes out of the can (`CareOverlay`)
+        // and from nowhere else.
+        for pour in pours where companion.species.isPet {
             let t = date.timeIntervalSince(pour.at)
             for i in 0..<3 {
                 let start = Double(i) * 0.12
                 let k = (t - start) / 0.55
                 guard k >= 0, k < 1 else { continue }
-                if companion.species.isPet {
-                    // A pet is petted, not watered: hearts rise off it.
-                    let x = center - 20 + Double(i) * 20 + pour.shift, y = target - 20 - 70 * k
-                    c.heart(x, y, 8, SceneInk.heart.opacity(1 - Ink.smooth((k - 0.6) / 0.4)))
-                } else {
-                    let x = center - 18 + Double(i) * 18 + pour.shift, y = Ink.lerp(SceneSpace.soil - 190, target, k * k)
-                    drop(c, x: x, y: y, size: 0.7)
-                }
+                let x = center - 20 + Double(i) * 20 + pour.shift, y = target - 20 - 70 * k
+                c.heart(x, y, 8, SceneInk.heart.opacity(1 - Ink.smooth((k - 0.6) / 0.4)))
             }
         }
     }
